@@ -19,7 +19,8 @@ source, for people looking for work in Italy: the interface is in Italian.
   hiring and whether to trust it. Your stars teach it what you like.
 - **Works out the pay,** gross and take-home. «stima» means the posting doesn't say it, and Job Radar estimates it from
   the national contract (CCNL).
-- **Helps you apply:** the bus or the train to get there, the letter written from your CV, a reminder to follow up.
+- **Helps you apply:** the bus or the train to get there, the letter written from your CV, a reminder to
+  follow up and one before the interview.
 - **Reaches you:** the best postings on Telegram, the whole app [on your phone](docs/install.md#from-a-phone).
 - **Shows how your pay grew:** [«La mia carriera»](https://m-bonanno.github.io/job-radar/demo.html#carriera) draws it beside
   prices and the Italian average. What you write there stays on your computer.
@@ -64,11 +65,12 @@ Updates, backups, Telegram, more people at home: [Install and run](docs/install.
 ## Privacy
 
 Your CV, your ratings and your profile stay on your computer, unless you choose an AI on the internet: Anthropic, or
-DeepSeek (servers in China). No telemetry: nothing reaches the people who wrote the program.
+DeepSeek (servers in China). Telegram gets parts of them only [if you ask](docs/privacy.md#telegram). No telemetry:
+nothing reaches the people who wrote the program.
 
 What goes out is what a search needs: the jobs and towns to the job sites, your home address (once) and the workplaces
-to OpenStreetMap, company names to Wikipedia, a visit to the pages a posting names, the alerts to your own Telegram
-chat, a daily check for updates to GitHub. [Every request, one by one](docs/privacy.md).
+to OpenStreetMap, company names to Wikipedia, a visit to the pages a posting names, the alerts and reminders to your own
+Telegram chat, a daily check for updates to GitHub. [Every request, one by one](docs/privacy.md).
 
 It is a tool for people looking for work, **not for selecting candidates**.
 

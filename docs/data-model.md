@@ -151,6 +151,7 @@ To change the schema, or to update stored rows once:
 | 29 | the notifications of the bell in the header |
 | 30 | a photo for a profile |
 | 31 | the pay of a career |
+| 32 | the next interview |
 
 <!-- end generated:migrations -->
 
@@ -251,7 +252,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `app_notes` | TEXT | The user's notes on the application |
 | `app_reminded_at` | TEXT | When the follow-up reminder was sent |
 | `prompt_v` | INTEGER | Version of the scoring prompt (`PROMPT_VERSION`) the score came from |
-| `app_remind_after` | TEXT | «Ricordamelo più avanti» on a reminder: the next one goes out after this |
+| `app_remind_after` | TEXT | «Ho sollecitato», «Ricordamelo tra 4 giorni» or «Aspetto risposta»: the next reminder goes out after this |
 | `notify_deferred` | INTEGER, not null, default 0 | 1: good enough for an alert but over the hourly cap, counted in the next «Altri N annunci» message |
 | `filter_kind` | TEXT | The rule that discarded it (`FilterKind`: `keyword`, `blocked-place`, `out-of-area`, `language`…) |
 | `filter_value` | TEXT | The word or place that decided it |
@@ -264,6 +265,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `reopened_at` | TEXT | When the user took the match out of «Scaduti» (put back, saved, added again by hand): from then on Job Radar no longer moves it there by itself (`expiry.ts`) |
 | `interview` | TEXT | «Preparati al colloquio» (#268): the likely questions and what to ask, written by the profile's AI for this job (JSON `InterviewPrep`); null until asked for |
 | `bell_at` | TEXT | When the posting was counted in the bell's «annunci nuovi» row (#262), so a new score of it (a rescore) doesn't count it again; NULL: not counted |
+| `app_interview` | TEXT | The next interview (#377), JSON `StoredInterview`: `at`, `mode`, `where`, and `waiting` once answered «Aspetto risposta»; kept from the page, `setAt` (when it was written: a reminder due before then is not given), `told` (the last reminder given) and `point` (its address on the map). NULL: no day |
 
 Indexes: `matches_profile` (profile_id); `matches_status` (status).
 
@@ -557,11 +559,11 @@ Taken away, a profile that used it goes back to the AI on this computer.
 |---|---|---|
 | `id` | INTEGER, primary key | The row, as the bell's list and «letta» name it |
 | `profile_id` | TEXT, → profiles.id (on delete cascade) | The profile it is about, seen by that profile's person; NULL: for whoever manages Job Radar (a new version, a problem) |
-| `kind` | TEXT, not null | `postings` (annunci nuovi from the alert score), `follow-up` (an application to follow up), `update` (a new version) or `problem` |
-| `key` | TEXT, not null | What the row is about, unique per profile (or among those of none), so the same thing isn't told twice: `update:v0.61.0`, `follow-up:<job>:<last reminder>`, `problem:<problem>:<start>` |
+| `kind` | TEXT, not null | `postings` (annunci nuovi from the alert score), `follow-up` (an application to follow up), `interview` (one coming, or how it went), `update` (a new version) or `problem` |
+| `key` | TEXT, not null | What the row is about, unique per profile (or among those of none), so the same thing isn't told twice: `update:v0.61.0`, `follow-up:<job>:<last reminder>`, `interview:<job>:<its time>:<reminder>` (each takes the place of the one before), `problem:<problem>:<start>` |
 | `text` | TEXT, not null | Italian, as the bell lists it («3 annunci nuovi da 80 in su»); a `postings` row's is written again as it grows |
 | `count` | INTEGER, not null, default 1 | How many postings a `postings` row counts: it grows until the row is read, then a new row starts |
-| `target` | TEXT | A follow-up's job id (the click opens «Candidature»), a problem's key as Stato has it (`llm`, `source:jooble`…) to tell when it ends |
+| `target` | TEXT | A follow-up's or an interview's job id (the click opens it in «Candidature»), a problem's key as Stato has it (`llm`, `source:jooble`…) to tell when it ends |
 | `created_at` | TEXT, not null | When the row was written |
 | `updated_at` | TEXT, not null | When it last grew (a `postings` row) or was written: the list's order, newest first |
 | `read_at` | TEXT | When it was read (a click on it, or «Segna tutto come letto»); NULL: unread, counted on the bell. Rows read 30 days ago go, any row after 90 |

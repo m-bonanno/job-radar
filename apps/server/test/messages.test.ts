@@ -173,7 +173,7 @@ describe('digestMessage', () => {
 
 describe('followUpDue', () => {
   const now = Date.parse('2026-12-10T12:00:00Z');
-  const app = (at: string, stage: 'sent' | 'reply' = 'sent') => ({ at, stage, notes: '', remindedAt: null, remindAfter: null });
+  const app = (at: string, stage: 'sent' | 'reply' = 'sent') => ({ at, stage, notes: '', remindedAt: null, remindAfter: null, interview: null });
   it('is due after the given days without an answer', () => {
     assert.equal(followUpDue(app('2026-12-01T12:00:00Z'), 7, now), 9);
     assert.equal(followUpDue(app('2026-12-05T12:00:00Z'), 7, now), null);

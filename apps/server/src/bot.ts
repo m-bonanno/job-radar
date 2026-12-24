@@ -1,9 +1,9 @@
 import { DIGEST_NO_AI_MAX, reasonsFor, RESEND_MAX, SNOOZE_DAYS, STAR_LABEL, STARS, TRUST_MIN } from '../../../shared/rules.ts';
 import type { AppStage, Match, TelegramChat, UserState } from '../../../shared/types.ts';
-import { sendFollowUps } from './applications.ts';
+import { anotherInterview, followUpDays, sendFollowUps, sendInterviewNews } from './applications.ts';
 import {
   alertCandidates, bestScored, buttonsMessage, getMatch, getSetting, jobsSince, markNotified, matchAtRow, profileKey, removeRating, saveRating,
-  setAppStage, setSetting, setUserState, snoozeReminder, unscoredCandidates,
+  setAppStage, setSetting, setUserState, snoozeReminder, unscoredCandidates, waitAfterInterview,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import { buttonRef, refFits } from './refs.ts';
@@ -12,6 +12,7 @@ import { homeCoords } from './geo.ts';
 import { log } from './log.ts';
 import { quietDayMessage, unscoredDigestMessage } from './messages.ts';
 import { aiSetup } from './models.ts';
+import { forgetAnswered } from './notifications.ts';
 import { withoutAi } from './scorer.ts';
 import { ratingsChanged, userStateChanged } from './taste.ts';
 import { getProfile, listProfiles } from './profiles.ts';
@@ -25,7 +26,7 @@ import type { Profile } from './types.ts';
 
 // The Telegram side that talks back: buttons under each job (Salva, Non mi interessa, Ho inviato la
 // candidatura, the stars of «Ti piace?») read with long polling (getUpdates: no public address needed), the daily summary for
-// profiles that want one instead of a message per job, and the follow-up reminders of applications.
+// profiles that want one instead of a message per job, and the reminders of applications and their interviews.
 // A button press only tells which button on which message; in a private chat, only /start <code> and /stop are
 // read (telegramLink.ts): nothing else is read from Telegram.
 
@@ -151,12 +152,14 @@ const ACTION_REPLY: Record<Exclude<ButtonAction, StarAction>, string> = {
   n: 'Rimesso tra gli annunci da vedere',
   i: 'Candidatura già segnata: aggiorna lo stato in Job Radar → Candidature',
   r: 'Segnato: ti hanno risposto 👍',
-  c: 'Segnato: colloquio fissato. In bocca al lupo! 🍀',
+  c: 'Colloquio fissato, in bocca al lupo! 🍀 Scrivi giorno e ora in Job Radar → Candidature: te li ricordo',
   x: 'Segnato: non è andata. Avanti con le prossime 💪',
   l: `Va bene: te lo ricordo tra ${SNOOZE_DAYS} giorni`,
+  o: 'Segnato: proposta di lavoro. Complimenti! 🎉',
+  w: 'Segnato: aspetti una risposta',
 };
-/** Follow-up reminder buttons: the application's new stage */
-const ACTION_STAGE: Partial<Record<ButtonAction, AppStage>> = { r: 'reply', c: 'interview', x: 'no' };
+/** Buttons of a follow-up reminder and of the question after an interview: the application's new stage */
+const ACTION_STAGE: Partial<Record<ButtonAction, AppStage>> = { r: 'reply', c: 'interview', x: 'no', o: 'offer' };
 
 export interface CallbackQuery {
   id: string;
@@ -198,7 +201,7 @@ export function rateFromTelegram(jobId: string, profileId: string, stars: number
 /** A button pressed under a message of ours (exported for the tests) */
 export async function onButton(q: CallbackQuery): Promise<void> {
   const answer = (text: string) => botCall('answerCallbackQuery', { callback_query_id: q.id, text }, { chat: false });
-  const parts = /^jr:([shanircxl1-5]):(\d+):([0-9a-f]{6})$/.exec(q.data ?? '');
+  const parts = /^jr:([shanircxlow1-5]):(\d+):([0-9a-f]{6})$/.exec(q.data ?? '');
   if (!parts || !q.message || !ourChat(q.message.chat)) {
     await answer('Pulsante non riconosciuto');
     return;
@@ -222,12 +225,20 @@ export async function onButton(q: CallbackQuery): Promise<void> {
       // Hidden from Telegram: a weak low rating too
       userStateChanged(getMatch(at.jobId, at.profileId));
     }
-    if (stage) setAppStage(at.jobId, at.profileId, stage);
+    // Under an old message, an answer that would stop the reminders of an interview fixed since (#377)
+    const old = action === 'w' ? !waitAfterInterview(at.jobId, at.profileId, Math.max(1, followUpDays(getProfile(at.profileId)!)))
+      : action === 'r' && ['interview', 'offer'].includes(getMatch(at.jobId, at.profileId)?.application?.stage ?? '');
+    if (stage && !old) setAppStage(at.jobId, at.profileId, stage);
+    if (action === 'c') anotherInterview(at.jobId, at.profileId);
     if (action === 'l') snoozeReminder(at.jobId, at.profileId, SNOOZE_DAYS);
-    if (state || stage) broadcast('match', getMatch(at.jobId, at.profileId));
-    await answer(ACTION_REPLY[action]);
+    if (state || stage || action === 'w') {
+      const m = getMatch(at.jobId, at.profileId);
+      forgetAnswered(m);
+      broadcast('match', m);
+    }
+    await answer(old ? 'La candidatura è andata avanti nel frattempo: la trovi in Job Radar → Candidature' : ACTION_REPLY[action]);
     // A reminder's buttons go away once answered; a job's buttons show where it stands now
-    if (stage || action === 'l') {
+    if (stage || action === 'l' || action === 'w') {
       await botCall('editMessageReplyMarkup', { message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }, { chatId });
       return;
     }
@@ -382,14 +393,20 @@ export async function sendDigest(profile: Profile, now = new Date()): Promise<bo
   return jobs.length > 0;
 }
 
-async function runSchedules(): Promise<void> {
-  for (const profile of listProfiles()) {
-    try {
-      await sendDigest(profile);
-      await sendFollowUps(profile);
-    } catch (err) {
-      log('[telegram] schedule:', err instanceof Error ? err.message : err);
+let scheduling = false;
+export async function runSchedules(): Promise<void> {
+  // One round at a time: a slow one (Telegram asking to wait) has not marked yet what it is sending
+  if (scheduling) return;
+  scheduling = true;
+  try {
+    for (const profile of listProfiles()) {
+      // The interviews first, and each on its own: they can't wait for a summary that fails
+      for (const send of [sendInterviewNews, sendDigest, sendFollowUps]) {
+        await send(profile).catch((err) => log('[telegram] schedule:', err instanceof Error ? err.message : err));
+      }
     }
+  } finally {
+    scheduling = false;
   }
 }
 

@@ -149,8 +149,8 @@ export function Posting({ m, profile, now, today = null, noAi, isNew, phone, why
       <Grid.Item fullWidth className="posting-body">
         <Stack rowGap="l" hPadding="m" vPadding="m">
           {m.userState === 'applied' && (
-            <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} onChange={onChange}
-              onFollowedUp={onFollowedUp} onPrepare={prepare} />
+            <ApplicationRow m={m} followUpDays={profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS} telegram={telegram && profile.notify.telegram}
+              onChange={onChange} onFollowedUp={onFollowedUp} onPrepare={prepare} />
           )}
 
           {note && (
@@ -197,7 +197,8 @@ export function Posting({ m, profile, now, today = null, noAi, isNew, phone, why
             {kept && <Part value="cv" icon={ICON.user} label="CV per questo annuncio"><CvForJobPanel m={m} /></Part>}
             {kept && (
               <Part value="interview" icon={ICON.clock} label="Preparati al colloquio" box={interview}>
-                <InterviewPanel m={m} profile={profile} interview={full?.interview} bus={bus && seen.current.has('interview')} telegram={telegram} />
+                <InterviewPanel m={m} profile={profile} interview={full?.interview} bus={bus && seen.current.has('interview')} telegram={telegram}
+                  onChange={onChange} />
               </Part>
             )}
           </Accordion>

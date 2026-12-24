@@ -1,34 +1,39 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, ButtonLink, Stack, Text, Textfield, Title } from '@viraui/react';
+import { Button, ButtonLink, Stack, Text, Title } from '@viraui/react';
 import { contractLines } from '../../../../shared/pay.ts';
-import { whatToBring } from '../../../../shared/interview.ts';
+import { callLink, dayAndTime, interviewAhead, interviewPlace, whatToBring } from '../../../../shared/interview.ts';
 import { mapsDirectionsUrl } from '../../../../shared/rules.ts';
 import type { InterviewPrep } from '../../../../shared/types.ts';
-import { api, type Match, type Profile, type RouteResult } from '../api.ts';
+import { api, type Interview, type Match, type Profile, type RouteResult } from '../api.ts';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { printOnly } from '../components/printOnly.ts';
 import { Hint, Notice, Row, Strong, Words } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { Bullets, Steps } from '../components/Steps.tsx';
 import { useAction } from '../hooks/useAction.ts';
-import { EARLY_MIN, tripAsk, whenText } from '../lib/interview.ts';
+import { useReturnFocus } from '../hooks/useReturnFocus.ts';
+import { EARLY_MIN, tripAsk } from '../lib/interview.ts';
 import { hhmm } from '../lib/transit.ts';
+import type { StateChange } from './CardActions.tsx';
 import { TripSection } from './Commute.tsx';
+import { CallLink, InterviewForm, interviewToSave, interviewWhere } from './NextInterview.tsx';
 
-/** The day and time typed for each posting's interview: they outlive its page, closed to look at another one, not a reload */
-const typedFor = new Map<string, { date: string; time: string }>();
-
-/**
- * «Preparati al colloquio» (#268), for a posting in Salvati or Candidature: when the interview is and how to get there
- * for that time, what to bring, the questions they will likely ask (written by the profile's AI, kept with the job),
- * what to ask them, and what the contract must give. Printable, and sendable to Telegram.
- */
-export function InterviewPanel(props: {
-  m: Match; profile: Profile; interview?: InterviewPrep | null;
+interface PanelProps {
+  m: Match;
+  profile: Profile;
+  interview?: InterviewPrep | null;
   /** Buses and trains on: the trip for the interview's time; else a link to the map */
   bus: boolean;
   telegram: boolean;
-}) {
+  onChange: StateChange;
+}
+
+/**
+ * «Preparati al colloquio» (#268), for a posting in Salvati or Candidature: when the interview is (its form, until it has
+ * a day) and how to get there for that time, what to bring, the questions they will likely ask (written by the profile's
+ * AI, kept with the job), what to ask them, and what the contract must give. Printable, and sendable to Telegram.
+ */
+export function InterviewPanel(props: PanelProps) {
   const sheet = useRef<HTMLElement>(null);
   return (
     <Stack rowGap="l" className="interview-sheet" ref={sheet}>
@@ -37,35 +42,44 @@ export function InterviewPanel(props: {
   );
 }
 
-function Sheet(props: {
-  m: Match; profile: Profile; interview?: InterviewPrep | null; bus: boolean; telegram: boolean; onPrint: () => void;
-}) {
-  const { m, profile, bus, telegram, onPrint } = props;
-  const key = `${m.profileId}|${m.jobId}`;
-  const [{ date, time }, setTyped] = useState(() => typedFor.get(key) ?? { date: '', time: '' });
-  const type = (patch: { date?: string; time?: string }) => {
-    typedFor.set(key, { date, time, ...patch });
-    setTyped({ date, time, ...patch });
-  };
+function Sheet(props: PanelProps & { onPrint: () => void }) {
+  const { m, profile, bus, telegram, onChange, onPrint } = props;
+  const next = interviewAhead(m);
+  const i = next && !next.over ? next.interview : null;
   const [prep, setPrep] = useState(props.interview ?? null);
   useEffect(() => setPrep(props.interview ?? null), [props.interview]);
   const write = useAction();
   const send = useAction(5000);
-  const when = whenText(date, time);
-  const place = m.workAddress ?? m.location;
+  const place = (!i || i.mode === 'place') && interviewPlace(m, i ?? { where: '' });
+  // Saved here: the focus goes to what is in the place of the form, which says it
+  const when = useReturnFocus<HTMLElement>(!next);
   const home = profile.home?.address;
+  /** The sheet leaves (printed, on Telegram) with the day that is saved, not with one only typed */
+  const leaves = (sheet: () => Promise<string | void> | void) => send.run(async () => {
+    if (interviewToSave(m)) throw new Error('Salva prima il colloquio.');
+    return sheet();
+  });
+  // Saved, a past one too: «Salva prima il colloquio.» is no longer so
+  const saved = m.application?.interview;
+  useEffect(send.clear, [send.clear, saved?.at, saved?.mode, saved?.where]);
 
   return (
     <>
       <Title size="5" className="print-only" render={<h3 />}>Preparati al colloquio: {m.title}{m.company ? ` · ${m.company}` : ''}</Title>
       <Stack rowGap="m">
-        <Row rowGap="m" className="no-print">
-          <Textfield label="Giorno" type="date" value={date} onValueChange={(v) => type({ date: v })} />
-          <Textfield label="Ora" type="time" value={time} onValueChange={(v) => type({ time: v })} />
-        </Row>
-        {when ? <Words><Strong>Quando:</Strong> {when}</Words>
-          : <Hint className="no-print">Scrivi giorno e ora del colloquio: ti dico come arrivare in tempo.</Hint>}
-        {place && <Words><Strong>Dove:</Strong> {place}</Words>}
+        {i ? (
+          <Stack rowGap="m" tabIndex={-1} ref={when}>
+            <Words><Strong>Quando:</Strong> {dayAndTime(i)}</Words>
+            <Words><Strong>Dove:</Strong> {interviewWhere(m, i)}</Words>
+            {i.mode === 'online' && callLink(i.where) && <Row className="no-print"><CallLink i={i} /></Row>}
+          </Stack>
+        ) : m.application?.stage === 'interview' && m.userState === 'applied' ? (
+          <Hint className="no-print" tabIndex={-1} ref={when}>
+            {m.application.interview ? 'Se ne hai un altro, premi «Ho un altro colloquio» qui sopra, nella candidatura.'
+              : 'Scrivi giorno e ora qui sopra, nella candidatura: ti dico come arrivare in tempo.'}
+          </Hint>
+        ) : <InterviewForm m={m} telegram={telegram && profile.notify.telegram} onChange={onChange} />}
+        {!i && place && <Words><Strong>Dove:</Strong> {place}</Words>}
         {!bus && home && place && (
           <Row className="no-print">
             <ButtonLink size="s" variant="secondary" addon={<Icon d={ICON.external} />} href={mapsDirectionsUrl(home, place)} target="_blank" rel="noreferrer">
@@ -75,9 +89,9 @@ function Sheet(props: {
         )}
       </Stack>
 
-      {bus && <Trip m={m} profile={profile} date={date} time={time} />}
+      {bus && i?.mode === 'place' && <Trip m={m} profile={profile} i={i} />}
 
-      <SheetPart title="Cosa portare"><Bullets items={whatToBring(m.asked, profile.has)} /></SheetPart>
+      {(!i || i.mode === 'place') && <SheetPart title="Cosa portare"><Bullets items={whatToBring(m.asked, profile.has)} /></SheetPart>}
 
       <SheetPart title="Cosa ti chiederanno, probabilmente">
         {prep
@@ -98,11 +112,11 @@ function Sheet(props: {
       <SheetPart title="Cosa deve darti il contratto"><Bullets items={contractLines(m)} /></SheetPart>
 
       <Row className="no-print">
-        <Button variant="secondary" addon={<Icon d={ICON.file} />} onClick={onPrint}>Stampa</Button>
+        <Button variant="secondary" addon={<Icon d={ICON.file} />} disabled={send.busy} onClick={() => leaves(onPrint)}>Stampa</Button>
         {telegram && (
           <Button variant="secondary" addon={<Icon d={ICON.send} />} disabled={send.busy}
-            onClick={() => send.run(async () => {
-              await api.sendInterview(m, when);
+            onClick={() => leaves(async () => {
+              await api.sendInterview(m);
               return 'Mandato su Telegram.';
             })}>
             Manda su Telegram
@@ -125,31 +139,33 @@ export function SheetPart({ title, children }: { title: string; children: ReactN
 }
 
 /** The trip for the interview's day and time, arriving a little early: the timetable's first ways there */
-function Trip(props: { m: Match; profile: Profile; date: string; time: string }) {
-  const { m, profile, date, time } = props;
-  const ask = tripAsk(date, time, profile);
+function Trip({ m, profile, i }: { m: Match; profile: Profile; i: Interview }) {
+  const ask = tripAsk(i, profile);
   const [result, setResult] = useState<RouteResult>();
   const [error, setError] = useState<string>();
   useEffect(() => {
     if (!ask) return;
     let alive = true;
     setError(undefined);
-    api.route(m, ask)
+    api.route(m, { ...ask, interview: '1' })
       .then((r) => alive && setResult(r))
       .catch((err: unknown) => alive && setError(err instanceof Error ? err.message : String(err)));
     return () => {
       alive = false;
     };
-  }, [m.profileId, m.jobId, ask?.day, ask?.start]);
+  }, [m.profileId, m.jobId, ask?.day, ask?.start, i.where, m.workSource, m.workAddress]);
   if (!ask) return null;
   if (error) return <Words color="var(--bad)">{error}</Words>;
   if (!result) return <Hint>Calcolo il percorso…</Hint>;
-  const home = profile.home?.address;
   const work = result.workplace;
-  const workQuery = work ? (work.address && work.source !== 'area' ? work.address : `${work.lat},${work.lon}`) : undefined;
-  if (!work || work.source === 'area') return result.outboundNote ? <Notice><Words>{result.outboundNote}</Words></Notice> : null;
+  // Only the town, or a guess: no way there to give (nor without a home address, as the note below says)
+  if (profile.home?.lat !== undefined && !i.where && (!work || work.source === 'area' || work.source === 'branch')) {
+    return <Hint className="no-print">Scrivi l&apos;indirizzo con «Cambia» qui sopra, nella candidatura: ti dico come arrivare in tempo.</Hint>;
+  }
+  if (!work) return result.outboundNote ? <Notice><Words>{result.outboundNote}</Words></Notice> : null;
+  const home = profile.home?.address;
   return (
     <TripSection title={`Come arrivare (per essere lì alle ${hhmm(result.start)}, ${EARLY_MIN} minuti prima)`} list={result.outbound.slice(0, 2)}
-      note={result.outboundNote} maps={home && workQuery ? mapsDirectionsUrl(home, workQuery) : undefined} />
+      note={result.outboundNote} maps={home ? mapsDirectionsUrl(home, work.address || `${work.lat},${work.lon}`) : undefined} />
   );
 }

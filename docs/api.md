@@ -103,12 +103,13 @@ not a public API and may change in any release. The tables below are **generated
 | `PUT /api/matches/:profileId/:jobId/letter` | — | `Pick<CoverLetter, 'subject' \| 'email' \| 'message'>` | `CoverLetter` | — |
 | `POST /api/matches/:profileId/:jobId/cv` | — | — | `CvForJob` | «CV per questo annuncio» (#264): the saved CV in the order the profile's AI picked for the posting, not saved |
 | `POST /api/matches/:profileId/:jobId/interview` | — | — | `InterviewPrep` | «Preparati al colloquio»: the likely questions, written by the profile's AI (can take a minute), kept with the job |
-| `POST /api/matches/:profileId/:jobId/interview/telegram` | — | `when?: string` | `{ ok: true }` | «Preparati al colloquio» sent to the profile's Telegram chat; `when` as the person wrote it («martedì 9 alle 10:00») |
+| `POST /api/matches/:profileId/:jobId/interview/telegram` | — | — | `{ ok: true }` | «Preparati al colloquio» sent to the profile's Telegram chat |
 | `PUT /api/matches/:profileId/:jobId/application` | — | `Pick<Application, 'at' \| 'stage' \| 'notes'>` | `Match` | — |
-| `POST /api/matches/:profileId/:jobId/follow-up` | — | `action: 'done' \| 'later'` | `Match` | Under the nudge to follow up an application: «Ho sollecitato» (done: the next nudge after the profile's follow-up days again) or «Ricordamelo tra 4 giorni» (later). Telegram's reminder waits as long. |
+| `PUT /api/matches/:profileId/:jobId/application/interview` | — | `Pick<Interview, 'at' \| 'mode' \| 'where'>` | `Match` | The next interview (#377): a saved posting becomes an application, and one that is past stays in the notes. `at` as it was typed, in Job Radar's time zone («2026-12-09T10:00»); '' takes it away |
+| `POST /api/matches/:profileId/:jobId/follow-up` | — | `action: 'done' \| 'later' \| 'waiting'` | `Match` | Under the nudge to follow up an application: «Ho sollecitato» (done: the next nudge after the profile's follow-up days again) or «Ricordamelo tra 4 giorni» (later); after an interview, «Aspetto risposta» (waiting: a nudge after the follow-up days). Telegram's reminder waits as long. |
 | `PUT /api/matches/:profileId/:jobId/workplace` | — | `address: string` | `Match` | The workplace's address typed by the user ('' removes it) |
 | `POST /api/matches/:profileId/:jobId/place-report` | — | `PlaceReportInput` | `{ ok: true }` | «Posizione sbagliata?»: stored here with what the card showed, for Stato (a new report of a job with one open adds to it). The right address, if given, is saved as the workplace with the call above. |
-| `GET /api/route` | `profile: string; job: string; day?: TransitDay; start?: string; end?: string` | — | `RouteResult` | Bus itineraries home → work and back; the day and times default to the profile's commute |
+| `GET /api/route` | `profile: string; job: string; day?: TransitDay; start?: string; end?: string; interview?: '1'` | — | `RouteResult` | Bus itineraries home → work and back; the day and times default to the profile's commute. interview=1: to the interview's own address, when it has one |
 
 ### Impostazioni (routes/settings.ts)
 
@@ -183,7 +184,8 @@ not a public API and may change in any release. The tables below are **generated
 ## Other routes
 
 Registered by the server but not JSON calls, so not in `ApiRoutes`. `GET /api/export.csv?profile=<id>&states=saved,applied`
-answers a CSV file (semicolons and a UTF-8 BOM, for Excel in Italian; its query is `ExportQuery` in `shared/api.ts`).
+answers a CSV file (semicolons and a UTF-8 BOM, for Excel in Italian; its query is `ExportQuery` in `shared/api.ts`),
+`GET /api/interview.ics?profile=<id>&job=<jobId>` the next interview for a calendar (`InterviewFileQuery`).
 Every path outside `/api/` serves the built web UI (`apps/web/dist`), falling back to `index.html`.
 
 <!-- generated:api-other-routes (npm run docs: from apps/server/src/routes/*.ts) -->
@@ -191,6 +193,7 @@ Every path outside `/api/` serves the built web UI (`apps/web/dist`), falling ba
 | Route | File | Notes |
 |---|---|---|
 | `GET /api/export.csv` | [`routes/matches.ts`](../apps/server/src/routes/matches.ts) | Saved jobs and applications as a CSV download (?states=saved,applied) |
+| `GET /api/interview.ics` | [`routes/matches.ts`](../apps/server/src/routes/matches.ts) | The next interview as a file for the person's calendar (a download link, as the CSV) |
 | `GET /api/events` | [`routes/status.ts`](../apps/server/src/routes/status.ts) | The live updates (Server-Sent Events, events.ts): the events and their data are ServerEvents in shared/api.ts |
 
 <!-- end generated:api-other-routes -->

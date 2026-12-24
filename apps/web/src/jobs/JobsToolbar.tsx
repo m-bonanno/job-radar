@@ -26,8 +26,8 @@ export interface ToolbarFilters extends WorkFilters {
 }
 
 const MAX_KM = [5, 10, 15, 20, 30];
-/** «Candidature» has one order: the ones to follow up, then the newest application (byOrder in lib/matches.ts) */
-const BY_DATE = 'Prima quelle da sollecitare, poi le più recenti';
+/** «Candidature» has one order: the interviews to come, the ones to follow up, then the newest application (byOrder in lib/matches.ts) */
+const BY_DATE = 'Prima i colloqui, poi quelle da sollecitare';
 /** The menu's width, and that sentence's in its place: the buttons after it don't move from one list to another */
 const ORDER_WIDTH = '13.5em';
 

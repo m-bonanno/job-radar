@@ -104,7 +104,12 @@ describe('preparati al colloquio', () => {
   it('the Telegram message: escaped, with the way there from home, the questions when written, and short enough', () => {
     const html = interviewMessage(match({
       interview: { questions: [{ question: 'Perché <noi>?', hint: 'Dal CV.' }], toAsk: ['Orari?'], updatedAt: '2026-12-07T10:00:00Z' },
-    }), profile, 'martedì 8 dicembre alle 10:00');
+      userState: 'applied',
+      application: {
+        at: '2026-12-01T10:00:00Z', stage: 'interview', notes: '', remindedAt: null, remindAfter: null,
+        interview: { at: '2026-12-08T09:00:00.000Z', zone: 'Europe/Rome', mode: 'place', where: '', waiting: false },
+      },
+    }), profile, Date.parse('2026-12-07T10:00:00Z'));
     assert.match(html, /<b>Segretario\/a &lt;studio&gt;<\/b> · Studio &amp; Prova/);
     assert.match(html, /Quando: martedì 8 dicembre alle 10:00/);
     assert.match(html, /<a href="https:\/\/www\.google\.com\/maps\/dir\/\?api=1&amp;origin=Via\+Inventata/);

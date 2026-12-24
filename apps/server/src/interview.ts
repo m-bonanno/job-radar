@@ -1,16 +1,18 @@
 import { contractLines } from '../../../shared/pay.ts';
-import { whatToBring } from '../../../shared/interview.ts';
+import {
+  callLink, callWords, dayAndTime, fullWhen, howItWent, INTERVIEW_MODE_LABEL, interviewAhead, interviewPlace, whatToBring, whichJob,
+} from '../../../shared/interview.ts';
 import { employerOf, mapsDirectionsUrl } from '../../../shared/rules.ts';
-import type { InterviewPrep, JobFacts, Match } from '../../../shared/types.ts';
-import type { JobRow } from './db.ts';
-import { esc } from './messages.ts';
-import { cvText } from './profiles.ts';
+import type { Interview, InterviewPrep, JobFacts, Match } from '../../../shared/types.ts';
+import type { InterviewNews, JobRow, StoredInterview } from './db.ts';
+import { esc, link } from './messages.ts';
+import { cvText, listProfiles } from './profiles.ts';
 import { askJson } from './scorer.ts';
 import type { Profile } from './types.ts';
 
 // «Preparati al colloquio» (#268): the questions an interviewer will likely ask and how to answer them from the CV,
 // written by the profile's AI (the CV goes only there, as for the cover letter), and the whole page as a Telegram
-// message for the person's own chat.
+// message for the person's own chat. And the reminders of an interview (#377; when they are due: applications.ts).
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
@@ -73,20 +75,30 @@ ${clip(job.description ?? '(no description: use the title only, keep it general)
 /** Telegram's limit for one message is 4096 characters: the end is cut, never the head */
 const TELEGRAM_MAX = 4000;
 
+const list = (title: string, lines: string[]) => (lines.length ? [``, `<b>${title}</b>`, ...lines.map((l) => `• ${esc(l)}`)] : []);
+
+/** Where an interview is: the address with the way there (from `home`, else from where the phone is), or the call's link */
+function whereLine(m: Match, i: Pick<Interview, 'mode' | 'where'>, home: string | null): string[] {
+  if (i.mode === 'phone') return [`Dove: ${INTERVIEW_MODE_LABEL.phone.toLowerCase()}`];
+  if (i.mode === 'online') {
+    const call = callLink(i.where);
+    return [`Dove: ${[INTERVIEW_MODE_LABEL.online.toLowerCase(), call && link(call, 'apri la chiamata'), esc(callWords(i.where))].filter(Boolean).join(' · ')}`];
+  }
+  const place = interviewPlace(m, i);
+  return place ? [`Dove: ${esc(place)} · <a href="${esc(mapsDirectionsUrl(home, place))}">come arrivare</a>`] : [];
+}
+
 /**
  * The page as one Telegram message: the job, when (if the person wrote it), how to get there (a link to the map
  * from home), what to bring, what the contract must give and the questions (when written)
  */
-export function interviewMessage(m: Match, profile: Profile, when?: string): string {
+export function interviewMessage(m: Match, profile: Profile, now = Date.now()): string {
   const out: string[] = [`🗓 <b>Preparati al colloquio</b>`, `<b>${esc(m.title)}</b>${m.company ? ` · ${esc(m.company)}` : ''}`];
-  if (when) out.push(`Quando: ${esc(when)}`);
-  const place = m.workAddress ?? m.location;
-  if (place) {
-    const home = profile.home?.address;
-    out.push(`Dove: ${esc(place)}${home ? ` · <a href="${esc(mapsDirectionsUrl(home, place))}">come arrivare</a>` : ''}`);
-  }
-  const list = (title: string, lines: string[]) => (lines.length ? [``, `<b>${title}</b>`, ...lines.map((l) => `• ${esc(l)}`)] : []);
-  out.push(...list('Cosa portare', whatToBring(m.asked, profile.has)));
+  const next = interviewAhead(m, now);
+  const i = next && !next.over ? next.interview : null;
+  if (i) out.push(`Quando: ${dayAndTime(i)}`);
+  out.push(...whereLine(m, i ?? { mode: 'place', where: '' }, profile.home?.address ?? null));
+  if (!i || i.mode === 'place') out.push(...list('Cosa portare', whatToBring(m.asked, profile.has)));
   // The contract before the questions: a message too long loses the end of the questions, never the contract
   out.push(...list('Cosa deve darti il contratto', contractLines(m)));
   if (m.interview) {
@@ -98,4 +110,21 @@ export function interviewMessage(m: Match, profile: Profile, when?: string): str
   if (html.length <= TELEGRAM_MAX) return html;
   // Cut at a line, so no tag is left open
   return `${html.slice(0, html.lastIndexOf('\n', TELEGRAM_MAX - 20))}\n…`;
+}
+
+/**
+ * A reminder of an interview, sent on its own (#377): when and where, and the first time what to bring. The day after,
+ * how it went (its buttons: interviewKeyboard). Never the home address, and with «Messaggi essenziali» nothing of what
+ * the person has
+ */
+export function interviewReminder(m: Match, profile: Profile, i: StoredInterview, news: InterviewNews, now = Date.now()): string {
+  // Two people may share a chat
+  const which = esc([whichJob(m), listProfiles().length > 1 && `per ${profile.name}`].filter(Boolean).join(' · '));
+  if (news === 'after') return `🤝 <b>${howItWent(i)}</b>\n${which}`;
+  const out = [`🗓 <b>Colloquio ${fullWhen(i, now)}</b>`, which, ...whereLine(m, i, null)];
+  // Two hours before, only when the evening before said nothing (written late, or the computer was off)
+  if (i.mode === 'place' && (news === 'eve' || i.told !== 'eve')) {
+    out.push(...list('Cosa portare', whatToBring(m.asked, profile.notify.brief ? undefined : profile.has)));
+  }
+  return out.join('\n');
 }

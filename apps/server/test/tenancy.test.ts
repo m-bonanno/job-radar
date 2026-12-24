@@ -110,6 +110,7 @@ const PROFILE_ROUTES: Record<string, (p: string, job: string) => { url: string; 
   'POST /api/matches/:profileId/:jobId/interview': (p, j) => ({ url: `/api/matches/${p}/${j}/interview` }),
   'POST /api/matches/:profileId/:jobId/interview/telegram': (p, j) => ({ url: `/api/matches/${p}/${j}/interview/telegram`, body: {} }),
   'PUT /api/matches/:profileId/:jobId/application': (p, j) => ({ url: `/api/matches/${p}/${j}/application`, body: { at: null, stage: 'sent', notes: '' } }),
+  'PUT /api/matches/:profileId/:jobId/application/interview': (p, j) => ({ url: `/api/matches/${p}/${j}/application/interview`, body: { at: '' } }),
   'POST /api/matches/:profileId/:jobId/follow-up': (p, j) => ({ url: `/api/matches/${p}/${j}/follow-up`, body: { action: 'later' } }),
   'PUT /api/matches/:profileId/:jobId/workplace': (p, j) => ({ url: `/api/matches/${p}/${j}/workplace`, body: { address: 'Via Prova 1' } }),
   'POST /api/matches/:profileId/:jobId/place-report': (p, j) => ({ url: `/api/matches/${p}/${j}/place-report`, body: { place: true, km: false, bus: false, address: '', note: '' } }),
@@ -196,8 +197,12 @@ describe('every route', () => {
     assert.equal((await call('GET', `/api/profiles/${ids.nobody}/taste`, who.cris)).statusCode, 404);
   });
 
-  it('checks the CSV download and odd values too', async () => {
+  it('checks the downloads (CSV, calendar) and odd values too', async () => {
     assert.equal((await call('GET', `/api/export.csv?profile=${ids.bea}`, who.cris)).statusCode, 404);
+    for (const cookie of [who.cris, who.alex]) {
+      const r = await call('GET', `/api/interview.ics?profile=${ids.bea}&job=${encodeURIComponent(ids.job)}`, cookie);
+      assert.equal(r.json<{ error: string }>().error, 'Profilo non trovato.');
+    }
     // The same name twice in a query, a number in a body
     assert.equal((await call('GET', `/api/matches?profile=${ids.cris}&profile=${ids.bea}`, who.cris)).statusCode, 404);
     assert.equal((await call('POST', '/api/telegram/resend', who.cris, { profileId: 7 })).statusCode, 404);

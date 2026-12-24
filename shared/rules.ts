@@ -650,9 +650,12 @@ export function parseHHMM(s: string | undefined): number | undefined {
   return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
 }
 
-/** Google Maps directions by public transport (no API key); opened by the user in their browser */
-export function mapsDirectionsUrl(origin: string, destination: string): string {
-  const q = new URLSearchParams({ api: '1', origin, destination, travelmode: 'transit' });
+/**
+ * Google Maps directions by public transport (no API key); opened by the user in their browser. Without an origin they
+ * start from where the phone is
+ */
+export function mapsDirectionsUrl(origin: string | null, destination: string): string {
+  const q = new URLSearchParams({ api: '1', ...(origin && { origin }), destination, travelmode: 'transit' });
   return `https://www.google.com/maps/dir/?${q}`;
 }
 
@@ -765,14 +768,20 @@ export const SNOOZE_DAYS = 4;
 /** Whole days since an ISO time */
 export const daysSince = (iso: string, now = Date.now()) => Math.floor((now - Date.parse(iso)) / 86_400_000);
 
+/** Since when an application waits for an answer: the day it was sent, or its interview («Aspetto risposta»); else null */
+export const waitingSince = (app: Application | null): string | null =>
+  app?.stage === 'sent' ? app.at : app?.stage === 'interview' && app.interview?.waiting ? app.interview.at : null;
+
 /**
- * Days since an application that still waits for an answer after `days` (time to follow it up), else null. Put off
- * («Ho sollecitato», «Ricordamelo tra 4 giorni», here or on Telegram): not before `remindAfter`.
+ * Days since an application, or its interview, that still waits for an answer after `days` (time to follow it up), else
+ * null. Put off («Ho sollecitato», «Ricordamelo tra 4 giorni», «Aspetto risposta», here or on Telegram): not before
+ * `remindAfter`.
  */
 export function followUpDue(app: Application | null, days: number, now = Date.now()): number | null {
-  if (!app || app.stage !== 'sent' || days <= 0) return null;
-  if (app.remindAfter && Date.parse(app.remindAfter) > now) return null;
-  const waited = daysSince(app.at, now);
+  const since = waitingSince(app);
+  if (since === null || days <= 0) return null;
+  if (app?.remindAfter && Date.parse(app.remindAfter) > now) return null;
+  const waited = daysSince(since, now);
   return waited >= days ? waited : null;
 }
 

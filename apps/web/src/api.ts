@@ -105,8 +105,7 @@ export const api = {
   saveCareer: (id: string, body: Career) => call('PUT /api/profiles/:id/career', { params: { id }, body }),
   cvForJob: (m: Match) => call('POST /api/matches/:profileId/:jobId/cv', { params: job(m) }),
   writeInterview: (m: Match) => call('POST /api/matches/:profileId/:jobId/interview', { params: job(m) }),
-  sendInterview: (m: Match, when: string) =>
-    call('POST /api/matches/:profileId/:jobId/interview/telegram', { params: job(m), body: { when } }),
+  sendInterview: (m: Match) => call('POST /api/matches/:profileId/:jobId/interview/telegram', { params: job(m) }),
   writeLetter: (m: Match, body: LetterStyle) => call('POST /api/matches/:profileId/:jobId/letter', { params: job(m), body }),
   saveLetter: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/letter'>) =>
     call('PUT /api/matches/:profileId/:jobId/letter', { params: job(m), body }),
@@ -146,10 +145,13 @@ export const api = {
   /** Date, stage and notes of an application */
   setApplication: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/application'>) =>
     call('PUT /api/matches/:profileId/:jobId/application', { params: job(m), body }),
-  /** Under the nudge to follow up: «Ho sollecitato» (done) or «Ricordamelo tra 4 giorni» (later) */
-  followUp: (m: Match, action: 'done' | 'later') => call('POST /api/matches/:profileId/:jobId/follow-up', { params: job(m), body: { action } }),
+  /** The next interview of a saved posting or an application (`at` '': none any more) */
+  setInterview: (m: Match, body: ApiBody<'PUT /api/matches/:profileId/:jobId/application/interview'>) =>
+    call('PUT /api/matches/:profileId/:jobId/application/interview', { params: job(m), body }),
+  /** Under the nudge to follow up: «Ho sollecitato» (done) or «Ricordamelo tra 4 giorni» (later); after an interview «Aspetto risposta» (waiting) */
+  followUp: (m: Match, action: 'done' | 'later' | 'waiting') => call('POST /api/matches/:profileId/:jobId/follow-up', { params: job(m), body: { action } }),
   /** Bus itineraries home → work and back (computed on the server, on this PC) */
-  route: (m: Match, q: { day: TransitDay; start: string; end: string }) =>
+  route: (m: Match, q: { day: TransitDay; start: string; end: string; interview?: '1' }) =>
     call('GET /api/route', { query: { profile: m.profileId, job: m.jobId, ...q } }),
   /** Workplace address typed by the user ('' removes it) */
   setWorkplace: (m: Match, address: string) => call('PUT /api/matches/:profileId/:jobId/workplace', { params: job(m), body: { address } }),

@@ -178,10 +178,10 @@ export function TelegramSettings(props: {
             label={noAi ? 'Messaggi essenziali (senza la distanza da casa)' : "Messaggi essenziali (senza i motivi dell'AI)"}
             description={noAi
               ? notify.brief
-                ? 'Su Telegram arrivano solo titolo, azienda, luogo, stipendio e link.'
+                ? 'Di ogni annuncio arrivano su Telegram solo titolo, azienda, luogo, stipendio e link.'
                 : 'I messaggi dicono anche quanto dista ogni annuncio da casa: passa dai server di Telegram.'
               : notify.brief
-                ? "Su Telegram arrivano solo titolo, azienda, luogo, stipendio, punteggio e link: niente motivi dell'AI, che parlano del CV."
+                ? "Di ogni annuncio arrivano su Telegram solo titolo, azienda, luogo, stipendio, punteggio e link: niente motivi dell'AI, che parlano del CV."
                 : "I messaggi contengono anche i motivi dell'AI, che citano il nome e le esperienze del CV: passano dai server di Telegram."} />
           {notify.digestHour === undefined && !noAi && (
             <Hint>
@@ -228,8 +228,9 @@ export function TelegramSettings(props: {
       <Choice label="Promemoria per sollecitare una candidatura senza risposta" value={followUp}
         onChange={(followUpDays) => onChange({ ...notify, followUpDays })}
         options={[[0, 'Mai'], ...[5, 7, 10, 14].map((d) => [d, `Dopo ${d} giorni`] as const)]}
-        description={followUp === 0 ? 'Nessun promemoria.'
-          : `Nella lista Candidature${notify.telegram ? ', e una volta sola anche su Telegram (di giorno)' : ''}.`} />
+        description={`${followUp === 0 ? 'Nessun sollecito.'
+          : `Nella lista Candidature${notify.telegram ? ', e una volta sola anche su Telegram (di giorno)' : ''}.`} I colloqui con giorno e ora te li ricordo sempre${
+          notify.telegram ? ', anche su Telegram, con il posto o il link' : ''}.`} />
     </>
   );
 }

@@ -1,5 +1,6 @@
 import type { Recap, SourceId } from '../../../../shared/types.ts';
 import { db } from './connection.ts';
+import { WAITING } from './matches.ts';
 
 // Counts of what happened, for the health checks, «Stato» and the weekly summary
 
@@ -65,7 +66,7 @@ export function weekStats(profileId: string, since: string, minScore: number, tr
                AND m.status = 'scored' AND m.score >= ? AND (m.trust IS NULL OR m.trust >= ?)`, since, minScore, trustMin),
     saved: one(`SELECT COUNT(*) AS n FROM matches WHERE profile_id = ? AND user_state = 'saved'`),
     applied: one(`SELECT COUNT(*) AS n FROM matches WHERE profile_id = ? AND user_state = 'applied' AND applied_at >= ?`, since),
-    waiting: one(`SELECT COUNT(*) AS n FROM matches WHERE profile_id = ? AND user_state = 'applied' AND app_stage = 'sent'`),
+    waiting: one(`SELECT COUNT(*) AS n FROM matches WHERE profile_id = ? AND ${WAITING}`),
     interviews: one(`SELECT COUNT(*) AS n FROM matches WHERE profile_id = ? AND user_state = 'applied' AND app_stage IN ('interview', 'offer')`),
   };
 }

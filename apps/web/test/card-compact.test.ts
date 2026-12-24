@@ -215,7 +215,7 @@ describe('the status tag of a card', () => {
 
   it('says where an application stands, which the open posting has in full (#313)', async () => {
     const waiting = match({
-      userState: 'applied', application: { at: new Date(now - 9 * 86_400_000).toISOString(), stage: 'sent', notes: '', remindedAt: null, remindAfter: null },
+      userState: 'applied', application: { at: new Date(now - 9 * 86_400_000).toISOString(), stage: 'sent', notes: '', remindedAt: null, remindAfter: null, interview: null },
     });
     const $ = await card(waiting);
     assert.equal(underTitle($).text(), 'Da sollecitare: inviata 9 giorni fa');

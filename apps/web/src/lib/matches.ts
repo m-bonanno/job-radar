@@ -1,14 +1,16 @@
 import {
   ANY_WORK, APP_STAGE_LABEL, companyParts, daysSince, followUpDue, formatKm, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith,
-  SCORE_GREAT, SCORE_LABEL, showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, type WorkFilters,
+  SCORE_GREAT, SCORE_LABEL, showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, waitingSince, type WorkFilters,
 } from '../../../../shared/rules.ts';
+import { interviewAhead } from '../../../../shared/interview.ts';
 import { refusedByCloud } from '../../../../shared/cloudAi.ts';
 import { aggregatorOf, SOURCE_LABEL } from '../../../../shared/sources.ts';
 import { payRank, underMinNet } from '../../../../shared/pay.ts';
 import type { Activity, Bucket, ListSort, Match, Profile, QuickFilter } from '../api.ts';
 import { DEFAULT_MIN_SCORE } from './constants.ts';
 import { deadlineTag, expiredTag, openCheckTag, today, type CardTag } from './expiry.ts';
-import { clipWords, clock, plural, timeAgo } from './format.ts';
+import { capitalize, clipWords, clock, plural, timeAgo } from './format.ts';
+import { daysAgo, shortWhen } from './interview.ts';
 import { listLabel, type JobList } from './nav.ts';
 
 /**
@@ -103,7 +105,8 @@ export function deferredUntil(m: Match, now = Date.now()): Date | undefined {
 
 /**
  * What the clock changes on a card: how long ago it was posted, whether it waits for a retry, the day for a posting
- * with a last day to apply, how long an application has waited (JobCard redraws on a tick only when this does)
+ * with a last day to apply, how long an application has waited or how near its interview is (JobCard redraws on a tick
+ * only when this does)
  */
 export const cardClock = (m: Match, now: number): string => [
   timeAgo(m.postedAt ?? m.firstSeenAt, now), deferredUntil(m, now)?.getTime(), m.applyBy && today(now), applicationTag(m, 1, now)?.text,
@@ -156,17 +159,24 @@ export function sentAgo(at: string, now = Date.now()): string {
   return days <= 0 ? 'oggi' : days === 1 ? 'ieri' : `${days} giorni fa`;
 }
 
-/** Where an application stands, on its card: how long it has waited, in amber once it is time to follow it up, or what came of it */
+/**
+ * Where an application stands, on its card: when its interview is, how long it has waited, in amber once it is time to
+ * follow it up, or what came of it
+ */
 export function applicationTag(
   m: Pick<Match, 'userState' | 'application'>, followUpDays: number, now = Date.now(),
 ): Pick<ToneTag, 'text' | 'tone'> | null {
   const app = m.application;
   // One put back among the postings keeps its application, in case it was a mistake
   if (m.userState !== 'applied' || !app) return null;
-  if (app.stage !== 'sent') return { text: APP_STAGE_LABEL[app.stage], tone: 'closed' };
+  const next = interviewAhead(m, now);
+  if (next) return { text: next.over ? "Com'è andato il colloquio?" : `Colloquio ${shortWhen(next.interview, now)}`, tone: 'attention' };
+  const since = waitingSince(app);
+  if (since === null) return { text: APP_STAGE_LABEL[app.stage], tone: 'closed' };
+  const waited = app.stage === 'sent' ? `inviata ${sentAgo(since, now)}` : `colloquio fatto ${daysAgo(app.interview!, now)}`;
   return followUpDue(app, followUpDays, now) === null
-    ? { text: `Inviata ${sentAgo(app.at, now)}`, tone: 'closed' }
-    : { text: `Da sollecitare: inviata ${sentAgo(app.at, now)}`, tone: 'attention' };
+    ? { text: capitalize(waited), tone: 'closed' }
+    : { text: `Da sollecitare: ${waited}`, tone: 'attention' };
 }
 
 /** The line of a posting its source no longer finds, before its «Segna come scaduto» */
@@ -331,7 +341,7 @@ export interface Filters extends Partial<WorkFilters> {
   keep?: ReadonlySet<string>;
   /** The time the lists are worked out for (jobs leave "Da vedere" as it passes) */
   now?: number;
-  /** The profile's days before an application is due a follow-up: «Candidature» lists the due ones first */
+  /** The profile's days before an application is due a follow-up: «Candidature» lists the due ones after the interviews to come */
   followUpDays?: number;
   /**
    * Applications followed up or put off in this visit: still listed with the due ones until the next visit, so the
@@ -401,9 +411,15 @@ export function filterMatches(matches: Match[], f: Filters): Filtered {
   const sentAt = (m: Match) => m.application?.at ?? m.firstSeenAt;
   const due = (m: Match) => f.heldDue?.has(m.jobId)
     || (f.followUpDays !== undefined && m.application !== null && followUpDue(m.application, f.followUpDays, now) !== null);
+  // The interviews to come, the nearest first; then what waits for you (how one went, an answer to ask for)
+  const turn = (m: Match) => {
+    const next = interviewAhead(m, now);
+    return next && !next.over ? 0 : next || due(m) ? 1 : 2;
+  };
   const byOrder = f.bucket === 'applied'
-    // The ones to follow up first, then the newest application
-    ? (a: Match, b: Match) => Number(due(b)) - Number(due(a)) || sentAt(b).localeCompare(sentAt(a))
+    // Then the newest application
+    ? (a: Match, b: Match) => turn(a) - turn(b)
+      || (turn(a) === 0 ? a.application!.interview!.at.localeCompare(b.application!.interview!.at) : sentAt(b).localeCompare(sentAt(a)))
     : f.sort === 'recent'
     ? (a: Match, b: Match) => dateOf(b).localeCompare(dateOf(a))
     : f.sort === 'pay'

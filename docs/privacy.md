@@ -17,7 +17,7 @@ any website does; what you do in the demo stays in your browser.
 | **The job sources**: Jooble, freehire, Adzuna; LinkedIn and ClicLavoro Veneto if turned on | The jobs and towns you look for (ClicLavoro Veneto: the jobs and the province), then which posting to read whole | At each search |
 | **freehire, Adzuna, ClicLavoro Veneto** again | Which of their postings to check: its number or, for Adzuna, its title and the town you search | Once a day, to see whether the postings in «Da vedere» and «Salvati» are still open (Adzuna: only the saved ones, at most 10 a day) |
 | **A posting's own page** | A visit that says it is Job Radar | Once, for a score of 50 or more, to find the workplace's address; or when you add a posting by its link |
-| **OpenStreetMap** (Nominatim; Overpass on overpass-api.de or overpass.kumi.systems) | The home address, once. Names of companies, towns, districts and bus stops, and workplace addresses. `NOMINATIM_EMAIL`, if you set it | When you save the address, and as postings arrive. `NOMINATIM_ENABLED=false` turns it off |
+| **OpenStreetMap** (Nominatim; Overpass on overpass-api.de or overpass.kumi.systems) | The home address, once. Names of companies, towns, districts and bus stops, workplace addresses, and that of an interview held elsewhere. `NOMINATIM_EMAIL`, if you set it | When you save the address, as postings arrive, and when «Preparati al colloquio» works out the trip. `NOMINATIM_ENABLED=false` turns it off |
 | **The employer's website** and **Wikipedia** | A visit; the company's name | To say who the employer is, again every 30 days |
 | **Brave Search**, only with its key | The company's name and the posting's town | For the postings that fit |
 | **Mobility Database** | Nothing about you: its whole list comes here, and the area is picked on this computer | Only if you use «Autobus», then once a week |
@@ -32,6 +32,7 @@ Like any website, each of them sees the computer's internet address.
 - **Never opened**: a posting's link to Jooble, LinkedIn, freehire or Adzuna, not even one you add by hand. The
   last two count a click for the employer.
 - **Opened by your browser, only when you click**: the postings, Google Maps (which gets home and destination),
+  Google Calendar (the interview: posting, company, day, time, and the place or the call's link), the call itself,
   OpenStreetMap, a Google search for a company's reviews (Google gets the company's name), the release notes, GitHub
   Sponsors and Ko-fi, Ollama's site, the pages where a key is made, a new issue on GitHub (with only the version and
   the system filled in).
@@ -58,13 +59,19 @@ its own key or the household's.
 
 Telegram's servers can read the messages: they are not encrypted end to end.
 
-- **«Messaggi essenziali»**, on for new profiles, sends only title, company, place, pay, score and link.
+- **«Messaggi essenziali»**, on for new profiles, sends of a posting only title, company, place, pay, score and link.
 - **Full messages** add the distance, the bus times and the AI's reasons, which can mention the name and what is in
   the CV.
+- **The reminders of an interview** whose day you wrote leave by themselves: the posting, the profile's name when there
+  is more than one, the day and time, the place or the call's link, what to bring. Never the home address; with
+  «Messaggi essenziali», nothing of what you have. Whoever reads that chat reads them.
+- **The reminder of an application without an answer** and **Monday's summary** leave by themselves too: which posting
+  and how long ago; how many postings, applications and interviews, with the profile's name when there is more than one.
 - **«Preparati al colloquio» → «Manda su Telegram»**, only when pressed, sends that sheet: the posting, the day and
-  time, a map link from home to work, what to bring, the questions with their notes from the CV.
-- **What Job Radar reads there**: the buttons you press, /start and /stop. Any other message is neither answered
-  nor kept. Every 15 minutes it also asks Telegram whether the bot still reaches its chats.
+  time, a map link from home to the interview or the call's link, what to bring, the questions with their notes from
+  the CV.
+- **What Job Radar reads there**: the buttons you press, /start and /stop, whose answer names the profile. Any other
+  message is neither answered nor kept. Every 15 minutes it also asks Telegram whether the bot still reaches its chats.
 
 ### On a phone, and between people at home
 

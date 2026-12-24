@@ -116,7 +116,12 @@ for (const item of shown) {
 const id = (key: string) => db.upsertJob({ source: sourceOf(ITEMS.find((i) => i.id === key)!), sourceId: key, title: '', url: '' }).row.id;
 db.setUserState(id('fit-clinic'), 'demo', 'saved');
 db.setUserState(id('fit-school'), 'demo', 'applied');
-db.setApplication(id('fit-school'), 'demo', { at: hoursAgo(24 * APPLIED_DAYS), stage: 'interview', notes: 'Colloquio giovedì alle 10, portare il CV stampato.' });
+db.setApplication(id('fit-school'), 'demo', { at: hoursAgo(24 * APPLIED_DAYS), stage: 'sent', notes: '' });
+const interview = new Date();
+interview.setDate(interview.getDate() + 3);
+while (interview.getDay() % 6 === 0) interview.setDate(interview.getDate() + 1);
+interview.setHours(10, 0, 0, 0);
+db.setNextInterview(id('fit-school'), 'demo', { at: interview.toISOString(), mode: 'place', where: '' }, "Chiedere dell'orario del sabato.");
 db.db.prepare(`UPDATE matches SET notified_at = ? WHERE job_id = ? AND profile_id = 'demo'`).run(hoursAgo(2), id('fit-dental'));
 // The first posting's letter, as the AI would write it from the invented CV: without an AI the button can't write one
 db.saveLetter(id('fit-dental'), 'demo', {

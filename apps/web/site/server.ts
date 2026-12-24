@@ -1,7 +1,8 @@
 import { matchesCsv } from '../../server/src/export.ts';
 import type { ApiBody, ApiError, ApiReply, ApiRoute } from '../../../shared/api.ts';
+import { interviewIcs, notesWithPast } from '../../../shared/interview.ts';
 import { ARCHIVE_BUCKETS, DEFAULT_FOLLOW_UP_DAYS, searcher, SNOOZE_DAYS } from '../../../shared/rules.ts';
-import type { ArchiveBucket, Bucket, Career, CvDoc, ListSort, Match, NotificationList, Profile, QuickFilter, Status } from '../../../shared/types.ts';
+import type { Application, ArchiveBucket, Bucket, Career, CvDoc, ListSort, Match, NotificationList, Profile, QuickFilter, Status } from '../../../shared/types.ts';
 import { bucket, filterMatches, listedWhole, placeOf, quickCounts, type Filters } from '../src/lib/matches.ts';
 
 // The server of the demo on the project's page: the answers of `npm run demo` (apps/server/demo/record.ts), given in the
@@ -48,7 +49,18 @@ export function demoServer(recording: Recording, posting: string, now = Date.now
   const jobs = new Map(Object.entries(answers).filter(([path]) => path.startsWith('/api/matches/demo/')).map(([, m]) => [(m as Match).jobId, m as Match]));
   const profile = recorded<Profile[]>('/api/profiles')[0]!;
 
+  // An interview stays some days ahead with them, at ten and on a working day; here the visitor's clock is the server's
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  for (const { application } of jobs.values()) {
+    if (!application?.interview) continue;
+    const day = new Date(application.interview.at);
+    day.setHours(10, 0, 0, 0);
+    while (day.getDay() % 6 === 0) day.setDate(day.getDate() + 1);
+    Object.assign(application.interview, { at: day.toISOString(), zone });
+  }
+
   const iso = (after = 0) => new Date(Date.now() + after).toISOString();
+  const sent = (): Application => ({ at: iso(), stage: 'sent', notes: '', remindedAt: null, remindAfter: null, interview: null });
   const job = (params: Record<string, string>): Match => jobs.get(params.jobId!) ?? refuse('Non trovato.', 409)();
   const change = (m: Match, to: Partial<Match>): Match => {
     const next = { ...m, ...to };
@@ -109,7 +121,7 @@ export function demoServer(recording: Recording, posting: string, now = Date.now
       if (userState === 'expired' && m.userState === 'applied') throw new Refused('Una candidatura non si segna come scaduta', 409);
       return inList(change(m, {
         userState,
-        application: userState === 'applied' ? m.application ?? { at: iso(), stage: 'sent', notes: '', remindedAt: null, remindAfter: null } : m.application,
+        application: userState === 'applied' ? m.application ?? sent() : m.application,
         // Hidden: a weak low rating, gone when it is put back
         rating: userState === 'hidden' ? m.rating ?? { stars: null, reasons: [], note: '', at: iso() } : m.rating?.stars ? m.rating : null,
       }));
@@ -121,13 +133,22 @@ export function demoServer(recording: Recording, posting: string, now = Date.now
     },
     'PUT /api/matches/:profileId/:jobId/application': ({ params, body }) => {
       const m = job(params);
-      return inList(change(m, { application: { remindedAt: null, remindAfter: null, ...m.application, ...body } }));
+      return inList(change(m, { application: { ...sent(), ...m.application, ...body } }));
+    },
+    'PUT /api/matches/:profileId/:jobId/application/interview': ({ params, body }) => {
+      const m = job(params);
+      const app = m.application ?? sent();
+      const interview = body.at ? { ...body, at: new Date(body.at).toISOString(), zone, waiting: false } : null;
+      return inList(change(m, {
+        userState: 'applied', application: { ...app, stage: 'interview', remindAfter: null, interview, notes: notesWithPast(app.notes, app.interview, interview) },
+      }));
     },
     'POST /api/matches/:profileId/:jobId/follow-up': ({ params, body }) => {
       const m = job(params);
       if (!m.application) throw new Refused('Candidatura non trovata.', 409);
       const days = body.action === 'later' ? SNOOZE_DAYS : Math.max(1, profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS);
-      return inList(change(m, { application: { ...m.application, remindedAt: m.application.remindedAt ?? iso(), remindAfter: iso(days * DAY) } }));
+      const interview = m.application.interview && { ...m.application.interview, ...(body.action === 'waiting' && { waiting: true }) };
+      return inList(change(m, { application: { ...m.application, interview, remindedAt: m.application.remindedAt ?? iso(), remindAfter: iso(days * DAY) } }));
     },
     'PUT /api/matches/:profileId/:jobId/letter': ({ params, body }) => {
       const letter = { ...body, updatedAt: iso(), edited: true };
@@ -186,14 +207,18 @@ export function install(recording: Recording): void {
     const { status, answer } = ask(init?.method ?? 'GET', input, typeof init?.body === 'string' ? JSON.parse(init.body) : undefined);
     return Response.json(answer, { status });
   };
-  // The only link to a file of the server's
+  // The links to files of the server's: the postings as a table, an interview for a calendar
   document.addEventListener('click', (e) => {
-    if (!(e.target as Element).closest('a[href^="/api/export.csv"]')) return;
+    const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="/api/"]');
+    if (!link) return;
     e.preventDefault();
     const { matches } = ask('GET', '/api/matches').answer as ApiReply<'GET /api/matches'>;
+    const dated = matches.find((m) => m.jobId === new URL(link.href).searchParams.get('job'));
     const file = document.createElement('a');
-    file.href = URL.createObjectURL(new Blob([matchesCsv(matches, ['saved', 'applied'])], { type: 'text/csv' }));
-    file.download = 'job-radar-demo.csv';
+    file.href = URL.createObjectURL(dated?.application?.interview
+      ? new Blob([interviewIcs(dated, dated.application.interview)], { type: 'text/calendar' })
+      : new Blob([matchesCsv(matches, ['saved', 'applied'])], { type: 'text/csv' }));
+    file.download = dated ? 'colloquio.ics' : 'job-radar-demo.csv';
     file.click();
   }, true);
   window.EventSource = QuietEvents as unknown as typeof EventSource;

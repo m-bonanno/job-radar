@@ -30,9 +30,10 @@ export interface Keyboard {
 
 /**
  * What a button press does: save, hide, applied, back to the list, nothing (just a reminder); the stars of «Ti
- * piace?» ('1' to '5'); and on a follow-up reminder: they answered, interview, it went nowhere, remind me later
+ * piace?» ('1' to '5'); on a follow-up reminder: they answered, interview, it went nowhere, remind me later; and on
+ * the question after an interview: a job offered, still waiting for an answer
  */
-export type ButtonAction = 's' | 'h' | 'a' | 'n' | 'i' | 'r' | 'c' | 'x' | 'l' | `${(typeof STARS)[number]}`;
+export type ButtonAction = 's' | 'h' | 'a' | 'n' | 'i' | 'r' | 'c' | 'x' | 'l' | 'o' | 'w' | `${(typeof STARS)[number]}`;
 
 /**
  * The «Ti piace?» row: five stars with their number (a screen reader says more than «stella bianca» five times),
@@ -64,15 +65,21 @@ export function jobKeyboard(ref: string, state: UserState, stars: number | null 
   }
 }
 
-/** The buttons under a follow-up reminder: where the application stands */
-export function followUpKeyboard(ref: string): Keyboard {
+/** The buttons under a follow-up reminder: where the application stands (`interviewed`: it waits since its interview) */
+export function followUpKeyboard(ref: string, interviewed = false): Keyboard {
   const b = (text: string, action: ButtonAction) => ({ text, callback_data: `jr:${action}:${ref}` });
   return {
     inline_keyboard: [
-      [b('💬 Mi hanno risposto', 'r'), b('🤝 Colloquio fissato', 'c')],
+      interviewed ? [b('🎉 Proposta di lavoro', 'o')] : [b('💬 Mi hanno risposto', 'r'), b('🤝 Colloquio fissato', 'c')],
       [b('❌ Non è andata', 'x'), b(`⏰ Ricordamelo tra ${SNOOZE_DAYS} giorni`, 'l')],
     ],
   };
+}
+
+/** The buttons under «Com'è andato il colloquio?» */
+export function interviewKeyboard(ref: string): Keyboard {
+  const b = (text: string, action: ButtonAction) => ({ text, callback_data: `jr:${action}:${ref}` });
+  return { inline_keyboard: [[b('🎉 Proposta di lavoro', 'o'), b('❌ Non è andata', 'x')], [b('⏳ Aspetto risposta', 'w')]] };
 }
 
 function mapsLink(match: Match): string {

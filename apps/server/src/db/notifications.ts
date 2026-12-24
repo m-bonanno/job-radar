@@ -1,6 +1,7 @@
 import { NOTIFICATION_MAX_DAYS, NOTIFICATION_READ_DAYS, NOTIFICATIONS_SHOWN } from '../../../../shared/notifications.ts';
 import type { AppNotification, NotificationKind, NotificationList } from '../../../../shared/types.ts';
 import { db } from './connection.ts';
+import { WAITING } from './matches.ts';
 
 // The bell's rows (#262; the table `notifications`). Who sees which: a person their profiles' rows, and whoever
 // manages Job Radar the rows of no profile too (updates, problems). Read once for everyone who sees the row: in a
@@ -31,7 +32,7 @@ function where(a: Audience): { sql: string; args: string[] } {
 
 const view = (r: Row): AppNotification => ({
   id: r.id, kind: r.kind, profileId: r.profile_id, text: r.text,
-  jobId: r.kind === 'follow-up' ? r.target : null,
+  jobId: r.kind === 'follow-up' || r.kind === 'interview' ? r.target : null,
   at: r.updated_at, read: r.read_at !== null, ended: r.ended_at !== null,
 });
 
@@ -112,11 +113,17 @@ export function endNotification(id: number, at: string): void {
   db.prepare('UPDATE notifications SET ended_at = ? WHERE id = ?').run(at, id);
 }
 
+/** What was said of a posting's interview, gone, but for the row of that key: whether there was anything */
+export function removeInterviewRows(jobId: string, profileId: string, keep: string | null = null): boolean {
+  const r = db.prepare("DELETE FROM notifications WHERE profile_id = ? AND kind = 'interview' AND target = ? AND key IS NOT ?").run(profileId, jobId, keep);
+  return Number(r.changes) > 0;
+}
+
 /** The applications due a follow-up, as the bell needs them: when the last reminder went, if any */
 export function followUpsForBell(profileId: string, before: string, now: string): { jobId: string; remindedAt: string | null }[] {
   return (db.prepare(
     `SELECT job_id, app_reminded_at FROM matches
-     WHERE profile_id = ? AND user_state = 'applied' AND app_stage = 'sent'
+     WHERE profile_id = ? AND ${WAITING}
        AND ((app_reminded_at IS NULL AND applied_at < ?) OR (app_remind_after IS NOT NULL AND app_remind_after < ?))
      ORDER BY applied_at LIMIT 5`,
   ).all(profileId, before, now) as { job_id: string; app_reminded_at: string | null }[])

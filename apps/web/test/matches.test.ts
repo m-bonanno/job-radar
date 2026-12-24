@@ -190,7 +190,7 @@ describe('the order of a list', () => {
 
   it('lists the applications by the day they were sent, the latest first, whatever the sort', () => {
     const applied = (jobId: string, score: number, at: string) =>
-      match({ jobId, score, userState: 'applied', application: { at, stage: 'sent', notes: '', remindedAt: null, remindAfter: null } });
+      match({ jobId, score, userState: 'applied', application: { at, stage: 'sent', notes: '', remindedAt: null, remindAfter: null, interview: null } });
     const list = [applied('early', 95, '2026-11-20T10:00:00.000Z'), applied('late', 55, '2026-11-28T10:00:00.000Z')];
     for (const sort of ['score', 'recent', 'pay', 'near'] as const) {
       assert.deepEqual(ids(filterMatches(list, filters({ bucket: 'applied', sort, now: t })).list), ['late', 'early']);
@@ -201,7 +201,7 @@ describe('the order of a list', () => {
     const day = 86_400_000;
     const sent = (jobId: string, daysAgo: number, remindAfter: string | null = null) => match({
       jobId, userState: 'applied',
-      application: { at: new Date(t - daysAgo * day).toISOString(), stage: 'sent', notes: '', remindedAt: null, remindAfter },
+      application: { at: new Date(t - daysAgo * day).toISOString(), stage: 'sent', notes: '', remindedAt: null, remindAfter, interview: null },
     });
     const list = [sent('new', 1), sent('due', 10), sent('put-off', 12, new Date(t + 2 * day).toISOString()), sent('older-due', 20)];
     const order = (f: Partial<Parameters<typeof filters>[0]>) =>
@@ -298,7 +298,7 @@ describe('what "Da vedere" shows first', () => {
 
   it('says the applications by stage, only the stages there are (#310)', () => {
     const at = (stage?: NonNullable<Match['application']>['stage']) =>
-      match({ userState: 'applied', application: stage ? { at: now, stage, notes: '', remindedAt: null, remindAfter: null } : null });
+      match({ userState: 'applied', application: stage ? { at: now, stage, notes: '', remindedAt: null, remindAfter: null, interview: null } : null });
     assert.deepEqual(stagesText([at(), at('sent'), at('interview'), at('no'), match({ userState: 'saved' })]),
       ['2 in attesa di risposta', '1 colloquio', '1 non andata']);
     assert.deepEqual(stagesText([]), []);
@@ -333,7 +333,7 @@ describe('what "Da vedere" shows first', () => {
 describe('tabCounts', () => {
   const t = Date.parse('2026-12-02T10:00:00Z');
   const sent = (days: number, stage: 'sent' | 'reply' = 'sent') =>
-    ({ at: new Date(t - days * 86_400_000).toISOString(), stage, notes: '', remindedAt: null, remindAfter: null });
+    ({ at: new Date(t - days * 86_400_000).toISOString(), stage, notes: '', remindedAt: null, remindAfter: null, interview: null });
 
   it('counts the saved jobs, the applications and the ones to follow up', () => {
     const list = [
@@ -473,7 +473,7 @@ describe('keeping the list in step with the server', () => {
 describe('an application on its card (#313)', () => {
   const now = Date.parse('2026-12-20T10:00:00Z');
   const applied = (application: Partial<NonNullable<Match['application']>>) =>
-    match({ userState: 'applied', application: { at: '2026-12-11T09:00:00Z', stage: 'sent', notes: '', remindedAt: null, remindAfter: null, ...application } });
+    match({ userState: 'applied', application: { at: '2026-12-11T09:00:00Z', stage: 'sent', notes: '', remindedAt: null, remindAfter: null, interview: null, ...application } });
 
   it('says how long it has waited, and in amber when it is time to follow it up', () => {
     assert.deepEqual(applicationTag(applied({}), 7, now), { text: 'Da sollecitare: inviata 9 giorni fa', tone: 'attention' });

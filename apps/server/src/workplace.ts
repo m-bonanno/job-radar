@@ -6,7 +6,7 @@ import { nearKey, placesAround, placesNear } from './areas.ts';
 import { branchSearchable, checkCompany, findBranch, LOOKUP_VERSION } from './company.ts';
 import {
   getCompanyInfo, getJob, getMatch, getPlace, getWorkplaceRow, matchesForDistance, normalize, setBusMinutes, setCompanySite, setDistance,
-  setFullText, setJobPlace, setPostingAddress, unscoredWorkplaces, workplaceCandidates, type WorkplaceRow,
+  setFullText, setInterviewPoint, setJobPlace, setPostingAddress, storedInterview, unscoredWorkplaces, workplaceCandidates, type WorkplaceRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import {
@@ -18,7 +18,7 @@ import { askJson, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
 import { loadPage, readCapped, RefusedHostError, safeFetch } from './net.ts';
-import { mayHaveStreet, namedPlace, STREET, townOf, type PlacePoint } from './text.ts';
+import { mayHaveStreet, mentionsPlace, namedPlace, STREET, townOf, type PlacePoint } from './text.ts';
 import { listProfiles, saveProfile } from './profiles.ts';
 import { localDay } from './time.ts';
 import { route } from './transit/router.ts';
@@ -36,7 +36,8 @@ import type { Profile } from './types.ts';
 // 5. branch:  the employer's shop on OpenStreetMap nearest the district or village the posting names
 //             ("Punto vendita di Santa Giulia"), for a chain or a business the map doesn't place in the town;
 // 6. area:    the centre of that district or village, else of the job's town (approximate).
-// Only workplace addresses, company names, place names and the job's own URL go out; the home position never does.
+// Only the addresses of workplaces and interviews, company names, place names and the job's own URL go out; the home
+// position never does.
 
 export interface ResolvedWorkplace extends Workplace, Coords {}
 
@@ -127,7 +128,7 @@ async function postingAddress(row: WorkplaceRow): Promise<string | null> {
 async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>, near: Coords | null, priority: MapPriority = 'background'): Promise<Coords | null> {
   const town = (row.location ?? '').split(/[,(]/)[0]!.trim();
   const queries = [address];
-  if (town && !normalize(address).includes(normalize(town))) queries.push(`${address}, ${town}`);
+  if (town && !mentionsPlace(address, town)) queries.push(`${address}, ${town}`);
   for (const q of queries) {
     const c = coordsOf((await nominatim(q, 1, undefined, priority))[0]);
     if (c && (!near || haversineKm(c, near) <= 25)) return c;
@@ -138,6 +139,20 @@ async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>,
 /** An address typed by the user: as written, then with the job's town; null when not found */
 export async function geocodeManual(address: string, location: string | null): Promise<Coords | null> {
   return geocodeWork(address, { location }, null, 'user');
+}
+
+/**
+ * Where an interview is, when it isn't at the workplace (#377): its address as the person wrote it, asked to the map
+ * once. First near the posting's town, which an invitation often leaves out: many towns have the same street
+ */
+export async function interviewPoint(row: WorkplaceRow, profile: Profile, address: string): Promise<ResolvedWorkplace | null> {
+  let at = storedInterview(row.job_id, profile.id)?.point ?? null;
+  if (!at) {
+    const town = row.location ? await placeCoordsMaybe(row.location, profile, 'user') : null;
+    at = (town && await geocodeWork(address, row, town, 'user')) ?? await geocodeManual(address, row.location);
+    if (at) setInterviewPoint(row.job_id, profile.id, address, at);
+  }
+  return at && { address, source: 'manual', approximate: false, ...at };
 }
 
 /**
