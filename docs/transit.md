@@ -80,7 +80,9 @@ first (`unscoredWorkplaces`), at the same pace. «Più vicini prima» sorts by d
 
 `resolveWorkplace` (`workplace.ts`) takes the most reliable place it can find:
 
-1. **manual**: an address the user typed on the job;
+1. **manual**: an address the user typed on the job, kept only when the map places it in the town it names, or in
+   the posting's when it names none, its floor and staircase left out (`geocodeManual`, also for an interview held
+   elsewhere);
 2. **company**: the company on OpenStreetMap, when it has one place in the town (not a chain's branches, and not
    staffing agencies: their office isn't the workplace). Only an office in the town the posting names counts: the
    map's address details name that town, or it is within 6 km of its centre. «Gabetti, Perugia» also finds an office

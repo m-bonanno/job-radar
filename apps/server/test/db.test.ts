@@ -48,7 +48,7 @@ describe('database', () => {
     assert.deepEqual(db.followUpsDue('p', future), [j.id]);
     db.markReminded(j.id, 'p');
     assert.deepEqual(db.followUpsDue('p', future), []);
-    db.snoozeReminder(j.id, 'p', -1);
+    db.putOffFollowUp(j.id, 'p', -1);
     assert.deepEqual(db.followUpsDue('p', future), [j.id]);
   });
 

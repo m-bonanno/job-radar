@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import type { ServerResponse } from 'node:http';
 import { after, beforeEach, describe, it } from 'node:test';
 import type { Interview, Match, Profile, RouteResult } from '../../../shared/types.ts';
 import type { InterviewInput } from '../src/db.ts';
@@ -8,34 +9,168 @@ import type { InterviewInput } from '../src/db.ts';
 process.env.TZ = 'Europe/Rome';
 const sent: { method: string; body: Record<string, unknown> }[] = [];
 let telegramDown = false;
-/** What was asked to the map, which places any address in Milan, but a street with no town far away */
+let tooMany = false;
+let tries = 0;
+let asItArrives: (() => void) | undefined;
+/** What was asked to the map, and what the real one answers (2026): the place, then the parts of its address */
 const mapped: string[] = [];
+const MAP: Record<string, [lat: number, lon: number, address: Record<string, string>, name?: string][]> = {
+  'Rho  MI ': [[45.53, 9.05, { town: 'Rho' }]],
+  'Desenzano del Garda': [[45.47, 10.54, { town: 'Desenzano del Garda' }]],
+  'Ponte San Giovanni': [[43.09, 12.44, { town: 'Ponte San Giovanni', city: 'Perugia' }]],
+  'Forlì': [[44.22, 12.04, { city: 'Forlì' }]],
+  'Viterbo': [[42.42, 12.1, { city: 'Viterbo' }]],
+  'Treviglio': [[45.52, 9.59, { town: 'Treviglio' }]],
+  'Torino': [[45.07, 7.68, { city: 'Torino' }]],
+  'Milano': [[45.46, 9.19, { city: 'Milano' }]],
+  'Monza': [[45.58, 9.27, { city: 'Monza' }]],
+  'Verona': [[45.44, 10.99, { city: 'Verona' }]],
+  'Mozzate': [[45.68, 8.95, { town: 'Mozzate' }]],
+  'Napoli': [[40.84, 14.25, { city: 'Napoli' }]],
+  'Perugia': [[43.11, 12.39, { city: 'Perugia' }]],
+  'Sorrento': [[40.625, 14.374, { town: 'Sorrento' }]],
+  'Montecchio': [[42.66, 12.29, { city: 'Montecchio' }]],
+  'Montecchio Maggiore': [[45.5, 11.41, { town: 'Montecchio Maggiore' }]],
+  'Reggio Calabria': [[38.11, 15.65, { city: 'Reggio di Calabria' }]],
+  'Via dell\'Agenzia 3, Milano': [[45.46, 9.19, { road: 'Via dell\'Agenzia', city: 'Milano' }]],
+  'Via Settevalli 11, 06129': [[43.1, 12.37, { road: 'Via Settevalli', city: 'Perugia', postcode: '06129' }]],
+  // A street alone: the first of that name in Italy, or near but in another town
+  'Via Garibaldi 5': [[45.58, 8.1, { road: 'Via Garibaldi', village: 'Ronco Biellese' }], [45.53, 9.33, { road: 'Via Giuseppe Garibaldi', town: 'Cernusco sul Naviglio' }]],
+  'Via Garibaldi 5, Rho': [[45.53, 9.04, { road: 'Via Giuseppe Garibaldi', town: 'Rho' }]],
+  'Via Milano 12': [[44.82, 10.33, { road: 'Via Milano', city: 'Parma' }], [45.53, 9.05, { road: 'Via Milano', town: 'Rho' }]],
+  'Via San Giovanni 3': [[45.53, 9.23, { road: 'Via San Giovanni', city: 'Sesto San Giovanni' }]],
+  'Via L. Da Vinci 3': [[42.35, 13.4, { road: 'Via Leonardo Da Vinci', city: 'L\'Aquila' }]],
+  'Via Manzoni 5, Ponte San Giovanni': [[43.09, 12.45, { road: 'Via Alessandro Manzoni', town: 'Ponte San Giovanni', city: 'Perugia' }]],
+  // Something else: a stop in the town the street is named after (XX is 20), a metro line
+  'Corso Lodi 20': [[45.31, 9.5, { road: 'Via venti Settembre', city: 'Lodi', county: 'Lodi' }, 'XX Settembre 26 - Corso Roma']],
+  'Corso Lodi 20, Milano': [[45.44, 9.21, { road: 'Corso Lodi', city: 'Milano', county: 'Milano' }, 'Corso Lodi']],
+  'Via Garibaldi, Milano': [[45.534, 9.194, { road: 'Via Giuseppe Garibaldi', town: 'Bresso', municipality: 'Zona Omogenea Milano Nord', county: 'Milano' }]],
+  'Via Garibaldi, Rho': [[45.49, 9.12, { road: 'Via Giampietrino', suburb: 'Bovisa', city: 'Milano', postcode: '20156' }, 'Linea M1 (ramo Rho Fieramilano)']],
+  // A town that is also a province: the villages around it whose number is on the map, and the street without its number
+  'Via Roma 12, Viterbo': [[42.418, 12.23, { road: 'Via Roma', village: 'Soriano nel Cimino', county: 'Viterbo' }, 'Biblioteca comunale']],
+  'Via Roma, Viterbo': [[42.42, 12.11, { road: 'Via Roma', village: 'La Quercia', city: 'Viterbo', county: 'Viterbo' }], [42.25, 11.76, { road: 'Via Roma', town: 'Tarquinia', county: 'Viterbo' }]],
+  'Via Roma 12 Bergamo': [[45.522, 9.593, { road: 'Via Roma', town: 'Treviglio', county: 'Bergamo' }]],
+  'Via Roma 12 Bergamo, Treviglio': [[45.522, 9.593, { road: 'Via Roma', town: 'Treviglio', county: 'Bergamo' }]],
+  'Via Roma 1, Forlì': [[44.19, 12.13, { road: 'Via Roma', town: 'Forlimpopoli', village: 'Selbagnone', county: 'Forlì-Cesena' }]],
+  // Another town, with its province's or its region's name in its own
+  'Via Orazio 10, Napoli': [
+    [40.93, 14.21, { road: 'Via Quinto Orazio Flacco', village: 'Masseria Grande', town: 'Mugnano di Napoli', county: 'Napoli' }],
+    [40.82, 14.22, { road: 'Via Orazio', suburb: 'Chiaia', city: 'Napoli', county: 'Napoli' }],
+  ],
+  'Via Orazio 10, Napoli, Campania': [
+    [40.93, 14.19, { road: 'Via Orazio', neighbourhood: 'La Cupa', city: 'Giugliano in Campania', county: 'Napoli', state: 'Campania' }],
+    [40.82, 14.22, { road: 'Via Orazio', suburb: 'Chiaia', city: 'Napoli', county: 'Napoli', state: 'Campania' }],
+  ],
+  'Via Roma, Lodi': [[45.3, 9.41, { road: 'Via Roma', town: 'Lodi Vecchio', county: 'Lodi' }]],
+  // The floor taken for a town near there, and a street that is no staircase
+  'Corso Italia 100, Sorrento': [[40.626, 14.374, { road: 'Corso Italia', suburb: 'Marina Piccola', town: 'Sorrento', county: 'Napoli' }]],
+  'Corso Italia 100, piano, Sorrento': [[40.632, 14.411, { road: 'Corso Italia', suburb: 'Mortora', town: 'Piano di Sorrento', county: 'Napoli' }]],
+  'Corso Italia, 10 Piano di Sorrento': [[40.631, 14.408, { road: 'Corso Italia', town: 'Piano di Sorrento', county: 'Napoli' }]],
+  '20121 Milano, Piazza della Scala 5': [[45.467, 9.189, { road: 'Piazza della Scala', suburb: 'Municipio 1', city: 'Milano', postcode: '20121' }]],
+  'Via dell\'Industria, Perugia': [[43.09, 12.45, { road: 'Via dell\'Industria', town: 'Ponte San Giovanni', city: 'Perugia', county: 'Perugia' }]],
+  // The town by another name, cut short, or the name of a district too
+  'Via Emilia 5, Reggio nell\'Emilia': [[44.7, 10.62, { road: 'Via Emilia all\'Angelo', city: 'Reggio Emilia' }]],
+  'Corso Mazzini 5, Ascoli': [[42.85, 13.58, { road: 'Corso Giuseppe Mazzini', city: 'Ascoli Piceno', county: 'Ascoli Piceno' }]],
+  'Via Marina 5, Reggio Calabria': [[38.11, 15.64, { road: 'Lungomare Italo Falcomatà', city: 'Reggio di Calabria', county: 'Reggio Calabria' }, 'Via Marina']],
+  'Via Roma 5, San Remo': [[43.82, 7.77, { road: 'Via Roma', suburb: 'La Pigna', town: 'Sanremo', county: 'Imperia' }]],
+  'Via Marconi 3, Desenzano': [[45.76, 9.8, { road: 'Via Guglielmo Marconi', village: 'Desenzano al Serio', town: 'Albino' }]],
+  'Via Marconi 3, Desenzano, Desenzano del Garda': [[45.47, 10.53, { road: 'Via Guglielmo Marconi', town: 'Desenzano del Garda' }]],
+  'Via Garibaldi 5, Massa': [[44.45, 11.83, { road: 'Via Giuseppe Garibaldi', town: 'Massa Lombarda', county: 'Ravenna' }]],
+  'Via Marconi 12, Montecchio': [
+    [44.7, 10.44, { road: 'Via Guglielmo Marconi', town: 'Montecchio Emilia', county: 'Reggio Emilia' }],
+    [43.85, 12.75, { road: 'Via Guglielmo Marconi', village: 'Montecchio' }],
+  ],
+  'Via Marconi 12, Montecchio, Montecchio Maggiore': [[45.49, 11.43, { road: 'Via Guglielmo Marconi', village: 'Alte Ceccato', town: 'Montecchio Maggiore', county: 'Vicenza' }]],
+  'Via Torino 40, Milano': [
+    [45.48, 9.27, { road: 'Via Torino', suburb: 'Milano Due', village: 'Novegro', town: 'Segrate', county: 'Milano' }],
+    [45.46, 9.18, { road: 'Via Torino', suburb: 'Municipio 1', city: 'Milano', county: 'Milano' }],
+  ],
+  'Via delle Baleniere 5, Ostia': [[41.74, 12.28, { road: 'Via delle Baleniere', town: 'Lido di Ostia', city: 'Roma', county: 'Roma' }]],
+  // Other towns with a word of the one typed, or of the job's; and a quarter that every town has
+  'Via Roma 5, Vittoria': [
+    [44.9, 10.6, { road: 'Via Roma', village: 'Santa Vittoria', town: 'Gualtieri', county: 'Reggio Emilia' }],
+    [36.95, 14.53, { road: 'Via Roma', town: 'Vittoria', county: 'Ragusa' }],
+  ],
+  'Piazza Dante 1, San Leo': [[43.9, 12.34, { road: 'Piazza Dante Alighieri', village: 'San Leo', county: 'Rimini' }, 'Municipio di San Leo']],
+  'Piazza Dante 1, S. Leo': [[43.9, 12.34, { road: 'Piazza Dante Alighieri', village: 'San Leo', county: 'Rimini' }, 'Municipio di San Leo']],
+  'Via Roma 5, Padova': [
+    [45.33, 11.64, { road: 'Via Roma', village: 'Vo', county: 'Padova' }],
+    [45.41, 11.88, { road: 'Via Roma', city: 'Padova', county: 'Padova' }],
+  ],
+  'Borgo Vercelli': [[45.36, 8.47, { village: 'Borgo Vercelli' }]],
+  'Via Roma 5, Borgo Vercelli': [[45.35, 8.05, { road: 'Via Roma', village: 'Borgo d\'Ale', county: 'Vercelli' }]],
+  'Nocera Superiore': [[40.74, 14.67, { town: 'Nocera Superiore' }]],
+  'Via Garibaldi 5, Nocera': [
+    [40.743, 14.64, { road: 'Via Giuseppe Garibaldi', quarter: 'Sant\'Anna', town: 'Nocera Inferiore', county: 'Salerno' }],
+    [40.749, 14.677, { road: 'Via Giuseppe Garibaldi', village: 'Materdomini', town: 'Nocera Superiore', county: 'Salerno' }],
+  ],
+  'San Donato Milanese': [[45.42, 9.27, { town: 'San Donato Milanese' }]],
+  'Via San Giuliano 5, San Donato Milanese': [
+    [45.407, 9.286, { road: 'Via Risorgimento', village: 'Civesio', town: 'San Giuliano Milanese', county: 'Milano' }],
+    [45.408, 9.27, { road: 'Via Emilia', village: 'Triulzo', town: 'San Donato Milanese', county: 'Milano' }],
+  ],
+  'Treviso': [[45.81, 12.21, { city: 'Treviso' }]],
+  'Via Roma 5, Treviso centro': [[45.78, 12.05, { road: 'Via Roma', quarter: 'Centro', suburb: 'Guarda', city: 'Montebelluna', county: 'Treviso' }]],
+  // A province: its point is 6, 31 or 34 km from the chief town
+  'Lodi': [[45.26, 9.49, { county: 'Lodi' }]],
+  'Brescia': [[45.78, 10.43, { county: 'Brescia' }]],
+  'Piazza della Loggia 1, Brescia': [[45.54, 10.22, { road: 'Piazza della Loggia', quarter: 'Centro Storico Nord', city: 'Brescia', county: 'Brescia' }]],
+  'Provincia di Cosenza, Calabria': [[39.6, 16.33, { county: 'Cosenza' }]],
+  'Via Popilia 30, Cosenza': [[39.3, 16.26, { road: 'Via Popilia', city: 'Cosenza', county: 'Cosenza' }]],
+  'Via Garibaldi, Montecchio': [[43.85, 12.76, { road: 'Via Giuseppe Garibaldi', village: 'Montecchio' }]],
+  'Via Mazzini 7, San Donato': [[44.49, 11.37, { road: 'Via Giuseppe Mazzini', quarter: 'San Donato-San Vitale', city: 'Bologna' }]],
+  'Corso Vercelli 10, Milano': [[45.47, 9.16, { road: 'Corso Vercelli', city: 'Milano' }]],
+  'Corso Vercelli, Milano': [[45.47, 9.16, { road: 'Corso Vercelli', city: 'Milano' }]],
+  'Corso Vercelli 10, Milano, Torino': [[45.1, 7.69, { road: 'Corso Vercelli', suburb: 'Barriera di Milano', city: 'Torino' }]],
+  'Via Bologna 5, Milano': [[45.59, 8.9, { road: 'Via Bologna', suburb: 'Oltrestazione', town: 'Legnano', county: 'Milano' }]],
+  'Via Bologna 5, Milano, Torino': [[45.09, 7.7, { road: 'Via Bologna', suburb: 'Barriera di Milano', city: 'Torino' }]],
+  'Viale Sarca 200, Bicocca': [[45.52, 9.21, { road: 'Viale Sarca', quarter: 'Bicocca', suburb: 'Municipio 9', city: 'Milano' }]],
+  'Via Garibaldi 5, San Martino': [
+    [43.74, 10.41, { road: 'Via Giuseppe Garibaldi', hamlet: 'San Martino', town: 'San Giuliano Terme' }],
+    [40.3, 15.05, { road: 'Via Giuseppe Garibaldi', village: 'San Martino', city: 'Laureana Cilento' }],
+    [45.68, 8.96, { road: 'Via Giuseppe Garibaldi', village: 'San Martino', town: 'Mozzate' }],
+  ],
+  // Not a street: a place with a name
+  'Ospedale San Gerardo, Monza': [[45.6, 9.26, { road: 'Via Giovanni Battista Pergolesi', suburb: 'Cazzaniga', city: 'Monza' }, 'Ospedale San Gerardo']],
+};
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
   if (String(url).startsWith('https://nominatim.openstreetmap.org/')) {
     const q = new URL(String(url)).searchParams.get('q')!;
     mapped.push(q);
-    return new Response(JSON.stringify([{ lat: ['Via Garibaldi 5', 'Via Rhodense 5'].includes(q) ? '38.11' : '45.46', lon: '9.19', display_name: 'Milano', address: {} }]));
+    return new Response(JSON.stringify((MAP[q] ?? []).map(([lat, lon, address, name = '']) => ({ lat: String(lat), lon: String(lon), name, display_name: q, address }))));
   }
   const m = /^https:\/\/api\.telegram\.org\/bot[^/]+\/(\w+)$/.exec(String(url));
+  tries++;
   if (!m || telegramDown) throw new Error(`no network in tests: ${String(url)}`);
   sent.push({ method: m[1]!, body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+  asItArrives?.();
+  if (tooMany) {
+    tooMany = false;
+    return new Response(JSON.stringify({ ok: false, error_code: 429, parameters: { retry_after: 15 } }), { headers: { 'Content-Type': 'application/json' } });
+  }
   return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), { headers: { 'Content-Type': 'application/json' } });
 }) as typeof fetch;
-// Messages go out some seconds apart (telegram.ts): not in here
+// Messages go out some seconds apart (telegram.ts): not in here, where a test may change something in that pause
 const realTimeout = globalThis.setTimeout;
-globalThis.setTimeout = ((fn: () => void, ms?: number) => realTimeout(fn, Math.min(ms ?? 0, 1))) as typeof setTimeout;
+let inThePause: (() => void) | undefined;
+globalThis.setTimeout = ((fn: () => void, ms?: number) => realTimeout(() => {
+  if (sent.length) inThePause?.();
+  fn();
+}, Math.min(ms ?? 0, 1))) as typeof setTimeout;
 
 const db = await import('../src/db.ts');
 const { saveProfile, validateProfile } = await import('../src/profiles.ts');
 const { followUpDays, interviewDue, interviewInput, saveNextInterview, sendFollowUps, sendInterviewNews } = await import('../src/applications.ts');
 const { noteFollowUps } = await import('../src/notifications.ts');
-const { onButton, runSchedules } = await import('../src/bot.ts');
+const { onButton, pressesToRun, runSchedules } = await import('../src/bot.ts');
 const { buttonRef } = await import('../src/refs.ts');
 const { interviewMessage } = await import('../src/interview.ts');
+const { geocodeManual } = await import('../src/workplace.ts');
 const { buildApp } = await import('../src/app.ts');
 const { callLink, callWords, googleCalendarUrl, interviewIcs } = await import('../../../shared/interview.ts');
-const { followUpDue } = await import('../../../shared/rules.ts');
+const { followUpDue, SNOOZE_DAYS } = await import('../../../shared/rules.ts');
+const { addClient } = await import('../src/events.ts');
 db.setSetting('secret:telegram.token', '123:fake');
 db.setSetting('secret:telegram.chatId', '-100123');
 
@@ -49,6 +184,8 @@ after(async () => {
 beforeEach(() => {
   sent.length = 0;
   telegramDown = false;
+  inThePause = undefined;
+  asItArrives = undefined;
 });
 
 const call = (method: 'GET' | 'PUT' | 'POST' | 'PATCH', url: string, body?: object) => app.inject({
@@ -228,6 +365,35 @@ describe('the reminders', () => {
     assert.equal(texts().filter((t) => t.includes('Via &lt;b&gt;Unica&lt;/b&gt; 9 &amp; figli')).length, 1);
   });
 
+  it('as it is when its message leaves: not told if moved or taken away while it waited, told with a new place', async () => {
+    const eve = new Date('2026-12-08T17:03:00Z');
+    for (const [id, changed, told] of [
+      ['pia', null, 1], ['leo', next({ at: '2026-12-10T09:00:00.000Z' }), 1], ['lea', next({ where: 'Via Nuova 5' }), 2],
+    ] as const) {
+      const p = profile(id);
+      for (let n = 0; n < 2; n++) saveNextInterview(posting(id), id, next({ where: 'Via Vecchia 1' }), WRITTEN);
+      sent.length = 0;
+      let onItsWay = 0;
+      inThePause = () => {
+        inThePause = undefined;
+        onItsWay = bell(id).length;
+        saveNextInterview(db.interviewsToTell(id).find((i) => !i.interview.told)!.jobId, id, changed, eve.getTime());
+      };
+      assert.equal(await sendInterviewNews(p, eve), told, id);
+      assert.deepEqual([onItsWay, bell(id).length], [2, told], id);
+      assert.deepEqual(texts().map((text) => /Via \w+ \d/.exec(text)![0]), ['Via Vecchia 1', 'Via Nuova 5'].slice(0, told));
+    }
+    // Telegram asks to wait, and the place changes meanwhile
+    const p = profile('max');
+    const job = posting('max');
+    saveNextInterview(job, 'max', next({ where: 'Via Vecchia 1' }), WRITTEN);
+    sent.length = 0;
+    tooMany = true;
+    inThePause = () => saveNextInterview(job, 'max', next({ where: 'Via Nuova 5' }), eve.getTime());
+    assert.equal(await sendInterviewNews(p, eve), 1);
+    assert.match(texts().at(-1)!, /Via Nuova 5/);
+  });
+
   it('Telegram not reached: tried again at the next round, one row in the bell; what to bring still said later', async () => {
     const p = profile('dora');
     const job = posting('dora');
@@ -359,6 +525,198 @@ describe('what is kept of an interview', () => {
   });
 });
 
+describe('«Colloquio fissato» on Telegram asks when', () => {
+  /** Tuesday 1 December at 10:00 in Italy */
+  const NOW = WRITTEN;
+  type Button = { text: string; callback_data: string };
+  const last = (method: string) => sent.findLast((s) => s.method === method)?.body;
+  const buttons = (method: string) => (last(method)?.reply_markup as { inline_keyboard: Button[][] } | undefined)?.inline_keyboard.flat() ?? [];
+  const press = async (data: string, now = NOW, messageId = 7, chat = -100123) => {
+    sent.length = 0;
+    await onButton({ id: 'q', data, message: { message_id: messageId, chat: { id: chat } } }, now);
+    return String(last('answerCallbackQuery')?.text);
+  };
+  const fixedOn = (jobId: string, profileId: string, now = NOW, chat?: number) => press(`jr:c:${buttonRef(jobId, profileId)}`, now, 7, chat);
+  /** Presses a button of the question, as it is written now */
+  const choose = (text: string, now = NOW, chat?: number) => {
+    const found = [...buttons('editMessageText'), ...buttons('sendMessage')].find((b) => b.text === text);
+    assert.ok(found, `«${text}» is offered`);
+    return press(found.callback_data, now, 8, chat);
+  };
+  const edited = () => String(last('editMessageText')?.text);
+
+  it('the day, the time, and how it is held, in one message', async () => {
+    profile('tea');
+    const job = posting('tea');
+    assert.match(await fixedOn(job, 'tea'), /in bocca al lupo/);
+    assert.equal(appOf(job, 'tea').stage, 'interview');
+    assert.deepEqual(last('editMessageReplyMarkup'), { chat_id: '-100123', message_id: 7, reply_markup: { inline_keyboard: [] } }, 'the reminder is answered');
+    assert.match(String(last('sendMessage')?.text), /Che giorno è il colloquio\?<\/b>\nSegretario\/a &lt;studio&gt; · Studio &amp; Prova/i);
+    const days = buttons('sendMessage');
+    assert.deepEqual(days.map((b) => b.text).filter((_, i) => [0, 1, 2, 13].includes(i)), ['mar 1 dic', 'mer 2 dic', 'gio 3 dic', 'lun 14 dic']);
+    assert.equal(days.length, 14);
+
+    await choose('mer 9 dic');
+    assert.match(edited(), /A che ora, mercoledì 9 dicembre\?/);
+    const times = buttons('editMessageText').map((b) => b.text);
+    assert.deepEqual([times[0], times[1], times.at(-2), times.length], ['08:00', '08:30', '19:30', 25]);
+    for (const b of [...days, ...buttons('editMessageText')]) assert.ok(Buffer.byteLength(b.callback_data) <= 64, b.callback_data);
+
+    assert.equal(await choose('10:00'), 'Salvato');
+    assert.deepEqual(appOf(job, 'tea').interview, shown());
+    assert.match(edited(), /Colloquio mercoledì 9 dicembre alle 10:00<\/b>, di persona\.\n.+\nTe lo ricordo la sera prima e 2 ore prima, se Job Radar è acceso\. Il posto/);
+    assert.equal(last('editMessageText')?.message_id, 8);
+
+    await choose('💻 È online');
+    assert.deepEqual(appOf(job, 'tea').interview, shown({ mode: 'online' }));
+    assert.match(edited(), /, online\.\n.+ Il link lo scrivi in Job Radar/s);
+    await choose('📞 È al telefono');
+    assert.deepEqual(appOf(job, 'tea').interview, shown({ mode: 'phone' }));
+    await choose('🏢 È di persona');
+    assert.deepEqual(appOf(job, 'tea').interview, shown());
+  });
+
+  it('its link or place, written in the app, stays with another way or day, not with another interview', async () => {
+    profile('ivo');
+    const job = posting('ivo');
+    await fixedOn(job, 'ivo');
+    await choose('mer 9 dic');
+    await choose('10:00');
+    const phone = buttons('editMessageText').find((b) => b.text === '📞 È al telefono')!.callback_data;
+    const call = { mode: 'online', where: 'https://meet.example.com/abc' } as const;
+    saveNextInterview(job, 'ivo', next(call), NOW);
+    assert.match(await press(phone, NOW, 8), /già scritti/);
+    assert.deepEqual(appOf(job, 'ivo').interview, shown(call));
+    assert.deepEqual(buttons('editMessageText').map((b) => b.text), ['✏️ Cambia giorno e ora']);
+    await choose('✏️ Cambia giorno e ora');
+    assert.match(edited(), /Resta segnato mercoledì 9 dicembre alle 10:00, finché/);
+    await choose('mer 2 dic');
+    await choose('15:30');
+    assert.deepEqual(appOf(job, 'ivo').interview, shown({ ...call, at: '2026-12-02T14:30:00.000Z' }));
+    assert.doesNotMatch(edited(), /Il link/);
+    const later = Date.parse('2026-12-03T09:00:00Z');
+    await fixedOn(job, 'ivo', later);
+    await choose('mer 9 dic', later);
+    await choose('10:00', later);
+    assert.deepEqual(appOf(job, 'ivo').interview, shown());
+    assert.equal(appOf(job, 'ivo').notes, 'Colloquio: mercoledì 2 dicembre alle 15:30, online.');
+    // How it is held, said before it started and read later: the same interview
+    await press(phone, Date.parse('2026-12-09T09:10:00Z'), 8);
+    assert.deepEqual(appOf(job, 'ivo').interview, shown({ mode: 'phone' }));
+    // On the way out, less than an hour after its start: another one already
+    saveNextInterview(job, 'ivo', next({ where: 'Via Prova 1' }), later);
+    const out = Date.parse('2026-12-09T09:40:00Z');
+    await fixedOn(job, 'ivo', out);
+    assert.doesNotMatch(String(last('sendMessage')?.text), /Resta segnato/);
+    await choose('mer 16 dic', out);
+    await choose('10:00', out);
+    assert.deepEqual(appOf(job, 'ivo').interview, shown({ at: '2026-12-16T09:00:00.000Z' }));
+    assert.match(appOf(job, 'ivo').notes, /\nColloquio: mercoledì 9 dicembre alle 10:00, di persona\.$/);
+  });
+
+  it('in the profile\'s own chat; no reminder promised that will not come', async () => {
+    profile('ines', { chatId: '55512345' });
+    const job = posting('ines');
+    await fixedOn(job, 'ines', NOW, 55512345);
+    assert.equal(last('sendMessage')?.chat_id, '55512345');
+    await choose('mar 1 dic', NOW, 55512345);
+    await choose('11:30', NOW, 55512345);
+    assert.equal(last('editMessageText')?.chat_id, '55512345');
+    assert.doesNotMatch(edited(), /Te lo ricordo/);
+    // Its alerts turned off, under an old message
+    profile('ugo', { telegram: false });
+    const old = posting('ugo');
+    await fixedOn(old, 'ugo');
+    await choose('mer 9 dic');
+    await choose('10:00');
+    assert.doesNotMatch(edited(), /Te lo ricordo/);
+  });
+
+  it('nothing in the past: today only the hours to come, and an old button asks again', async () => {
+    profile('gea');
+    const job = posting('gea');
+    await fixedOn(job, 'gea');
+    await choose('mar 1 dic');
+    assert.equal(buttons('editMessageText')[0]?.text, '10:30');
+    assert.match(await choose('10:30', NOW + 60 * 60_000), /ora è passata/);
+    assert.equal(appOf(job, 'gea').interview, null);
+    assert.match(edited(), /Che giorno/);
+    assert.match(await choose('mar 1 dic', NOW + 86_400_000), /giorno è passato/);
+    // In the evening today has no hours left
+    const evening = posting('gea');
+    await fixedOn(evening, 'gea', Date.parse('2026-12-01T19:00:00Z'));
+    assert.equal(buttons('sendMessage')[0]?.text, 'mer 2 dic');
+  });
+
+  it('nothing for an application gone on, nor for what no button says', async () => {
+    profile('ada');
+    const job = posting('ada');
+    const ref = buttonRef(job, 'ada');
+    await fixedOn(job, 'ada');
+    db.setAppStage(job, 'ada', 'no');
+    assert.match(await choose('mer 2 dic'), /andata avanti nel frattempo/);
+    assert.deepEqual(last('editMessageReplyMarkup')?.reply_markup, { inline_keyboard: [] });
+    db.setAppStage(job, 'ada', 'interview');
+    db.setUserState(job, 'ada', 'hidden');
+    assert.match(await press(`jr:t:${ref}:2026-12-09T10:00`), /non è più tra le candidature/);
+    db.setUserState(job, 'ada', 'applied');
+    assert.match(await press(`jr:t:${ref}:2026-99-99T99:99`), /ora è passata/);
+    assert.equal(await press(`jr:t:${ref}:tomorrow`), 'Pulsante non riconosciuto');
+    assert.equal(appOf(job, 'ada').interview, null);
+  });
+
+  it('also under the posting applied to, whose buttons stay; a day already fixed is not asked again', async () => {
+    profile('noa');
+    const job = posting('noa');
+    db.markNotified(job, 'noa', 7, true);
+    const own = async () => {
+      const said = await fixedOn(job, 'noa');
+      assert.deepEqual(buttons('editMessageReplyMarkup').slice(0, 2).map((b) => b.text), ['✅ Candidatura inviata', '🤝 Colloquio fissato']);
+      return said;
+    };
+    assert.match(await own(), /Che giorno è\?/);
+    assert.equal(texts().length, 1);
+    saveNextInterview(job, 'noa', next(), NOW);
+    assert.equal(await own(), 'Colloquio già segnato: mercoledì 9 dicembre alle 10:00');
+    assert.equal(texts().length, 0);
+    assert.equal(appOf(job, 'noa').interview?.at, AT);
+  });
+
+  it('takes nothing back: an interview without its answer yet, an offer, a posting no longer applied to', async () => {
+    profile('sara');
+    const job = posting('sara');
+    const later = Date.parse('2026-12-10T09:00:00Z');
+    saveNextInterview(job, 'sara', next(), WRITTEN);
+    db.waitAfterInterview(job, 'sara', 7);
+    const waiting = appOf(job, 'sara');
+    assert.ok(waiting.interview?.waiting && waiting.remindAfter);
+    assert.match(await fixedOn(job, 'sara', later), /Che giorno è\?/);
+    assert.deepEqual(appOf(job, 'sara'), waiting);
+    db.setAppStage(job, 'sara', 'offer');
+    assert.match(await fixedOn(job, 'sara', later), /andata avanti nel frattempo/);
+    assert.match(await press(`jr:l:${buttonRef(job, 'sara')}`, later), /andata avanti nel frattempo/, 'no reminder promised that will not come');
+    assert.deepEqual([appOf(job, 'sara').stage, texts().length], ['offer', 0]);
+    db.setUserState(job, 'sara', 'saved');
+    for (const button of ['r', 'c', 'x', 'o', 'w', 'l']) {
+      assert.equal(await press(`jr:${button}:${buttonRef(job, 'sara')}`, later), 'Questo annuncio non è più tra le candidature', button);
+      assert.deepEqual([db.getMatch(job, 'sara')!.userState, texts().length], ['saved', 0], button);
+    }
+  });
+
+  it('with the computer off, a button pressed again counts once, and of a reminder\'s answers the last', () => {
+    /** «4 5@8 5@8/9»: the buttons in the order they were pressed, each under its message and in its chat */
+    const run = (pressed: string) => pressesToRun(pressed.split(' ').map((id) => {
+      const [, action, message = 7, chat = 1] = /^(\w)(?:@(\d+))?(?:\/(\d+))?$/.exec(id)!;
+      return { id, data: `jr:${action}:12:ab12cd`, message: { message_id: Number(message), chat: { id: Number(chat) } } };
+    })).map((q) => q.id).join(' ');
+    assert.deepEqual(['c c', 'x w', 'x l', 'c x c', 'r c x'].map(run), ['c', 'w', 'l', 'c', 'x']);
+    // Stars and the state of a posting: each change of mind in its order, whatever else is pressed there
+    assert.deepEqual(['4 4', '4 5 4', '4 c 4', '4 s 4', 's h'].map(run), ['4', '4 5 4', 'c 4', 's 4', 's h']);
+    assert.deepEqual(['x x@8', 'x x/2'].map(run), ['x x@8', 'x x/2'], 'each message, and each chat, on its own');
+    assert.equal(pressesToRun([{ id: 'q' }]).length, 1, 'one that says nothing gets its answer too');
+  });
+});
+
 describe('«Aspetto risposta» and the other answers', () => {
   const day = 86_400_000;
   const ago = (days: number) => new Date(Date.now() - days * day).toISOString();
@@ -393,6 +751,39 @@ describe('«Aspetto risposta» and the other answers', () => {
     const [row] = db.listNotifications({ profiles: ['lia'], manage: false }).items;
     assert.match(row!.text, /^Nessuna risposta dopo il colloquio di/);
     assert.equal(followUpDays(p), 7);
+  });
+
+  it('put off, on Telegram or on the page: told to the open pages, and not again before its day', async () => {
+    const p = profile('ines', { followUpDays: 7 });
+    const [first, second, third] = [posting('ines'), posting('ines'), posting('ines')] as const;
+    for (const [n, job] of [first, second, third].entries()) db.db.prepare('UPDATE matches SET applied_at = ? WHERE job_id = ? AND profile_id = ?').run(ago(10 - n), job, 'ines');
+    const inDays = (job: string) => Math.round((Date.parse(appOf(job, 'ines').remindAfter ?? '') - Date.now()) / day);
+    const noon = new Date(new Date().setHours(12, 0, 0, 0));
+    // Telegram can't be reached: the other two not tried in vain
+    telegramDown = true;
+    tries = 0;
+    assert.deepEqual([await sendFollowUps(p, noon), tries], [0, 1]);
+    telegramDown = false;
+    // The second while the message of the first leaves, the third as its own arrives
+    sent.length = 0;
+    asItArrives = () => {
+      if (sent.length === 2) db.putOffFollowUp(third, 'ines', SNOOZE_DAYS);
+    };
+    inThePause = () => {
+      inThePause = undefined;
+      db.putOffFollowUp(second, 'ines', SNOOZE_DAYS);
+    };
+    assert.equal(await sendFollowUps(p, noon), 2, 'the first and the third');
+    assert.deepEqual([texts().length, inDays(second), inDays(third)], [2, SNOOZE_DAYS, SNOOZE_DAYS]);
+    asItArrives = undefined;
+    const events: string[] = [];
+    let close = () => {};
+    addClient({ writeHead() {}, write: (s: string) => events.push(s), on: (_: string, stop: () => void) => { close = stop; } } as unknown as ServerResponse);
+    assert.match(await press('l', first, 'ines'), /te lo ricordo tra 4 giorni/);
+    close();
+    assert.equal(inDays(first), SNOOZE_DAYS);
+    assert.ok(events.some((e) => e.startsWith('event: match\n') && e.includes(first)));
+    assert.equal(await sendFollowUps(p, noon), 0);
   });
 
   it('answered on Telegram or on the page, or put away, it leaves the bell; its notes saved, it stays', async () => {
@@ -518,15 +909,48 @@ describe('an interview somewhere else', () => {
     // Another day keeps the point, another address doesn't
     saveNextInterview(job, 'rita', next({ where, at: '2026-12-10T09:00:00.000Z' }), WRITTEN);
     assert.ok(db.storedInterview(job, 'rita')?.point);
-    // Without its town, near the posting's: Rhodense isn't Rho
-    for (const street of ['Via Garibaldi 5', 'Via Rhodense 5']) {
-      saveNextInterview(job, 'rita', next({ where: street }), WRITTEN);
-      assert.equal(db.storedInterview(job, 'rita')?.point, undefined);
-      assert.equal(((await call('GET', url)).json() as RouteResult).workplace?.lat, 45.46);
-      assert.equal(mapped.at(-1), `${street}, Rho`);
-    }
+    saveNextInterview(job, 'rita', next({ where: 'Via Garibaldi, Rho' }), WRITTEN);
+    assert.equal(db.storedInterview(job, 'rita')?.point, undefined);
+    const lost = (await call('GET', url)).json() as RouteResult;
+    assert.equal(lost.workplace, null);
+    assert.match(lost.outboundNote!, /Non trovo «Via Garibaldi, Rho» sulla mappa/);
     const tables = (db.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
     for (const t of tables.filter((name) => name !== 'matches')) assert.ok(!JSON.stringify(db.db.prepare(`SELECT * FROM ${t}`).all()).includes('Agenzia'), t);
+  });
+});
+
+describe('an address typed by hand, on the map', () => {
+  it('is in the town it names, else in the posting\'s: never the first street of that name, nor something else', async () => {
+    const p = profile('sara');
+    for (const [address, location, lat] of [
+      ['Via Garibaldi 5', 'Rho (MI)', 45.53], ['Via Garibaldi 5', null, undefined], ['Via Garibaldi, Rho', 'Rho (MI)', undefined],
+      ['Corso Lodi 20', 'Milano', 45.44], ['Via Milano 12', null, undefined], ['Via San Giovanni 3', null, undefined], ['Via L. Da Vinci 3', null, undefined],
+      ['Via Manzoni 5', 'Ponte San Giovanni', 43.09], ['Via Settevalli 11, 06129', 'Rho (MI)', 43.1],
+      ['Via Roma 12, Viterbo', 'Viterbo', 42.42], ['Via Roma 12, Viterbo', 'Rho (MI)', 42.42], ['Via Roma 12 Bergamo', 'Treviglio', undefined],
+      ['Via Roma n° 12, Viterbo', 'Viterbo', 42.42], ['Via Roma 12-14, Viterbo', 'Viterbo', 42.42],
+      ['Corso Mazzini 5, Ascoli', 'Rho (MI)', 42.85], ['Via Marina 5, Reggio Calabria', 'Reggio Calabria', 38.11],
+      ['Via Roma 1', 'Forlì', undefined], ['Via Emilia 5, Reggio nell\'Emilia', 'Rho (MI)', 44.7], ['Via Roma 5, San Remo', 'Rho (MI)', 43.82],
+      ['Via Marconi 3, Desenzano', 'Desenzano del Garda', 45.47], ['Via Marconi 3, Desenzano', 'Rho (MI)', undefined],
+      ['Via Orazio 10, Napoli', 'Napoli', 40.82], ['Via Orazio 10', 'Napoli', 40.82], ['Via dell\'Industria snc', 'Perugia', 43.09],
+      ['Via dell\'Industria snc, Perugia', 'Perugia', 43.09], ['Via Garibaldi 5, Massa', 'Rho (MI)', undefined],
+      ['Via Torino 40, Milano', 'Milano · Ibrido', 45.46], ['Via Torino 40, Milano', 'Rho (MI)', 45.46], ['Via Popilia 30, Cosenza', 'Provincia di Cosenza, Calabria', 39.3],
+      ['Via Marconi 12, Montecchio', 'Montecchio Maggiore', 45.49], ['Via Garibaldi 3, Montecchio', 'Montecchio Maggiore', undefined],
+      ['Via Mazzini 7, San Donato', 'Rho (MI)', undefined], ['Corso Vercelli 10, Milano', 'Torino', 45.47],
+      ['Via Bologna 5, Milano', 'Torino', undefined], ['Via Garibaldi, Milano', 'Milano', undefined], ['Viale Sarca 200, Bicocca', 'Milano', 45.52],
+      ['Viale Sarca 200, Bicocca', 'Torino', undefined], ['Via Garibaldi 5, San Martino', 'Mozzate', 45.68], ['Via Garibaldi 5, San Martino', 'Verona', undefined],
+      ['Ospedale San Gerardo', 'Monza', 45.6], ['Via Orazio 10, Napoli, Campania', 'Napoli', 40.82], ['Via Roma 10, Lodi', 'Lodi', undefined],
+      ['Via delle Baleniere 5, Ostia', 'Rho (MI)', 41.74], ['Piazza della Loggia 1', 'Brescia', 45.54], ['Via Marconi 12', 'Montecchio', undefined],
+      ['Corso Vercelli 10 / Rho', 'Milano', undefined], ['20121 Milano, Piazza della Scala 5', 'Rho (MI)', 45.467],
+      ['Corso Italia 100, piano 2, Sorrento', 'Sorrento', 40.626], ['Corso Italia 100 al 2° piano', 'Sorrento', 40.626],
+      ['Corso Italia 100, scala B int. 4', 'Sorrento', 40.626], ['Corso Italia 100, Sorrento (piano terra)', 'Sorrento', 40.626],
+      ['Corso Italia, 10 Piano di Sorrento', 'Sorrento', 40.631], ['Corso Italia 100, II° piano', 'Sorrento', 40.626],
+      ['Via Roma, 12 piano primo, Viterbo', 'Viterbo', 42.42],
+      ['Via Roma 5, Vittoria', 'Rho (MI)', 36.95], ['Piazza Dante 1, San Leo', 'Rho (MI)', 43.9], ['Piazza Dante 1, S. Leo', 'Rho (MI)', 43.9],
+      ['Via Roma 5, Padova', 'Rho (MI)', 45.41], ['Via Roma 5', 'Borgo Vercelli', undefined],
+      ['Via Garibaldi 5, San Martino', 'Rho (MI)', 45.68], ['Via San Giuliano 5', 'San Donato Milanese', 45.408],
+      ['Via Garibaldi 5, Nocera', 'Nocera Superiore', 40.749], ['Via Roma 5, Treviso centro', 'Treviso', undefined],
+      ['Via Roma 12/A1, Viterbo', 'Viterbo', 42.42], ['Via Roma 12/quater, Viterbo', 'Viterbo', 42.42],
+    ] as const) assert.equal((await geocodeManual(address, { location }, p))?.lat, lat, `${address} · ${location}`);
   });
 });
 

@@ -77,6 +77,10 @@ const TELEGRAM_MAX = 4000;
 
 const list = (title: string, lines: string[]) => (lines.length ? [``, `<b>${title}</b>`, ...lines.map((l) => `• ${esc(l)}`)] : []);
 
+/** Which job a message is about, and whose: two people may share a chat */
+export const jobLine = (m: Match, profile: Profile): string =>
+  esc([whichJob(m), listProfiles().length > 1 && `per ${profile.name}`].filter(Boolean).join(' · '));
+
 /** Where an interview is: the address with the way there (from `home`, else from where the phone is), or the call's link */
 function whereLine(m: Match, i: Pick<Interview, 'mode' | 'where'>, home: string | null): string[] {
   if (i.mode === 'phone') return [`Dove: ${INTERVIEW_MODE_LABEL.phone.toLowerCase()}`];
@@ -118,10 +122,8 @@ export function interviewMessage(m: Match, profile: Profile, now = Date.now()): 
  * the person has
  */
 export function interviewReminder(m: Match, profile: Profile, i: StoredInterview, news: InterviewNews, now = Date.now()): string {
-  // Two people may share a chat
-  const which = esc([whichJob(m), listProfiles().length > 1 && `per ${profile.name}`].filter(Boolean).join(' · '));
-  if (news === 'after') return `🤝 <b>${howItWent(i)}</b>\n${which}`;
-  const out = [`🗓 <b>Colloquio ${fullWhen(i, now)}</b>`, which, ...whereLine(m, i, null)];
+  if (news === 'after') return `🤝 <b>${howItWent(i)}</b>\n${jobLine(m, profile)}`;
+  const out = [`🗓 <b>Colloquio ${fullWhen(i, now)}</b>`, jobLine(m, profile), ...whereLine(m, i, null)];
   // Two hours before, only when the evening before said nothing (written late, or the computer was off)
   if (i.mode === 'place' && (news === 'eve' || i.told !== 'eve')) {
     out.push(...list('Cosa portare', whatToBring(m.asked, profile.notify.brief ? undefined : profile.has)));

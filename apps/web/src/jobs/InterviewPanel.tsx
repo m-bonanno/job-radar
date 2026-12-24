@@ -76,7 +76,7 @@ function Sheet(props: PanelProps & { onPrint: () => void }) {
         ) : m.application?.stage === 'interview' && m.userState === 'applied' ? (
           <Hint className="no-print" tabIndex={-1} ref={when}>
             {m.application.interview ? 'Se ne hai un altro, premi «Ho un altro colloquio» qui sopra, nella candidatura.'
-              : 'Scrivi giorno e ora qui sopra, nella candidatura: ti dico come arrivare in tempo.'}
+              : `Scrivi giorno e ora qui sopra, nella candidatura${bus ? ': ti dico come arrivare in tempo' : ''}.`}
           </Hint>
         ) : <InterviewForm m={m} telegram={telegram && profile.notify.telegram} onChange={onChange} />}
         {!i && place && <Words><Strong>Dove:</Strong> {place}</Words>}
