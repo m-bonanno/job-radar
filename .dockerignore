@@ -12,6 +12,7 @@ node_modules
 **/node_modules
 dist/
 **/dist/
+**/dist-site/
 
 # Not needed to run
 .git/
@@ -20,3 +21,7 @@ dist/
 .claude/
 CHANGELOG.md
 *.log
+# The project's page (it reads the server's code and the screenshots) and the tests: not in the image
+apps/web/site/
+apps/web/vite.site.config.ts
+apps/web/test/

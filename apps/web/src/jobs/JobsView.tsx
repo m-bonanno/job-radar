@@ -663,7 +663,7 @@ export function JobsView(props: {
         // The low scores and the doubtful postings hidden by default are said with what Job Radar is doing, with their
         // «Mostrali» (#248)
         <Blank>
-          <img src="/icon.svg" alt="" width={56} height={56} />
+          <img src="icon.svg" alt="" width={56} height={56} />
           {current === 'inbox'
             ? <EmptyInbox activity={props.activity} manage={props.manage ?? false} go={props.go}
               hidden={{ score: all.hiddenByScore + all.hiddenBoth, fluff: all.hiddenFluff }} onShow={() => showHidden(all)} />

@@ -6,7 +6,7 @@
 with your CV and tells you which ones deserve your time, and why. The AI runs **on your own computer**. Free and open
 source, for people looking for work in Italy: the interface is in Italian.
 
-**[Download](https://github.com/m-bonanno/job-radar/releases/latest)** · [Try the demo](#install) ·
+**[Download](https://github.com/m-bonanno/job-radar/releases/latest)** · [Try the demo](https://m-bonanno.github.io/job-radar/demo.html) ·
 [Designed with ViraUI](#designed-with-viraui) · [Privacy](#privacy)
 
 <p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/jobs.png"><picture>
@@ -33,7 +33,7 @@ postings reach you on Telegram, and the whole app opens [on your phone](docs/ins
 <p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/pay.png"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pay-dark.png"><img src="docs/screenshots/pay.png" width="400" align="top" alt="The facts of a posting: gross and take-home pay, contract, hours, and how the pay was estimated">
 </picture></a>&emsp;<a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/letter.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/letter-dark.png"><img src="docs/screenshots/letter.png" width="400" align="top" alt="The application: the address to write to, the letter's tone and length, the button that writes it">
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/letter-dark.png"><img src="docs/screenshots/letter.png" width="400" align="top" alt="The application: the address to write to and the letter written from the CV, to read again before sending it">
 </picture></a></p>
 
 <p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/telegram.png"><picture>
@@ -65,7 +65,7 @@ React components, and its charts, which draw your pay over time in «La mia carr
 **7** `Button` · **8** `Accordion`. On a phone the open posting becomes a `Dialog.Sheet`.
 
 **One design system, eight looks.** Same page, same components: a theme is one CSS file that gives ViraUI's tokens
-other values and draws the score its own way. Try them in the [demo](#install), in Impostazioni → Aspetto.
+other values and draws the score its own way. Try them in the [demo](https://m-bonanno.github.io/job-radar/demo.html), in Impostazioni → Aspetto.
 
 <p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/themes.png"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/themes-dark.png"><img src="docs/screenshots/themes.png" width="100%" alt="The list on a phone in the eight themes: Corallo, Cartelline, Stazione, Giornale, Radar, Tonale, Espressivo and Classico">
@@ -96,16 +96,8 @@ cd job-radar
 
 Then open http://127.0.0.1:4317.
 
-**You only want a look.** The real page on invented data, with no AI and no keys. It needs git and
-[Node.js 24](https://nodejs.org):
-
-```bash
-git clone https://github.com/m-bonanno/job-radar.git
-cd job-radar
-npm install && npm run demo
-```
-
-Then open http://127.0.0.1:4320.
+**You only want a look.** [The demo](https://m-bonanno.github.io/job-radar/demo.html) is the real app on invented data, in
+your browser: nothing to install.
 
 Updates, backups, Telegram, more people at home: [Install and run](docs/install.md).
 

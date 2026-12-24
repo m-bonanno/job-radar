@@ -3,6 +3,7 @@ node_modules
 
 # Build output
 dist/
+dist-site/
 *.tsbuildinfo
 # The desktop app: Rust's build, and what scripts/build-desktop.ts puts beside it (the server, Node)
 apps/desktop/src-tauri/target/

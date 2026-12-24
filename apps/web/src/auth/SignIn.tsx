@@ -72,7 +72,7 @@ export function SignIn({ state, onSignedIn }: { state: AuthState; onSignedIn: (s
       <Elevator resting={3}>
         <Surface border="all" color={1} radius="l" hPadding="l" vPadding="l" render={<Stack fullWidth maxWidth="400px" rowGap="l" />}>
           <Stack direction="row" vAlign="center" columnGap="s">
-            <img className="logo" src="/icon.svg" alt="" />
+            <img className="logo" src="icon.svg" alt="" />
             <Title size="6" render={<h1 />}>Job Radar</Title>
           </Stack>
 

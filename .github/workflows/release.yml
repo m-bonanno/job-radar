@@ -7,7 +7,7 @@ name: Release
 # No commit is pushed back: the app reads its version from the tag.
 # A new release also publishes the Docker image to ghcr.io/<owner>/job-radar (vX.Y.Z, and latest when it
 # is the newest tag: re-running an older release's job leaves latest alone), and attaches the desktop app's
-# installers for Windows, Mac and Linux (desktop.yml).
+# installers for Windows, Mac and Linux (desktop.yml); then the project's page is published again (pages.yml).
 on:
   push:
     branches: [main]
@@ -159,3 +159,14 @@ jobs:
     secrets:
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+  # The page and its demo follow the release, also one whose Mac installer failed
+  page:
+    name: Project page
+    needs: [release, desktop]
+    if: ${{ !cancelled() && needs.release.outputs.tag != '' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

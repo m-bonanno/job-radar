@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiFailure } from '../api.ts';
 
 export interface ActionMessage {
   ok: boolean;
   text: string;
   /** A failure's error as it came (ApiFailure), behind «Dettagli tecnici» */
   detail?: string;
+  /** Not a failure: the demo says what it can't do */
+  note?: boolean;
 }
 
 /** The error as it came, when the failure carries one apart from its plain sentence */
 const detailOf = (err: unknown): string | undefined =>
   (err instanceof Error && 'detail' in err && typeof err.detail === 'string' ? err.detail : undefined);
+
+/** 501, which only the demo on the project's page answers (site/server.ts) */
+export const notHere = (err: unknown): boolean => err instanceof ApiFailure && err.status === 501;
 
 /**
  * How long a message stays: a good result goes after `clearAfter` (ms), when given; an error stays until the next
@@ -43,7 +49,7 @@ export function useAction(clearAfter?: number) {
         if (text) result = { ok: true, text };
       } catch (err) {
         const detail = detailOf(err);
-        result = { ok: false, text: err instanceof Error ? err.message : String(err), ...(detail && { detail }) };
+        result = { ok: false, text: err instanceof Error ? err.message : String(err), ...(detail && { detail }), ...(notHere(err) && { note: true }) };
       } finally {
         running.current = false;
         setBusy(false);

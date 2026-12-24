@@ -1,0 +1,49 @@
+name: Project page
+
+# The project's page on GitHub Pages (https://m-bonanno.github.io/job-radar/): the presentation, and the app as a demo
+# in the browser (apps/web/site). Published after each release (release.yml calls it), so that the demo is what one
+# downloads and the buttons lead to its files; by hand from the Actions tab for a change that can't wait.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish the page
+    # Only the repository's owner publishes (#146), and only what is on main
+    if: github.ref == 'refs/heads/main' && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: The latest release's files, for «Scarica»
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view --json tagName,assets > "$RUNNER_TEMP/release.json"
+      - name: Build
+        run: SITE_RELEASE="$RUNNER_TEMP/release.json" npm run build:site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: apps/web/dist-site
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deploy

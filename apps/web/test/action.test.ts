@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { register } from 'node:module';
 import { load } from 'cheerio';
-import { fadesAfter } from '../src/hooks/useAction.ts';
+import { ApiFailure } from '../src/api.ts';
+import { fadesAfter, notHere } from '../src/hooks/useAction.ts';
 import { folded } from './render.ts';
 
 register('./tsx-loader.ts', import.meta.url);
@@ -40,6 +41,14 @@ describe('a failed action\'s message', () => {
     assert.equal($('[role="status"]').text(), "L'AI non è pronta: controlla in Stato");
     assert.equal($('[role="status"] a[href="#stato"]').text(), 'Stato');
     assert.equal((await render({ ok: false, text: 'Profilo non trovato.' }))('a').length, 0);
+  });
+
+  it('is a plain note, not in red, for what only the demo can\'t do', async () => {
+    assert.equal(notHere(new ApiFailure('Nella demo no.', undefined, 501)), true);
+    assert.equal(notHere(new ApiFailure('Non trovato.', undefined, 404)), false);
+    const failed = { ok: false, text: 'Nella demo no.' };
+    assert.match((await render(failed)).html(), /var\(--bad\)/);
+    assert.doesNotMatch((await render({ ...failed, note: true })).html(), /var\(--bad\)/);
   });
 
   it('has nothing to fold without one', async () => {

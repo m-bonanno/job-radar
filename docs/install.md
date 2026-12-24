@@ -5,7 +5,7 @@ Two ways, both on a computer of yours:
 - **[The desktop app](#the-desktop-app)**: Windows, Mac or Linux, installed with a double click. For most people.
 - **[Docker](#with-docker-what-you-need)**: a Linux computer that stays on, for whoever is handy with a terminal.
 
-Only want a look? The [demo](../README.md#install) runs on invented postings.
+Only want a look? The [demo](https://m-bonanno.github.io/job-radar/demo.html) runs in the browser, on invented postings.
 
 ## The desktop app
 

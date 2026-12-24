@@ -122,7 +122,7 @@ export function CompanyBox({ m }: { m: Match }) {
           here only, next to the search, not on the card where it looked like a mark of quality */}
       {m.companyBraveAt && m.employer && (
         <Row wrap={false}>
-          <img className="brave-mark" src="/brave.svg" alt="" />
+          <img className="brave-mark" src="brave.svg" alt="" />
           <Hint>Powered by Brave · cercata sul web il {new Date(m.companyBraveAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}</Hint>
         </Row>
       )}
