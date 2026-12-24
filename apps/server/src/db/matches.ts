@@ -214,8 +214,13 @@ export function followUpsDue(profileId: string, before: string): string[] {
   ).all(profileId, before, now()) as { job_id: string }[]).map((r) => r.job_id);
 }
 
+/** Reminded now. A day still to come stays: it was put off again («Ricordamelo tra 4 giorni») as the message arrived */
 export function markReminded(jobId: string, profileId: string): void {
-  db.prepare('UPDATE matches SET app_reminded_at = ?, app_remind_after = NULL WHERE job_id = ? AND profile_id = ?').run(now(), jobId, profileId);
+  const at = now();
+  db.prepare(
+    `UPDATE matches SET app_reminded_at = ?, app_remind_after = CASE WHEN app_remind_after > ? THEN app_remind_after END
+     WHERE job_id = ? AND profile_id = ?`,
+  ).run(at, at, jobId, profileId);
 }
 
 /**

@@ -10,6 +10,8 @@ process.env.TZ = 'Europe/Rome';
 const sent: { method: string; body: Record<string, unknown> }[] = [];
 let telegramDown = false;
 let tooMany = false;
+let tries = 0;
+let asItArrives: (() => void) | undefined;
 /** What was asked to the map, and what the real one answers (2026): the place, then the parts of its address */
 const mapped: string[] = [];
 const MAP: Record<string, [lat: number, lon: number, address: Record<string, string>, name?: string][]> = {
@@ -24,6 +26,10 @@ const MAP: Record<string, [lat: number, lon: number, address: Record<string, str
   'Monza': [[45.58, 9.27, { city: 'Monza' }]],
   'Verona': [[45.44, 10.99, { city: 'Verona' }]],
   'Mozzate': [[45.68, 8.95, { town: 'Mozzate' }]],
+  'Napoli': [[40.84, 14.25, { city: 'Napoli' }]],
+  'Perugia': [[43.11, 12.39, { city: 'Perugia' }]],
+  'Montecchio Maggiore': [[45.5, 11.41, { town: 'Montecchio Maggiore' }]],
+  'Reggio Calabria': [[38.11, 15.65, { city: 'Reggio di Calabria' }]],
   'Via dell\'Agenzia 3, Milano': [[45.46, 9.19, { road: 'Via dell\'Agenzia', city: 'Milano' }]],
   'Via Settevalli 11, 06129': [[43.1, 12.37, { road: 'Via Settevalli', city: 'Perugia', postcode: '06129' }]],
   // A street alone: the first of that name in Italy, or near but in another town
@@ -42,11 +48,30 @@ const MAP: Record<string, [lat: number, lon: number, address: Record<string, str
   'Via Roma 12 Bergamo': [[45.522, 9.593, { road: 'Via Roma', town: 'Treviglio', county: 'Bergamo' }]],
   'Via Roma 12 Bergamo, Treviglio': [[45.522, 9.593, { road: 'Via Roma', town: 'Treviglio', county: 'Bergamo' }]],
   'Via Roma 1, Forlì': [[44.19, 12.13, { road: 'Via Roma', town: 'Forlimpopoli', village: 'Selbagnone', county: 'Forlì-Cesena' }]],
+  // Another town, with its province's name in its own
+  'Via Orazio 10, Napoli': [
+    [40.93, 14.21, { road: 'Via Quinto Orazio Flacco', village: 'Masseria Grande', town: 'Mugnano di Napoli', county: 'Napoli' }],
+    [40.82, 14.22, { road: 'Via Orazio', suburb: 'Chiaia', city: 'Napoli', county: 'Napoli' }],
+  ],
+  'Via dell\'Industria, Perugia': [[43.09, 12.45, { road: 'Via dell\'Industria', town: 'Ponte San Giovanni', city: 'Perugia', county: 'Perugia' }]],
   // The town by another name, cut short, or the name of a district too
   'Via Emilia 5, Reggio nell\'Emilia': [[44.7, 10.62, { road: 'Via Emilia all\'Angelo', city: 'Reggio Emilia' }]],
+  'Corso Mazzini 5, Ascoli': [[42.85, 13.58, { road: 'Corso Giuseppe Mazzini', city: 'Ascoli Piceno', county: 'Ascoli Piceno' }]],
+  'Via Marina 5, Reggio Calabria': [[38.11, 15.64, { road: 'Lungomare Italo Falcomatà', city: 'Reggio di Calabria', county: 'Reggio Calabria' }, 'Via Marina']],
   'Via Roma 5, San Remo': [[43.82, 7.77, { road: 'Via Roma', suburb: 'La Pigna', town: 'Sanremo', county: 'Imperia' }]],
   'Via Marconi 3, Desenzano': [[45.76, 9.8, { road: 'Via Guglielmo Marconi', village: 'Desenzano al Serio', town: 'Albino' }]],
   'Via Marconi 3, Desenzano, Desenzano del Garda': [[45.47, 10.53, { road: 'Via Guglielmo Marconi', town: 'Desenzano del Garda' }]],
+  'Via Garibaldi 5, Massa': [[44.45, 11.83, { road: 'Via Giuseppe Garibaldi', town: 'Massa Lombarda', county: 'Ravenna' }]],
+  'Via Marconi 12, Montecchio': [
+    [44.7, 10.44, { road: 'Via Guglielmo Marconi', town: 'Montecchio Emilia', county: 'Reggio Emilia' }],
+    [43.85, 12.75, { road: 'Via Guglielmo Marconi', village: 'Montecchio' }],
+  ],
+  'Via Marconi 12, Montecchio, Montecchio Maggiore': [[45.49, 11.43, { road: 'Via Guglielmo Marconi', village: 'Alte Ceccato', town: 'Montecchio Maggiore', county: 'Vicenza' }]],
+  'Via Torino 40, Milano': [[45.46, 9.18, { road: 'Via Torino', suburb: 'Municipio 1', city: 'Milano', county: 'Milano' }]],
+  // A province: its point is 34 km from the chief town
+  'Provincia di Cosenza, Calabria': [[39.6, 16.33, { county: 'Cosenza' }]],
+  'Via Popilia 30, Cosenza': [[39.3, 16.26, { road: 'Via Popilia', city: 'Cosenza', county: 'Cosenza' }]],
+  'Via Garibaldi, Montecchio': [[43.85, 12.76, { road: 'Via Giuseppe Garibaldi', village: 'Montecchio' }]],
   'Via Mazzini 7, San Donato': [[44.49, 11.37, { road: 'Via Giuseppe Mazzini', quarter: 'San Donato-San Vitale', city: 'Bologna' }]],
   'Corso Vercelli 10, Milano': [[45.47, 9.16, { road: 'Corso Vercelli', city: 'Milano' }]],
   'Corso Vercelli 10, Milano, Torino': [[45.1, 7.69, { road: 'Corso Vercelli', suburb: 'Barriera di Milano', city: 'Torino' }]],
@@ -69,8 +94,10 @@ globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
     return new Response(JSON.stringify((MAP[q] ?? []).map(([lat, lon, address, name = '']) => ({ lat: String(lat), lon: String(lon), name, display_name: q, address }))));
   }
   const m = /^https:\/\/api\.telegram\.org\/bot[^/]+\/(\w+)$/.exec(String(url));
+  tries++;
   if (!m || telegramDown) throw new Error(`no network in tests: ${String(url)}`);
   sent.push({ method: m[1]!, body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+  asItArrives?.();
   if (tooMany) {
     tooMany = false;
     return new Response(JSON.stringify({ ok: false, error_code: 429, parameters: { retry_after: 15 } }), { headers: { 'Content-Type': 'application/json' } });
@@ -111,6 +138,7 @@ beforeEach(() => {
   sent.length = 0;
   telegramDown = false;
   inThePause = undefined;
+  asItArrives = undefined;
 });
 
 const call = (method: 'GET' | 'PUT' | 'POST' | 'PATCH', url: string, body?: object) => app.inject({
@@ -684,14 +712,23 @@ describe('«Aspetto risposta» and the other answers', () => {
     for (const [n, job] of [first, second, third].entries()) db.db.prepare('UPDATE matches SET applied_at = ? WHERE job_id = ? AND profile_id = ?').run(ago(10 - n), job, 'ines');
     const inDays = (job: string) => Math.round((Date.parse(appOf(job, 'ines').remindAfter ?? '') - Date.now()) / day);
     const noon = new Date(new Date().setHours(12, 0, 0, 0));
-    // The second while the message of the first leaves
+    // Telegram can't be reached: the other two not tried in vain
+    telegramDown = true;
+    tries = 0;
+    assert.deepEqual([await sendFollowUps(p, noon), tries], [0, 1]);
+    telegramDown = false;
+    // The second while the message of the first leaves, the third as its own arrives
     sent.length = 0;
+    asItArrives = () => {
+      if (sent.length === 2) db.putOffFollowUp(third, 'ines', SNOOZE_DAYS);
+    };
     inThePause = () => {
       inThePause = undefined;
       db.putOffFollowUp(second, 'ines', SNOOZE_DAYS);
     };
     assert.equal(await sendFollowUps(p, noon), 2, 'the first and the third');
-    assert.deepEqual([texts().length, inDays(second)], [2, SNOOZE_DAYS]);
+    assert.deepEqual([texts().length, inDays(second), inDays(third)], [2, SNOOZE_DAYS, SNOOZE_DAYS]);
+    asItArrives = undefined;
     const events: string[] = [];
     let close = () => {};
     addClient({ writeHead() {}, write: (s: string) => events.push(s), on: (_: string, stop: () => void) => { close = stop; } } as unknown as ServerResponse);
@@ -843,8 +880,14 @@ describe('an address typed by hand, on the map', () => {
       ['Via Milano 12', null, undefined], ['Via San Giovanni 3', null, undefined], ['Via L. Da Vinci 3', null, undefined],
       ['Via Manzoni 5', 'Ponte San Giovanni', 43.09], ['Via Settevalli 11, 06129', 'Rho (MI)', 43.1],
       ['Via Roma 12, Viterbo', 'Viterbo', 42.42], ['Via Roma 12, Viterbo', 'Rho (MI)', 42.42], ['Via Roma 12 Bergamo', 'Treviglio', undefined],
+      ['Via Roma n° 12, Viterbo', 'Viterbo', 42.42], ['Via Roma 12-14, Viterbo', 'Viterbo', 42.42],
+      ['Corso Mazzini 5, Ascoli', 'Rho (MI)', 42.85], ['Via Marina 5, Reggio Calabria', 'Reggio Calabria', 38.11],
       ['Via Roma 1', 'Forlì', undefined], ['Via Emilia 5, Reggio nell\'Emilia', 'Rho (MI)', 44.7], ['Via Roma 5, San Remo', 'Rho (MI)', 43.82],
-      ['Via Marconi 3, Desenzano', 'Desenzano del Garda', 45.47], ['Via Marconi 3, Desenzano', 'Rho (MI)', 45.76],
+      ['Via Marconi 3, Desenzano', 'Desenzano del Garda', 45.47], ['Via Marconi 3, Desenzano', 'Rho (MI)', undefined],
+      ['Via Orazio 10, Napoli', 'Napoli', 40.82], ['Via Orazio 10', 'Napoli', 40.82], ['Via dell\'Industria snc', 'Perugia', 43.09],
+      ['Via dell\'Industria snc, Perugia', 'Perugia', 43.09], ['Via Garibaldi 5, Massa', 'Rho (MI)', undefined],
+      ['Via Torino 40, Milano', 'Milano · Ibrido', 45.46], ['Via Popilia 30, Cosenza', 'Provincia di Cosenza, Calabria', 39.3],
+      ['Via Marconi 12, Montecchio', 'Montecchio Maggiore', 45.49], ['Via Garibaldi 3, Montecchio', 'Montecchio Maggiore', undefined],
       ['Via Mazzini 7, San Donato', 'Rho (MI)', undefined], ['Corso Vercelli 10, Milano', 'Torino', 45.47],
       ['Via Bologna 5, Milano', 'Torino', undefined], ['Via Garibaldi, Milano', 'Milano', undefined], ['Viale Sarca 200, Bicocca', 'Milano', 45.52],
       ['Viale Sarca 200, Bicocca', 'Torino', undefined], ['Via Garibaldi 5, San Martino', 'Mozzate', 45.68], ['Via Garibaldi 5, San Martino', 'Verona', undefined],
