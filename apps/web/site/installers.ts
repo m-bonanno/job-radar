@@ -8,10 +8,10 @@ export type System = 'windows' | 'mac' | 'linux';
 
 export const SYSTEMS: readonly { id: System; name: string; needs: string; files: readonly { end: string; label: string }[] }[] = [
   { id: 'windows', name: 'Windows', needs: 'Windows 10 o 11', files: [{ end: '-Windows.exe', label: 'Scarica per Windows' }] },
-  { id: 'mac', name: 'Mac', needs: 'Apple Silicon (M1 o più recente), macOS 14 o successivo', files: [{ end: '-Mac.dmg', label: 'Scarica per Mac' }] },
+  { id: 'mac', name: 'Mac', needs: 'Con chip Apple (M1 o dopo), da macOS 14', files: [{ end: '-Mac.dmg', label: 'Scarica per Mac' }] },
   {
-    id: 'linux', name: 'Linux', needs: '.deb per Ubuntu, Debian e Mint; AppImage per gli altri',
-    files: [{ end: '-Linux.deb', label: 'Scarica il .deb' }, { end: '-Linux.AppImage', label: 'Scarica l\'AppImage' }],
+    id: 'linux', name: 'Linux', needs: 'Con processore Intel o AMD a 64 bit',
+    files: [{ end: '-Linux.deb', label: 'Ubuntu, Debian e Mint' }, { end: '-Linux.AppImage', label: 'Altri Linux' }],
   },
 ];
 

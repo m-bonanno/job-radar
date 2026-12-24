@@ -2,7 +2,7 @@
 //
 // A Telegram channel on a phone, as a static page: the alerts the demo would send (messages.ts, with their
 // buttons), for scripts/screenshots.sh. Nothing is sent: it only reads the running demo (npm run demo) on
-// :4320 and writes the page. ?theme=dark shows Telegram's dark theme.
+// :4320 and writes the page. ?theme=dark shows Telegram's dark theme, ?one only the last alert.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -95,6 +95,7 @@ writeFileSync(out, `<!doctype html>
     <div class="day">Oggi</div>${posts.map(post).join('')}
   </main>
   <footer class="bottom">Silenzia</footer>
+  <script>if (new URLSearchParams(location.search).has('one')) document.querySelectorAll('.day, .post:not(:last-of-type), footer').forEach((p) => p.remove());</script>
 </body>
 </html>
 `);

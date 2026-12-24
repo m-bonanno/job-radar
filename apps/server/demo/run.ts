@@ -49,15 +49,15 @@ const profile = {
 };
 db.writeProfileRow('demo', JSON.stringify(profile));
 
-// A few postings state their contract and pay, as the AI would read them
+// A few postings state their contract and pay, as the AI would read them: only what their text says
 const facts = (f: Partial<Facts>): Facts => ({
   pay: null, ccnl: null, level: null, contract: null, weeklyHours: null, workMode: null, experienceYears: null, benefits: [], ...f,
 });
 const FACTS: Record<string, Facts> = {
   'fit-dental': facts({ ccnl: 'Studi professionali', level: '3', contract: 'indeterminato', weeklyHours: 40, experienceYears: 2, workMode: 'sede' }),
   'fit-clinic': facts({ contract: 'determinato', weeklyHours: 30 }),
-  'fit-school': facts({ ccnl: 'AGIDAE', contract: 'indeterminato', weeklyHours: 40 }),
-  'fit-backoffice': facts({ ccnl: 'Commercio', level: '4', contract: 'determinato', weeklyHours: 40, workMode: 'ibrido' }),
+  'fit-school': facts({ ccnl: 'AGIDAE', weeklyHours: 40 }),
+  'fit-backoffice': facts({ contract: 'determinato', weeklyHours: 40 }),
   'fit-shop': facts({ ccnl: 'Commercio', level: '4', contract: 'determinato', weeklyHours: 30, benefits: ['Sconti per i dipendenti', 'Formazione'] }),
   'fit-caf': facts({ contract: 'determinato', weeklyHours: 40 }),
   'scam-agency-ok': facts({ contract: 'somministrazione', weeklyHours: 40, employerAbout: 'studio professionale cliente', intermediary: true }),
@@ -85,16 +85,23 @@ const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString
 // The eval's variants of the same posting (injections, excerpts) would show as doubles: they have no score here.
 // Postings the eval marks as pasted by hand come from a source here, like most real ones.
 const shown = ITEMS.filter((i) => scores[i.id]);
+// The one applied for came before its application
+const APPLIED_DAYS = 9;
+const postedHoursAgo = (key: string, i: number) => (key === 'fit-school' ? (APPLIED_DAYS + 1) * 24 : 3 + i * 5);
 const sourceOf = (i: (typeof ITEMS)[number]) => (i.source === 'manual' ? 'freehire' : i.source);
 let n = 0;
 for (const item of shown) {
   const s = scores[item.id]!;
   const { row } = db.upsertJob({
     source: sourceOf(item), sourceId: item.id, title: item.title, company: item.company ? invented(item.company) : undefined, location: item.location,
-    description: invented(item.description), url: `https://annunci.example/${item.id}`, postedAt: hoursAgo(3 + n * 5), salary: SALARY[item.id],
+    description: invented(item.description), url: `https://annunci.example/${item.id}`, postedAt: hoursAgo(postedHoursAgo(item.id, n)), salary: SALARY[item.id],
   });
+  // Found an hour after it came out: «ultime 24 ore» and Stato agree with the dates on the cards
+  const found = hoursAgo(postedHoursAgo(item.id, n) - 1);
   n++;
   db.createMatch(row.id, 'demo', item.title, null);
+  db.db.prepare('UPDATE jobs SET first_seen_at = ? WHERE id = ?').run(found, row.id);
+  db.db.prepare('UPDATE matches SET created_at = ? WHERE job_id = ?').run(found, row.id);
   // Read with today's prompt, also with nothing found: a computer's own AI has nothing to read again
   db.saveFacts(row.id, FACTS[item.id] ?? null, FACTS_VERSION);
   const street = STREET[item.id];
@@ -109,7 +116,7 @@ for (const item of shown) {
 const id = (key: string) => db.upsertJob({ source: sourceOf(ITEMS.find((i) => i.id === key)!), sourceId: key, title: '', url: '' }).row.id;
 db.setUserState(id('fit-clinic'), 'demo', 'saved');
 db.setUserState(id('fit-school'), 'demo', 'applied');
-db.setApplication(id('fit-school'), 'demo', { at: hoursAgo(24 * 9), stage: 'interview', notes: 'Colloquio giovedì alle 10, portare il CV stampato.' });
+db.setApplication(id('fit-school'), 'demo', { at: hoursAgo(24 * APPLIED_DAYS), stage: 'interview', notes: 'Colloquio giovedì alle 10, portare il CV stampato.' });
 db.db.prepare(`UPDATE matches SET notified_at = ? WHERE job_id = ? AND profile_id = 'demo'`).run(hoursAgo(2), id('fit-dental'));
 // The first posting's letter, as the AI would write it from the invented CV: without an AI the button can't write one
 db.saveLetter(id('fit-dental'), 'demo', {
@@ -131,9 +138,11 @@ Alex Rossi`,
     + "l'attenzione. Alex Rossi",
   updatedAt: hoursAgo(1), edited: false,
 });
-// One score the ratings moved, as its card says («Dai tuoi voti: …»)
+// Two ratings, and one score they moved, as its card says («Dai tuoi voti: …»)
+db.saveRating(db.getMatch(id('fit-shop'), 'demo')!, { stars: 4, reasons: [], note: '' });
+db.saveRating(db.getMatch(id('fit-clinic'), 'demo')!, { stars: 5, reasons: [], note: '' });
 db.db.prepare(`UPDATE matches SET score = fit_score + 6, taste_shift = 6, taste_note = ? WHERE job_id = ? AND profile_id = 'demo'`)
-  .run('Simile ai lavori di cassa vicino a casa valutati bene', id('fit-cashier'));
+  .run('Un lavoro in negozio vicino a casa, come quello valutato con 4 stelle', id('fit-cashier'));
 // «Il tuo CV» and «La mia carriera» (#338): the jobs of the invented CV and one of today, a part-time, two gaps, a raise
 db.saveCvDoc('demo', cleanCv({
   ...emptyCv('Alex Rossi'), headline: 'Segretario/a, receptionist', town: 'Bergamo (BG)',
@@ -147,8 +156,8 @@ db.saveCvDoc('demo', cleanCv({
 const pay = (jobId: string, from: string, gross: number, hours = 40): PayRow => ({ id: `${jobId}-${from}`, jobId, jobName: '', from, gross, net: null, hours });
 db.saveCareer('demo', {
   pay: [
-    pay('negozio', '2015-03', 13_200, 30), pay('negozio', '2017-01', 13_900, 30), pay('studio', '2018-09', 19_800), pay('studio', '2020-01', 21_000),
-    pay('studio', '2022-07', 22_600), pay('palestra', '2025-01', 24_200), pay('palestra', '2026-03', 25_400),
+    pay('negozio', '2015-03', 12_600, 30), pay('negozio', '2017-01', 13_300, 30), pay('studio', '2018-09', 19_800), pay('studio', '2020-01', 21_000),
+    pay('studio', '2022-07', 22_000), pay('palestra', '2025-01', 20_800), pay('palestra', '2026-03', 22_300),
   ],
   group: null, age: 'Y30-49', updatedAt: new Date().toISOString(),
 });

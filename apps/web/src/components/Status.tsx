@@ -33,7 +33,7 @@ export function StatusText({ msg, heard = false, size = 's', saved = false }: {
   /** What a whole page was waiting for: in green, with its tick */
   saved?: boolean;
 }) {
-  const color = msg?.ok === false ? 'var(--bad)' : saved ? 'var(--good)' : undefined;
+  const color = msg?.ok === false && !msg.note ? 'var(--bad)' : saved ? 'var(--good)' : undefined;
   return (
     <>
       <Text role="status" className={heard ? 'status-text heard' : 'status-text'} size={size} color={color} tone={color ? undefined : 'muted'}

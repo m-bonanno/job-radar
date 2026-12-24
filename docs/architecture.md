@@ -211,7 +211,7 @@ the demo on invented data (`run.ts`) and its answers as one file for the project
 | Path | What |
 |---|---|
 | `Page.tsx`, `installers.ts` | The presentation, and the latest release's file for the visitor's system |
-| `demo.tsx`, `server.ts` | The app itself, whose calls to `/api` are answered in the browser from the recorded answers. A new route the demo should do goes in `server.ts`; the others say they need the app |
+| `demo.tsx`, `server.ts` | The app itself, whose calls to `/api` are answered in the browser from the recorded answers. A new route the demo should do goes in `server.ts`; the others answer 501 and say they need the app, in a plain note (`useAction.ts`). What would ask for the visitor's own data isn't shown there (`lib/demo.ts`) |
 | `annuncio.tsx` | Where an invented posting's link leads |
 
 The tests of both are in `apps/web/test`, run by `node --test` like the server's: no browser and no test libraries; a test

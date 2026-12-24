@@ -33,7 +33,7 @@ postings reach you on Telegram, and the whole app opens [on your phone](docs/ins
 <p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/pay.png"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pay-dark.png"><img src="docs/screenshots/pay.png" width="400" align="top" alt="The facts of a posting: gross and take-home pay, contract, hours, and how the pay was estimated">
 </picture></a>&emsp;<a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/letter.png"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/letter-dark.png"><img src="docs/screenshots/letter.png" width="400" align="top" alt="The application: the address to write to, the letter's tone and length, the button that writes it">
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/letter-dark.png"><img src="docs/screenshots/letter.png" width="400" align="top" alt="The application: the address to write to and the letter written from the CV, to read again before sending it">
 </picture></a></p>
 
 <p><a href="https://github.com/m-bonanno/job-radar/raw/main/docs/screenshots/telegram.png"><picture>

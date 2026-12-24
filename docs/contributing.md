@@ -14,8 +14,8 @@ npm run build:site    # the project's page and its demo, in apps/web/dist-site
 ```
 
 - The demo's scores and first letter are written by hand (`apps/server/demo/`). `LLM_MODEL=local npm run demo`
-  shows the pages as they are before the AI is installed. `scripts/screenshots.sh` takes the README's pictures from
-  it.
+  shows the pages as they are before the AI is installed. `scripts/screenshots.sh` takes the README's pictures and
+  the project's page's from it (`DEMO_PORT=4327` when another demo is on).
 - A Docker install needs a rebuild after a change: `APP_VERSION=$(git describe --tags --abbrev=0) docker compose
   --profile llm up -d --build`.
 - Don't send Telegram messages or search the sources just to test: the alerts reach a real channel, and LinkedIn

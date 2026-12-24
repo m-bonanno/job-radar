@@ -56,9 +56,18 @@ describe('the demo in the browser', () => {
     const ask = start();
     for (const [method, path] of [['POST', '/api/poll'], ['POST', '/api/matches/demo/b/letter'], ['GET', '/api/areas?q=ber']] as const) {
       const { status, answer } = ask(method, path, {});
-      assert.equal(status, 409);
+      // 501: the app shows it as a note, not as a failure
+      assert.equal(status, 501);
       assert.match((answer as { error: string }).error, /Job Radar sul tuo computer/);
     }
+  });
+
+  it('keeps the invented profile: its postings are chosen already', () => {
+    const ask = start();
+    const { status, answer } = ask('PUT', '/api/profiles/demo', { id: 'demo', name: 'Altro nome' });
+    assert.equal(status, 501);
+    assert.match((answer as { error: string }).error, /il profilo resta quello di Alex Rossi/);
+    assert.equal((ask('GET', '/api/profiles').answer as Profile[])[0]!.name, 'Alex Prova');
   });
 });
 

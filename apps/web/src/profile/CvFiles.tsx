@@ -7,6 +7,7 @@ import { Hint, Row } from '../components/Section.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { focusTarget, nextInList } from '../lib/a11y.ts';
+import { inDemo } from '../lib/demo.ts';
 
 /** File contents as base64 (without the data: URL prefix) */
 function readBase64(file: File): Promise<string> {
@@ -74,7 +75,7 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
           })}
         </Stack>
       )}
-      <Row>
+      {inDemo() ? <Hint>Nella demo il CV è già caricato. Il tuo lo aggiungi in Job Radar, sul tuo computer.</Hint> : <Row>
         <input ref={input} type="file" accept="application/pdf,.pdf" hidden
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -86,7 +87,7 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
           {action.busy ? 'Carico…' : 'Aggiungi un CV (PDF)'}
         </Button>
         {full && <Hint>Al massimo {PROFILE_LIMITS.cvFiles} CV: togline uno per aggiungerne un altro.</Hint>}
-      </Row>
+      </Row>}
       <StatusText msg={action.msg} />
     </Stack>
   );

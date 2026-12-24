@@ -13,11 +13,19 @@ export interface Recording { at: string; answers: Record<string, unknown> }
 interface Asked<K extends ApiRoute> { params: Record<string, string>; query: URLSearchParams; body: ApiBody<K> }
 type Routes = { [K in ApiRoute]?: (asked: Asked<K>) => ApiReply<K> };
 
-class Refused extends Error {}
-const NEEDS_APP = 'Nella demo questo non si può fare: serve Job Radar sul tuo computer.';
+/** `status` 501: only here it can't be done, which the app says as a note and not as a failure (useAction.ts) */
+class Refused extends Error {
+  readonly status: 409 | 501;
+  constructor(why: string, status: 409 | 501 = 501) {
+    super(why);
+    this.status = status;
+  }
+}
+const NEEDS_APP = 'Nella demo questo non cambia: si può fare con Job Radar sul tuo computer.';
 const NEEDS_AI = "Qui scrive l'AI, che nella demo non c'è. Con Job Radar sul tuo computer può metterci un minuto.";
-const refuse = (why: string) => () => {
-  throw new Refused(why);
+const PROFILE = 'Nella demo il profilo resta quello di Alex Rossi. In Job Radar metti il tuo, e la ricerca riparte da lì.';
+const refuse = (why: string, status?: 409) => () => {
+  throw new Refused(why, status);
 };
 const DAY = 86_400_000;
 
@@ -30,10 +38,10 @@ export function demoServer(recording: Recording, posting: string, now = Date.now
     .replaceAll('https://annunci.example/', `${posting}#`)) as Record<string, unknown>;
   const recorded = <T>(path: string) => answers[path] as T;
   const jobs = new Map(Object.entries(answers).filter(([path]) => path.startsWith('/api/matches/demo/')).map(([, m]) => [(m as Match).jobId, m as Match]));
-  let profile = recorded<Profile[]>('/api/profiles')[0]!;
+  const profile = recorded<Profile[]>('/api/profiles')[0]!;
 
   const iso = (after = 0) => new Date(Date.now() + after).toISOString();
-  const job = (params: Record<string, string>): Match => jobs.get(params.jobId!) ?? refuse('Non trovato.')();
+  const job = (params: Record<string, string>): Match => jobs.get(params.jobId!) ?? refuse('Non trovato.', 409)();
   const change = (m: Match, to: Partial<Match>): Match => {
     const next = { ...m, ...to };
     jobs.set(m.jobId, next);
@@ -50,7 +58,7 @@ export function demoServer(recording: Recording, posting: string, now = Date.now
       const status = recorded<Status>('/api/status');
       return { ...status, activity: { ...status.activity, at: Date.now() } };
     },
-    'PUT /api/profiles/:id': ({ body }) => ({ ...(profile = body), searchStarted: false, skipped: [] }),
+    'PUT /api/profiles/:id': refuse(PROFILE),
     'GET /api/profiles/:id/career': () => ({
       ...recorded<ApiReply<'GET /api/profiles/:id/career'>>('/api/profiles/demo/career'),
       jobs: recorded<{ doc: CvDoc | null }>('/api/profiles/demo/cv-doc').doc?.experiences ?? [],
@@ -88,7 +96,7 @@ export function demoServer(recording: Recording, posting: string, now = Date.now
     'GET /api/matches/:profileId/:jobId': ({ params }) => job(params),
     'PATCH /api/matches/:profileId/:jobId': ({ params, body: { userState } }) => {
       const m = job(params);
-      if (userState === 'expired' && m.userState === 'applied') throw new Refused('Una candidatura non si segna come scaduta');
+      if (userState === 'expired' && m.userState === 'applied') throw new Refused('Una candidatura non si segna come scaduta', 409);
       return inList(change(m, {
         userState,
         application: userState === 'applied' ? m.application ?? { at: iso(), stage: 'sent', notes: '', remindedAt: null, remindAfter: null } : m.application,
@@ -107,7 +115,7 @@ export function demoServer(recording: Recording, posting: string, now = Date.now
     },
     'POST /api/matches/:profileId/:jobId/follow-up': ({ params, body }) => {
       const m = job(params);
-      if (!m.application) throw new Refused('Candidatura non trovata.');
+      if (!m.application) throw new Refused('Candidatura non trovata.', 409);
       const days = body.action === 'later' ? SNOOZE_DAYS : Math.max(1, profile.notify.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS);
       return inList(change(m, { application: { ...m.application, remindedAt: m.application.remindedAt ?? iso(), remindAfter: iso(days * DAY) } }));
     },
@@ -141,7 +149,7 @@ export function demoServer(recording: Recording, posting: string, now = Date.now
       throw new Refused(NEEDS_APP);
     } catch (err) {
       if (!(err instanceof Refused)) throw err;
-      return { status: 409, answer: { error: err.message } satisfies ApiError };
+      return { status: err.status, answer: { error: err.message } satisfies ApiError };
     }
   };
 }

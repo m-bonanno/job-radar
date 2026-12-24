@@ -46,13 +46,19 @@ function asInUse(answers: Record<string, unknown>): void {
     Object.assign(s, { enabled: true, lastRunAt: from(-20), lastOkAt: from(-20), nextRunAt: from(s.pollMinutes - 20), health: { state: 'ok', label: 'Attiva', note: null } });
   }
   status.activity.nextSearchAt = from(40);
+  // One posting was sent there; the token stays empty, so nothing can be
+  status.telegram = { configured: true, token: true };
+  Object.assign(status.update, { enabled: true, latest: status.version, checkedAt: from(-60) });
   const settings = answers['/api/settings'] as AppSettings;
   settings.freehire.enabled = true;
   settings.jooble.source = 'app';
   const models = answers['/api/models'] as ModelsState;
   models.freeGb = 100;
   for (const m of models.models) m.installed = m.id === MODEL;
-  for (const p of answers['/api/profiles'] as Profile[]) p.cvFiles = ['cv-alex-rossi.pdf'];
+  for (const p of answers['/api/profiles'] as Profile[]) {
+    p.cvFiles = ['cv-alex-rossi.pdf'];
+    p.notify.telegram = true;
+  }
 }
 
 const url = `http://127.0.0.1:${port}`;

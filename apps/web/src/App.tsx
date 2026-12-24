@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react
 import { Button, Stack, Text, Title } from '@viraui/react';
 import { DEFAULT_FOLLOW_UP_DAYS, SCORE_OK } from '../../../shared/rules.ts';
 import { aiNeeded, aiState, OFFLINE_TEXT, type ActivityLine } from '../../../shared/activity.ts';
+import { inDemo } from './lib/demo.ts';
 import { hasUnsaved, LEAVE, whenSaved } from './lib/dirty.ts';
 import { useLiveData } from './hooks/useLiveData.ts';
 import { useMinute } from './hooks/useMinute.ts';
@@ -388,7 +389,7 @@ export function App({ person = null, thisComputer = true, onPerson, onRefresh, o
           {/* A newer Job Radar is out, for whoever manages it, with or without a profile (#261) */}
           {manage && status && !SHOT.static && <UpdatesButton update={status.update} version={status.version} />}
           {profile && <SearchBox profileId={profile.id} matches={matches} ready={matchesFor === profile.id} now={now} onOpen={openFound} />}
-          {namesProfile && <ProfileMenu profiles={profiles!} profileId={profileId} onPick={setProfileId} onNew={newProfile} />}
+          {namesProfile && <ProfileMenu profiles={profiles!} profileId={profileId} onPick={setProfileId} onNew={inDemo() ? undefined : newProfile} />}
           {!SHOT.static && (
             <StatusButton activity={activity} live={live} setup={setup} trouble={trouble} status={status} now={now} open={manage ? {
               step: openStep, stepName: (line) => statusTargetName(statusTarget(line, aiInGuide)), status: () => open('status'),
