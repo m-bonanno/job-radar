@@ -59,8 +59,9 @@ function Sheet(props: PanelProps & { onPrint: () => void }) {
     if (interviewToSave(m)) throw new Error('Salva prima il colloquio.');
     return sheet();
   });
-  // Saved: «Salva prima il colloquio.» is no longer so
-  useEffect(send.clear, [send.clear, i?.at, i?.mode, i?.where]);
+  // Saved, a past one too: «Salva prima il colloquio.» is no longer so
+  const saved = m.application?.interview;
+  useEffect(send.clear, [send.clear, saved?.at, saved?.mode, saved?.where]);
 
   return (
     <>
