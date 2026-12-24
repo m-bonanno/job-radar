@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button, Stack, Text, Textfield } from '@viraui/react';
 import type { SettingSource } from '../api.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
@@ -17,6 +17,14 @@ interface SecretInput {
   source: SettingSource;
   /** false for what isn't a secret (a chat's or channel's ID, Adzuna's App ID): typed in plain sight */
   secret?: boolean;
+}
+
+/** A field on a screen of the guide (profile/FirstSteps.tsx), whose «Avanti» saves what is typed there too */
+export interface InGuide {
+  /** Saves it: true when that went well, or nothing was typed; false keeps the guide on the screen, its message in view */
+  flush: { current: (() => Promise<boolean>) | null };
+  /** Something is typed and not saved yet: «Avanti» then, not «Salta per ora» */
+  onPending: (pending: boolean) => void;
 }
 
 /** Fields and their explanations, no wider than reads well */
@@ -46,8 +54,9 @@ export function SecretField(props: {
   onSave: (values: (string | undefined)[]) => Promise<string | void>;
   /** Other ways to fill it in, under the inputs (the channels found): `pick` saves those values */
   more?: (pick: (values: string[]) => void, busy: boolean) => ReactNode;
+  guide?: InGuide;
 }) {
-  const { label, hint, inputs, ending = 'a', value, note, remove, onSave, more } = props;
+  const { label, hint, inputs, ending = 'a', value, note, remove, onSave, more, guide } = props;
   const empty = () => inputs.map(() => '');
   const [values, setValues] = useState(empty);
   const [open, setOpen] = useState(false);
@@ -60,16 +69,35 @@ export function SecretField(props: {
   const inApp = inputs.some((i) => i.source === 'app' || i.source === 'both');
   // A key in the .env file behind every one saved here comes back once they go: the question says so
   const ask = removeAsk(remove, inputs.map((i) => i.source));
-  useDirty(id, values.some((v) => v.trim() !== ''));
+  const typed = values.some((v) => v.trim() !== '');
+  useDirty(id, typed);
   // Saved or cancelled, the inputs give their place, and the focus, to the line
   const change = useReturnFocus(!set || open);
   const first = useRef<HTMLInputElement>(null);
 
-  const submit = (next: (string | undefined)[], done: string) => save.run(async () => {
-    const said = await onSave(next);
-    setValues(empty());
-    setOpen(false);
-    return said || done;
+  /** Resolves true once saved */
+  const submit = (next: (string | undefined)[], done: string): Promise<boolean> => {
+    let ok = false;
+    return save.run(async () => {
+      const said = await onSave(next);
+      ok = true;
+      setValues(empty());
+      setOpen(false);
+      return said || done;
+    }).then(() => ok);
+  };
+  const saved = ending === 'e' ? 'Salvate.' : ending === 'o' ? 'Salvato.' : 'Salvata.';
+  const store = () => submit(values.map((v) => v.trim() || undefined), saved);
+  useEffect(() => {
+    guide?.onPending(typed);
+    return () => guide?.onPending(false);
+  }, [typed]);
+  useEffect(() => {
+    if (!guide) return;
+    guide.flush.current = () => (typed ? store() : Promise.resolve(true));
+    return () => {
+      guide.flush.current = null;
+    };
   });
 
   const where = whereText(inputs.map((i) => i.source), ending);
@@ -97,12 +125,11 @@ export function SecretField(props: {
       placeholder={input.source ? 'Sostituisci…' : input.placeholder} fullWidth
       onValueChange={(v) => setValues((vs) => vs.map((old, j) => (j === i ? v : old)))} />
   ));
-  const saved = ending === 'e' ? 'Salvate.' : ending === 'o' ? 'Salvato.' : 'Salvata.';
   const form = () => (
     <Stack rowGap="m" maxWidth={FORM_WIDTH}>
       <form onSubmit={(e) => {
         e.preventDefault();
-        void submit(values.map((v) => v.trim() || undefined), saved);
+        void store();
       }}>
         <Stack rowGap="m">
           {pair ? (
@@ -114,7 +141,7 @@ export function SecretField(props: {
             </Group>
           ) : fields}
           <Row>
-            <Button type="submit" variant="secondary" disabled={save.busy || values.every((v) => !v.trim())}>Salva</Button>
+            <Button type="submit" variant="secondary" disabled={save.busy || !typed}>Salva</Button>
             {/* Changing a key: «Togli» is on its line; half a pair set in the app can still be taken away here */}
             {!open && inApp && <Button variant="flat" disabled={save.busy} onClick={() => setAsking(true)}>Togli</Button>}
             {open && (
