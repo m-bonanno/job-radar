@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  applicationTag, arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, foldPublishers, hiddenOf,
+  applicationTag, arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, firstChoices, foldPublishers, hiddenOf,
   hiddenToggles, hiddenWords, inboxCount, isGreat, listedWhole, listHeadline, order, placeOf, revealed, scoreErrorText, stagesText, statusTag, summarize, tabCounts,
   travelOf, trusted, unfoldPending, unnarrowed,
 } from '../src/lib/matches.ts';
@@ -605,6 +605,21 @@ describe('«Togli i filtri» (#248)', () => {
       sort: 'near', track: 'all', place: 'all', minScore: 0, hideFluff: false, maxKm: 0, mode: 'all', country: 'all', lang: 'all',
     });
     assert.equal(unnarrowed({ ...narrowed, minScore: 50, hideFluff: true }).minScore, 50);
+  });
+});
+
+describe('the choices of a filter in sight', () => {
+  const zones = (n: number) => Array.from({ length: n }, (_, i) => [i, `Zona ${i}`] as const);
+  const shown = (n: number, on: number) => firstChoices(zones(n), on).map(([v]) => v);
+
+  it('are the first six and the one that is on, wherever it is', () => {
+    assert.deepEqual(shown(40, 0), [0, 1, 2, 3, 4, 5]);
+    assert.deepEqual(shown(40, 30), [0, 1, 2, 3, 4, 5, 30]);
+  });
+
+  it('are all of them when a button would hide one alone', () => {
+    assert.equal(shown(7, 0).length, 7);
+    assert.equal(shown(8, 0).length, 6);
   });
 });
 

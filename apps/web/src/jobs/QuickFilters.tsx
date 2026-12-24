@@ -4,16 +4,19 @@ import { QUICK_FILTER_HINT, QUICK_FILTER_LABEL, QUICK_FILTERS, toggleQuick } fro
 import type { QuickFilter } from '../api.ts';
 import { plural } from '../lib/format.ts';
 
+/** How many postings a filter would keep, after its name; nothing while the number is unknown */
+export const Count = ({ n }: { n: number | undefined }) => n !== undefined && (
+  <> <span className="quick-count" aria-hidden="true">{n}</span><SROnly>{plural(n, 'annuncio', 'annunci')}</SROnly></>
+);
+
 /** On/off, with how many postings of the list it would keep. As wide on as off: the row doesn't wrap at a click */
 function Pill(props: { value: string; label: string; hint: string; count: number | undefined; onToggle: () => void }) {
-  const { count } = props;
   return (
     <ToggleTextButton value={props.value} size="s" radius="pill" variant="secondary" pressedVariant="primary" className="quick-filter" title={props.hint}
       onPressedChange={props.onToggle}
       // On a phone the row scrolls sideways: a pill reached with the keyboard, or tapped half hidden, comes into view
       onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>
-      {props.label}
-      {count !== undefined && <> <span className="quick-count" aria-hidden="true">{count}</span><SROnly>{plural(count, 'annuncio', 'annunci')}</SROnly></>}
+      {props.label}<Count n={props.count} />
     </ToggleTextButton>
   );
 }

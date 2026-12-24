@@ -86,7 +86,7 @@ html[data-desktop='linux']:not([data-maximized])::after {
 .status-ring { position: absolute; inset: 50% auto auto 50%; inline-size: 28px; translate: -50% -50%; }
 
 /* What a panel holds (components/Popover): ViraUI's sheet is as wide as its content and goes on past the end of the
-   screen, so the width is set here and a long one (the filters) scrolls inside it. 72px: the panel's sides and the
+   screen, so the width is set here and a long one scrolls inside it. 72px: the panel's sides and the
    screen's; 64px: the sheet's title and padding; 2px: a focus ring, which the sheet would cut any wider; at the end,
    the last line's letters that go under it */
 .popover-body {
