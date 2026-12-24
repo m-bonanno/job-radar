@@ -119,10 +119,12 @@ export function interviewDue(i: StoredInterview, now = new Date()): InterviewNew
 export async function sendInterviewNews(profile: Profile, now = new Date()): Promise<number> {
   const telegram = profile.notify.telegram && telegramReady(profile);
   let told = 0;
-  for (const { jobId, interview } of interviewsToTell(profile.id)) {
-    const news = interviewDue(interview, now);
+  for (const { jobId } of interviewsToTell(profile.id)) {
+    // As it is now: it may have changed, or gone, while the message before it left
+    const interview = interviewsToTell(profile.id).find((i) => i.jobId === jobId)?.interview;
+    const news = interview && interviewDue(interview, now);
     const m = news && getMatch(jobId, profile.id);
-    if (!news || !m) continue;
+    if (!interview || !news || !m) continue;
     noteInterview(m, interview, news, now);
     // «Com'è andato?» can wait for the day on Telegram, as the follow-ups do; not the others, whose time is the interview's
     if (telegram && news === 'after' && !daytime(now)) continue;

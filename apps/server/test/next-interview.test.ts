@@ -228,6 +228,25 @@ describe('the reminders', () => {
     assert.equal(texts().filter((t) => t.includes('Via &lt;b&gt;Unica&lt;/b&gt; 9 &amp; figli')).length, 1);
   });
 
+  it('nothing of one taken away while the message before it leaves', async () => {
+    const p = profile('pia');
+    const jobs = [posting('pia'), posting('pia')];
+    for (const job of jobs) saveNextInterview(job, 'pia', next(), WRITTEN);
+    const telegram = globalThis.fetch;
+    globalThis.fetch = (async (url, init) => {
+      const [told] = bell('pia');
+      saveNextInterview(jobs.find((job) => job !== told!.jobId)!, 'pia', null, WRITTEN);
+      return telegram(url, init);
+    }) as typeof fetch;
+    try {
+      assert.equal(await sendInterviewNews(p, new Date('2026-12-08T17:03:00Z')), 1);
+    } finally {
+      globalThis.fetch = telegram;
+    }
+    assert.equal(texts().length, 1);
+    assert.equal(bell('pia').length, 1);
+  });
+
   it('Telegram not reached: tried again at the next round, one row in the bell; what to bring still said later', async () => {
     const p = profile('dora');
     const job = posting('dora');
