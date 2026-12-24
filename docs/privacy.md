@@ -70,8 +70,9 @@ Telegram's servers can read the messages: they are not encrypted end to end.
 - **«Preparati al colloquio» → «Manda su Telegram»**, only when pressed, sends that sheet: the posting, the day and
   time, a map link from home to the interview or the call's link, what to bring, the questions with their notes from
   the CV.
-- **What Job Radar reads there**: the buttons you press, /start and /stop, whose answer names the profile. Any other
-  message is neither answered nor kept. Every 15 minutes it also asks Telegram whether the bot still reaches its chats.
+- **What Job Radar reads there**: the buttons you press (the day and time of an interview too, if you choose them
+  there), /start and /stop, whose answer names the profile. Any other message is neither answered nor kept. Every 15
+  minutes it also asks Telegram whether the bot still reaches its chats.
 
 ### On a phone, and between people at home
 

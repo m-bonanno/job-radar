@@ -3,7 +3,7 @@ import { Button, ButtonLink, Menu, Stack, Textfield } from '@viraui/react';
 import type { InterviewFileQuery } from '../../../../shared/api.ts';
 import {
   callLink, callWords, clockOf, dayIn, fullWhen, googleCalendarUrl, howItWent, INTERVIEW_MODE_LABEL, INTERVIEW_MODES, interviewOver, interviewPlace,
-  knownWorkplace, longDay,
+  knownWorkplace, longDay, REMINDERS, remindersLeft,
 } from '../../../../shared/interview.ts';
 import { APP_STAGE_LABEL } from '../../../../shared/rules.ts';
 import { api, type Interview, type InterviewMode, type Match } from '../api.ts';
@@ -14,7 +14,6 @@ import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { useReturnFocus } from '../hooks/useReturnFocus.ts';
 import { setDirty, useDirty } from '../lib/dirty.ts';
-import { REMINDERS, remindersLeft } from '../lib/interview.ts';
 import { WORKPLACE_SOURCE } from '../lib/transit.ts';
 import type { StateChange } from './CardActions.tsx';
 

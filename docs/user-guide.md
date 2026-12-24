@@ -64,10 +64,11 @@ counts what the header counts, without them.
 An application without an answer comes back after 7 days, on the page and on Telegram (Profilo → Avvisi changes the
 days).
 
-**An interview**: write its day and time in the application, or in «Preparati al colloquio» of a saved posting. Job
-Radar reminds you the evening before, from 18:00, and 2 hours before, in the bell and on Telegram; the day after it asks
-how it went. With the computer off nothing arrives until it is on again, so «Aggiungi al calendario» puts it on your
-phone too. Only the next interview is kept: a past one goes to the notes.
+**An interview**: write its day and time in the application, or in «Preparati al colloquio» of a saved posting; or press
+«Colloquio fissato» on Telegram, which asks them. Job Radar reminds you the evening before, from 18:00, and 2 hours
+before, in the bell and on Telegram; the day after it asks how it went. With the computer off nothing arrives until it
+is on again, so «Aggiungi al calendario» puts it on your phone too. Only the next interview is kept: a past one goes to
+the notes.
 
 **Without any AI** there are no scores. «Da vedere» lists every posting, the nearest first when the home is known,
 and Telegram brings one summary a day.
@@ -120,8 +121,8 @@ score. With an AI on this computer, «Fatti raccontare la crescita dall'AI» put
 In Profilo → Avvisi press «Collega Telegram», scan the code with the phone and press «Avvia» in the chat. Whoever
 manages Job Radar creates the bot first, in Impostazioni → Telegram.
 
-- You get a message per posting, with buttons to save it, hide it, rate it or say you applied, or one summary a
-  day.
+- You get a message per posting, with buttons to save it, hide it, rate it, say you applied and then that an interview
+  is fixed, or one summary a day.
 - «Messaggi essenziali», on at first, leaves out the distance from home and the AI's reasons
   ([why](privacy.md#telegram)).
 - Something arrives every day. A whole silent day means that Job Radar isn't running.

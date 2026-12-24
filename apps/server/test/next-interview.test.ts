@@ -30,7 +30,7 @@ const db = await import('../src/db.ts');
 const { saveProfile, validateProfile } = await import('../src/profiles.ts');
 const { followUpDays, interviewDue, interviewInput, saveNextInterview, sendFollowUps, sendInterviewNews } = await import('../src/applications.ts');
 const { noteFollowUps } = await import('../src/notifications.ts');
-const { onButton, runSchedules } = await import('../src/bot.ts');
+const { onButton, pressedAgain, runSchedules } = await import('../src/bot.ts');
 const { buttonRef } = await import('../src/refs.ts');
 const { interviewMessage } = await import('../src/interview.ts');
 const { buildApp } = await import('../src/app.ts');
@@ -354,6 +354,177 @@ describe('what is kept of an interview', () => {
     assert.equal(at('2027-03-28T10:30'), '2027-03-28T08:30:00.000Z');
     assert.equal(at('2026-10-25T00:15'), '2026-10-24T22:15:00.000Z');
     assert.equal(at('2026-10-25T01:15'), '2026-10-24T23:15:00.000Z');
+  });
+});
+
+describe('«Colloquio fissato» on Telegram asks when', () => {
+  /** Tuesday 1 December at 10:00 in Italy */
+  const NOW = WRITTEN;
+  type Button = { text: string; callback_data: string };
+  const last = (method: string) => sent.findLast((s) => s.method === method)?.body;
+  const buttons = (method: string) => (last(method)?.reply_markup as { inline_keyboard: Button[][] } | undefined)?.inline_keyboard.flat() ?? [];
+  const press = async (data: string, now = NOW, messageId = 7, chat = -100123) => {
+    sent.length = 0;
+    await onButton({ id: 'q', data, message: { message_id: messageId, chat: { id: chat } } }, now);
+    return String(last('answerCallbackQuery')?.text);
+  };
+  const fixedOn = (jobId: string, profileId: string, now = NOW, chat?: number) => press(`jr:c:${buttonRef(jobId, profileId)}`, now, 7, chat);
+  /** Presses a button of the question, as it is written now */
+  const choose = (text: string, now = NOW, chat?: number) => {
+    const found = [...buttons('editMessageText'), ...buttons('sendMessage')].find((b) => b.text === text);
+    assert.ok(found, `«${text}» is offered`);
+    return press(found.callback_data, now, 8, chat);
+  };
+  const edited = () => String(last('editMessageText')?.text);
+
+  it('the day, the time, and how it is held, in one message', async () => {
+    profile('tea');
+    const job = posting('tea');
+    assert.match(await fixedOn(job, 'tea'), /in bocca al lupo/);
+    assert.equal(appOf(job, 'tea').stage, 'interview');
+    assert.deepEqual(last('editMessageReplyMarkup'), { chat_id: '-100123', message_id: 7, reply_markup: { inline_keyboard: [] } }, 'the reminder is answered');
+    assert.match(String(last('sendMessage')?.text), /Che giorno è il colloquio\?<\/b>\nSegretario\/a &lt;studio&gt; · Studio &amp; Prova/i);
+    const days = buttons('sendMessage');
+    assert.deepEqual(days.map((b) => b.text).filter((_, i) => [0, 1, 2, 13].includes(i)), ['mar 1 dic', 'mer 2 dic', 'gio 3 dic', 'lun 14 dic']);
+    assert.equal(days.length, 14);
+
+    await choose('mer 9 dic');
+    assert.match(edited(), /A che ora, mercoledì 9 dicembre\?/);
+    const times = buttons('editMessageText').map((b) => b.text);
+    assert.deepEqual([times[0], times[1], times.at(-2), times.length], ['08:00', '08:30', '19:30', 25]);
+    for (const b of [...days, ...buttons('editMessageText')]) assert.ok(Buffer.byteLength(b.callback_data) <= 64, b.callback_data);
+
+    assert.equal(await choose('10:00'), 'Salvato');
+    assert.deepEqual(appOf(job, 'tea').interview, shown());
+    assert.match(edited(), /Colloquio mercoledì 9 dicembre alle 10:00<\/b>, di persona\.\n.+\nTe lo ricordo la sera prima e 2 ore prima, se Job Radar è acceso\. Il posto/);
+    assert.equal(last('editMessageText')?.message_id, 8);
+
+    await choose('💻 È online');
+    assert.deepEqual(appOf(job, 'tea').interview, shown({ mode: 'online' }));
+    assert.match(edited(), /, online\.\n.+ Il link lo scrivi in Job Radar/s);
+    await choose('📞 È al telefono');
+    assert.deepEqual(appOf(job, 'tea').interview, shown({ mode: 'phone' }));
+    await choose('🏢 È di persona');
+    assert.deepEqual(appOf(job, 'tea').interview, shown());
+  });
+
+  it('its link or place, written in the app, stays with another way or day, not with another interview', async () => {
+    profile('ivo');
+    const job = posting('ivo');
+    await fixedOn(job, 'ivo');
+    await choose('mer 9 dic');
+    await choose('10:00');
+    const phone = buttons('editMessageText').find((b) => b.text === '📞 È al telefono')!.callback_data;
+    const call = { mode: 'online', where: 'https://meet.example.com/abc' } as const;
+    saveNextInterview(job, 'ivo', next(call), NOW);
+    assert.match(await press(phone, NOW, 8), /già scritti/);
+    assert.deepEqual(appOf(job, 'ivo').interview, shown(call));
+    assert.deepEqual(buttons('editMessageText').map((b) => b.text), ['✏️ Cambia giorno e ora']);
+    await choose('✏️ Cambia giorno e ora');
+    assert.match(edited(), /Resta segnato mercoledì 9 dicembre alle 10:00, finché/);
+    await choose('mer 2 dic');
+    await choose('15:30');
+    assert.deepEqual(appOf(job, 'ivo').interview, shown({ ...call, at: '2026-12-02T14:30:00.000Z' }));
+    assert.doesNotMatch(edited(), /Il link/);
+    const later = Date.parse('2026-12-03T09:00:00Z');
+    await fixedOn(job, 'ivo', later);
+    await choose('mer 9 dic', later);
+    await choose('10:00', later);
+    assert.deepEqual(appOf(job, 'ivo').interview, shown());
+    assert.equal(appOf(job, 'ivo').notes, 'Colloquio: mercoledì 2 dicembre alle 15:30, online.');
+  });
+
+  it('in the profile\'s own chat; no reminder promised that will not come', async () => {
+    profile('ines', { chatId: '55512345' });
+    const job = posting('ines');
+    await fixedOn(job, 'ines', NOW, 55512345);
+    assert.equal(last('sendMessage')?.chat_id, '55512345');
+    await choose('mar 1 dic', NOW, 55512345);
+    await choose('11:30', NOW, 55512345);
+    assert.equal(last('editMessageText')?.chat_id, '55512345');
+    assert.doesNotMatch(edited(), /Te lo ricordo/);
+    // Its alerts turned off, under an old message
+    profile('ugo', { telegram: false });
+    const old = posting('ugo');
+    await fixedOn(old, 'ugo');
+    await choose('mer 9 dic');
+    await choose('10:00');
+    assert.doesNotMatch(edited(), /Te lo ricordo/);
+  });
+
+  it('nothing in the past: today only the hours to come, and an old button asks again', async () => {
+    profile('gea');
+    const job = posting('gea');
+    await fixedOn(job, 'gea');
+    await choose('mar 1 dic');
+    assert.equal(buttons('editMessageText')[0]?.text, '10:30');
+    assert.match(await choose('10:30', NOW + 60 * 60_000), /ora è passata/);
+    assert.equal(appOf(job, 'gea').interview, null);
+    assert.match(edited(), /Che giorno/);
+    assert.match(await choose('mar 1 dic', NOW + 86_400_000), /giorno è passato/);
+    // In the evening today has no hours left
+    const evening = posting('gea');
+    await fixedOn(evening, 'gea', Date.parse('2026-12-01T19:00:00Z'));
+    assert.equal(buttons('sendMessage')[0]?.text, 'mer 2 dic');
+  });
+
+  it('nothing for an application gone on, nor for what no button says', async () => {
+    profile('ada');
+    const job = posting('ada');
+    const ref = buttonRef(job, 'ada');
+    await fixedOn(job, 'ada');
+    db.setAppStage(job, 'ada', 'no');
+    assert.match(await choose('mer 2 dic'), /andata avanti nel frattempo/);
+    assert.deepEqual(last('editMessageReplyMarkup')?.reply_markup, { inline_keyboard: [] });
+    db.setAppStage(job, 'ada', 'interview');
+    db.setUserState(job, 'ada', 'hidden');
+    assert.match(await press(`jr:t:${ref}:2026-12-09T10:00`), /non è più tra le candidature/);
+    db.setUserState(job, 'ada', 'applied');
+    assert.match(await press(`jr:t:${ref}:2026-99-99T99:99`), /ora è passata/);
+    assert.equal(await press(`jr:t:${ref}:tomorrow`), 'Pulsante non riconosciuto');
+    assert.equal(appOf(job, 'ada').interview, null);
+  });
+
+  it('also under the posting applied to, whose buttons stay; a day already fixed is not asked again', async () => {
+    profile('noa');
+    const job = posting('noa');
+    db.markNotified(job, 'noa', 7, true);
+    const own = async () => {
+      const said = await fixedOn(job, 'noa');
+      assert.deepEqual(buttons('editMessageReplyMarkup').slice(0, 2).map((b) => b.text), ['✅ Candidatura inviata', '🤝 Colloquio fissato']);
+      return said;
+    };
+    assert.match(await own(), /Che giorno è\?/);
+    assert.equal(texts().length, 1);
+    saveNextInterview(job, 'noa', next(), NOW);
+    assert.equal(await own(), 'Colloquio già segnato: mercoledì 9 dicembre alle 10:00');
+    assert.equal(texts().length, 0);
+    assert.equal(appOf(job, 'noa').interview?.at, AT);
+  });
+
+  it('takes nothing back: an interview without its answer yet, an offer, a posting no longer applied to', async () => {
+    profile('sara');
+    const job = posting('sara');
+    const later = Date.parse('2026-12-10T09:00:00Z');
+    saveNextInterview(job, 'sara', next(), WRITTEN);
+    db.waitAfterInterview(job, 'sara', 7);
+    const waiting = appOf(job, 'sara');
+    assert.ok(waiting.interview?.waiting && waiting.remindAfter);
+    assert.match(await fixedOn(job, 'sara', later), /Che giorno è\?/);
+    assert.deepEqual(appOf(job, 'sara'), waiting);
+    db.setAppStage(job, 'sara', 'offer');
+    assert.match(await fixedOn(job, 'sara', later), /andata avanti nel frattempo/);
+    assert.deepEqual([appOf(job, 'sara').stage, texts().length], ['offer', 0]);
+    db.setUserState(job, 'sara', 'saved');
+    for (const button of ['r', 'c', 'x', 'o', 'w']) {
+      assert.equal(await press(`jr:${button}:${buttonRef(job, 'sara')}`, later), 'Questo annuncio non è più tra le candidature', button);
+      assert.deepEqual([db.getMatch(job, 'sara')!.userState, texts().length], ['saved', 0], button);
+    }
+  });
+
+  it('pressed again with the computer off it counts once; a change of mind counts', () => {
+    const press = (data: string, message_id = 7) => ({ id: 'q', data, message: { message_id, chat: { id: -100123 } } });
+    assert.deepEqual([press('c'), press('c'), press('x'), press('c'), press('c', 8)].map(pressedAgain()), [false, true, false, false, false]);
   });
 });
 

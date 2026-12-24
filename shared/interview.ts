@@ -4,7 +4,7 @@
 // interview is (#377): its words, and the event for the person's own calendar.
 
 import { haveIt, requirementInfo } from './requirements.ts';
-import { companyText, displayTitle } from './rules.ts';
+import { companyText, displayTitle, parseHHMM } from './rules.ts';
 import type { Asked, Interview, InterviewMode, Match, Requirement } from './types.ts';
 
 /** What to bring to the interview: the papers everyone needs, then the licences and certificates the posting asks */
@@ -78,10 +78,25 @@ export const dayAndTime = (i: When): string => `${longDay(i)} alle ${clockOf(i)}
 /** «oggi», «domani»; else null */
 export const nearDay = (i: When, now = Date.now()): string | null => ['oggi', 'domani'][daysAway(i, now)] ?? null;
 
+/** «mar 9 dic» */
+export const shortDate = ({ at, zone }: When): string =>
+  new Date(at).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: zone });
+
 /** «domani, martedì 9 dicembre, alle 10:00», «venerdì 12 dicembre alle 10:00» */
 export function fullWhen(i: When, now = Date.now()): string {
   const near = nearDay(i, now);
   return near ? `${near}, ${longDay(i)}, alle ${clockOf(i)}` : dayAndTime(i);
+}
+
+/** The reminders (applications.ts, interviewDue) in words: both, for one with no day yet */
+export const REMINDERS = ['la sera prima', `${REMIND_HOURS_BEFORE} ore prima`] as const;
+
+/** The ones still to come: «la sera prima e 2 ore prima», «2 ore prima»; '' none */
+export function remindersLeft(i: When, now = Date.now()): string {
+  const days = daysAway(i, now);
+  const eve = days > 1 || (days === 1 && parseHHMM(clockOf({ at: new Date(now).toISOString(), zone: i.zone }))! < REMIND_EVE_HOUR * 60);
+  const soon = Date.parse(i.at) - now > REMIND_HOURS_BEFORE * 60 * 60_000;
+  return [eve && REMINDERS[0], soon && REMINDERS[1]].filter(Boolean).join(' e ');
 }
 
 /** «Com'è andato il colloquio di martedì 9 dicembre?» */

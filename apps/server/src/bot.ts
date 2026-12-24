@@ -1,3 +1,4 @@
+import { dayAndTime } from '../../../shared/interview.ts';
 import { DIGEST_NO_AI_MAX, reasonsFor, RESEND_MAX, SNOOZE_DAYS, STAR_LABEL, STARS, TRUST_MIN } from '../../../shared/rules.ts';
 import type { AppStage, Match, TelegramChat, UserState } from '../../../shared/types.ts';
 import { anotherInterview, followUpDays, sendFollowUps, sendInterviewNews } from './applications.ts';
@@ -9,8 +10,9 @@ import { broadcast } from './events.ts';
 import { buttonRef, refFits } from './refs.ts';
 import { commandReply, linkPending } from './telegramLink.ts';
 import { homeCoords } from './geo.ts';
+import { askDay, goneOn, nextInterview, whenPressed } from './interviewButtons.ts';
 import { log } from './log.ts';
-import { quietDayMessage, unscoredDigestMessage } from './messages.ts';
+import { quietDayMessage, unscoredDigestMessage, type WhenAction } from './messages.ts';
 import { aiSetup } from './models.ts';
 import { forgetAnswered } from './notifications.ts';
 import { withoutAi } from './scorer.ts';
@@ -19,14 +21,14 @@ import { getProfile, listProfiles } from './profiles.ts';
 import { localDay, localHour } from './time.ts';
 import { telegramChatId, telegramToken, telegramWarnChatId } from './settings.ts';
 import {
-  botCall, chatOf, digestMessage, jobKeyboard, jobMessage, messageExists, sendTelegram, setKeyboard, telegramReady,
+  botCall, chatOf, digestMessage, editMessage, jobKeyboard, jobMessage, messageExists, sendTelegram, setKeyboard, telegramReady,
   type ButtonAction, type Keyboard,
 } from './telegram.ts';
 import type { Profile } from './types.ts';
 
-// The Telegram side that talks back: buttons under each job (Salva, Non mi interessa, Ho inviato la
-// candidatura, the stars of «Ti piace?») read with long polling (getUpdates: no public address needed), the daily summary for
-// profiles that want one instead of a message per job, and the reminders of applications and their interviews.
+// The Telegram side that talks back: buttons under each job (Salva, Non mi interessa, Ho inviato la candidatura,
+// Colloquio fissato, the stars of «Ti piace?») read with long polling (getUpdates: no public address needed), the daily
+// summary for profiles that want one instead of a message per job, and the reminders of applications and their interviews.
 // A button press only tells which button on which message; in a private chat, only /start <code> and /stop are
 // read (telegramLink.ts): nothing else is read from Telegram.
 
@@ -145,6 +147,7 @@ export async function syncButtons(jobId: string, profileId: string): Promise<voi
 const ACTION_STATE: Partial<Record<ButtonAction, UserState>> = { s: 'saved', h: 'hidden', a: 'applied', n: 'new' };
 type StarAction = `${(typeof STARS)[number]}`;
 const isStars = (a: ButtonAction): a is StarAction => /^[1-5]$/.test(a);
+const isWhen = (a: ButtonAction | WhenAction): a is WhenAction => /^[bdtm]$/.test(a);
 const ACTION_REPLY: Record<Exclude<ButtonAction, StarAction>, string> = {
   s: 'Salvato in Job Radar ✅',
   h: 'Nascosto: non lo vedrai più tra gli annunci da vedere',
@@ -152,13 +155,13 @@ const ACTION_REPLY: Record<Exclude<ButtonAction, StarAction>, string> = {
   n: 'Rimesso tra gli annunci da vedere',
   i: 'Candidatura già segnata: aggiorna lo stato in Job Radar → Candidature',
   r: 'Segnato: ti hanno risposto 👍',
-  c: 'Colloquio fissato, in bocca al lupo! 🍀 Scrivi giorno e ora in Job Radar → Candidature: te li ricordo',
+  c: 'Colloquio fissato, in bocca al lupo! 🍀 Che giorno è? Rispondi in fondo alla chat',
   x: 'Segnato: non è andata. Avanti con le prossime 💪',
   l: `Va bene: te lo ricordo tra ${SNOOZE_DAYS} giorni`,
   o: 'Segnato: proposta di lavoro. Complimenti! 🎉',
   w: 'Segnato: aspetti una risposta',
 };
-/** Buttons of a follow-up reminder and of the question after an interview: the application's new stage */
+/** Buttons of a posting applied to, of a follow-up reminder and of the question after an interview: the application's new stage */
 const ACTION_STAGE: Partial<Record<ButtonAction, AppStage>> = { r: 'reply', c: 'interview', x: 'no', o: 'offer' };
 
 export interface CallbackQuery {
@@ -199,20 +202,29 @@ export function rateFromTelegram(jobId: string, profileId: string, stars: number
 }
 
 /** A button pressed under a message of ours (exported for the tests) */
-export async function onButton(q: CallbackQuery): Promise<void> {
-  const answer = (text: string) => botCall('answerCallbackQuery', { callback_query_id: q.id, text }, { chat: false });
-  const parts = /^jr:([shanircxlow1-5]):(\d+):([0-9a-f]{6})$/.exec(q.data ?? '');
+export async function onButton(q: CallbackQuery, now = Date.now()): Promise<void> {
+  const answer = (text?: string) => botCall('answerCallbackQuery', { callback_query_id: q.id, text }, { chat: false });
+  const parts = /^jr:([shanircxlow1-5bdtm]):(\d+):([0-9a-f]{6})(?::(\d{4}-\d\d-\d\d(?:T\d\d:\d\d)?|place|online|phone))?$/.exec(q.data ?? '');
   if (!parts || !q.message || !ourChat(q.message.chat)) {
     await answer('Pulsante non riconosciuto');
     return;
   }
-  const [, action, row, check] = parts as unknown as [string, ButtonAction, string, string];
+  const [, action, row, check, chosen = ''] = parts as unknown as [string, ButtonAction | WhenAction, string, string, string?];
   const at = matchAtRow(Number(row));
   if (!at || !refFits(check, at)) {
     await answer('Questo annuncio non è più in Job Radar');
     return;
   }
   const chatId = String(q.message.chat.id);
+  const messageId = q.message.message_id;
+  const noButtons = { inline_keyboard: [] };
+  if (isWhen(action)) {
+    const { said, message, saved } = whenPressed(at.jobId, getProfile(at.profileId)!, `${row}:${check}`, action, chosen, now);
+    if (saved) broadcast('match', getMatch(at.jobId, at.profileId));
+    await answer(said);
+    await (message ? editMessage(messageId, message.html, message.keyboard, chatId) : setKeyboard(messageId, noButtons, chatId));
+    return;
+  }
   if (isStars(action)) {
     const said = rateFromTelegram(at.jobId, at.profileId, Number(action));
     await answer(said ?? 'Questo annuncio non è più in Job Radar');
@@ -225,27 +237,39 @@ export async function onButton(q: CallbackQuery): Promise<void> {
       // Hidden from Telegram: a weak low rating too
       userStateChanged(getMatch(at.jobId, at.profileId));
     }
-    // Under an old message, an answer that would stop the reminders of an interview fixed since (#377)
+    // Under an old message, an answer that would stop the reminders of an interview fixed since, or take back an offer (#377)
+    const before = getMatch(at.jobId, at.profileId);
+    const was = before?.application?.stage ?? '';
     const old = action === 'w' ? !waitAfterInterview(at.jobId, at.profileId, Math.max(1, followUpDays(getProfile(at.profileId)!)))
-      : action === 'r' && ['interview', 'offer'].includes(getMatch(at.jobId, at.profileId)?.application?.stage ?? '');
-    if (stage && !old) setAppStage(at.jobId, at.profileId, stage);
-    if (action === 'c') anotherInterview(at.jobId, at.profileId);
+      : stage !== undefined && (before?.userState !== 'applied'
+        || (action === 'r' && ['interview', 'offer'].includes(was)) || (action === 'c' && was === 'offer'));
+    // The stage it already has changes nothing: an interview still without an answer keeps its question until the next is dated
+    if (stage && !old && stage !== was) {
+      setAppStage(at.jobId, at.profileId, stage);
+      if (action === 'c') anotherInterview(at.jobId, at.profileId, now);
+    }
     if (action === 'l') snoozeReminder(at.jobId, at.profileId, SNOOZE_DAYS);
+    const m = getMatch(at.jobId, at.profileId);
     if (state || stage || action === 'w') {
-      const m = getMatch(at.jobId, at.profileId);
       forgetAnswered(m);
       broadcast('match', m);
     }
-    await answer(old ? 'La candidatura è andata avanti nel frattempo: la trovi in Job Radar → Candidature' : ACTION_REPLY[action]);
+    const asks = action === 'c' && !old;
+    const fixed = asks ? nextInterview(m, now) : null;
+    await answer(old ? goneOn(m) : fixed ? `Colloquio già segnato: ${dayAndTime(fixed)}` : ACTION_REPLY[action]);
+    if (asks && m && !fixed) {
+      const { html, keyboard } = askDay(m, getProfile(at.profileId)!, `${row}:${check}`, now);
+      await sendTelegram(html, keyboard, chatId);
+    }
     // A reminder's buttons go away once answered; a job's buttons show where it stands now
-    if (stage || action === 'l' || action === 'w') {
-      await botCall('editMessageReplyMarkup', { message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }, { chatId });
+    if ((stage || action === 'l' || action === 'w') && messageId !== buttonsMessage(at.jobId, at.profileId)) {
+      await setKeyboard(messageId, noButtons, chatId);
       return;
     }
   }
   const m = getMatch(at.jobId, at.profileId);
   const keyboard = m && keyboardFor(m);
-  if (keyboard) await setKeyboard(q.message.message_id, keyboard, chatId);
+  if (keyboard) await setKeyboard(messageId, keyboard, chatId);
 }
 
 /** /start <code> or /stop in a private chat with the bot (telegramLink.ts): the answer, and Profilo is told */
@@ -255,6 +279,19 @@ export async function onCommand(chatId: number, text: string, now = Date.now()):
   for (const p of reply.changed) broadcast('profile', { profileId: p.id });
   if (reply.changed.length) log(`[telegram] a private chat was ${text.trim().startsWith('/stop') ? 'unlinked' : 'linked'} (${reply.changed.length} profile(s))`);
   await sendTelegram(reply.html, undefined, String(chatId));
+}
+
+/**
+ * Whether a press is the one before it on the same message, again: with the computer off a button shows nothing, so one
+ * presses it more than once, and a star given twice would be taken back. For the presses read in one go
+ */
+export function pressedAgain(): (q: CallbackQuery) => boolean {
+  const last = new Map<number | undefined, string | undefined>();
+  return ({ data, message }) => {
+    const again = last.get(message?.message_id) === data;
+    last.set(message?.message_id, data);
+    return again;
+  };
 }
 
 /** Why the buttons don't work right now (Italian, for the status), if they don't */
@@ -336,10 +373,11 @@ async function pollButtons(): Promise<never> {
         continue;
       }
       buttonsProblem = undefined;
+      const again = pressedAgain();
       for (const u of r.result ?? []) {
         offset = u.update_id + 1;
         remember(u.my_chat_member?.chat ?? u.channel_post?.chat ?? u.message?.chat);
-        if (u.callback_query) await onButton(u.callback_query).catch((err) => log('[telegram] button:', err));
+        if (u.callback_query && !again(u.callback_query)) await onButton(u.callback_query).catch((err) => log('[telegram] button:', err));
         // In a private chat, /start <code> and /stop only: any other text is neither answered nor kept
         const m = u.message;
         if (m?.text && m.chat.type === 'private') await onCommand(m.chat.id, m.text).catch((err) => log('[telegram] command:', err));
