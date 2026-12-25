@@ -1,6 +1,6 @@
 import {
   CHOSEN_BY_USER, clearDeferredAlerts, clearNotifyError, companyPostings, createMatch, dailyBackup, deferredAlerts, publishesForOthers, deferAttempt,
-  hidesEmployers, MAX_TEXT, unnamedRuleMatches,
+  hidesEmployers, unnamedRuleMatches,
   deferMatch, failedAlerts, getJob, getMatch, getSetting, markNotifyDeferred, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts,
   pendingCount, profilesWithDeferredAlerts, pruneOld, recordDetailsAttempt, matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch,
   saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, upsertJob,
@@ -11,6 +11,7 @@ import { transitImportProgress } from './transit/feedImport.ts';
 import type { Activity, JobFacts } from '../../../shared/types.ts';
 import { localDay, localTime } from './time.ts';
 import { describeDistance } from './geo.ts';
+import { clip, MAX_TEXT } from './text.ts';
 import { distancesFor, storedDistance } from './workplace.ts';
 import { COMPANY_WINDOW_DAYS, employerOf, HARVEST_POSTINGS, mayHideEmployer, SCORE_OK, TRUST_MIN, wantsRemote } from '../../../shared/rules.ts';
 import { checkCompany, completeCompany, type CompanyCheck } from './company.ts';
@@ -544,7 +545,7 @@ export async function processMatch(next: PendingMatch, deps: MatchDeps): Promise
     // A source turned off isn't asked for anything: its jobs are judged on what is stored
     if (!early && source?.details && source.enabled() && detailsWanted) {
       try {
-        const full = (await source.details(job.source_id))?.slice(0, MAX_TEXT);
+        const full = clip((await source.details(job.source_id)) ?? '', MAX_TEXT);
         recordDetailsAttempt(job.id, true);
         if (full) {
           job.description = full;

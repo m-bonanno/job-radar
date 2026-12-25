@@ -54,6 +54,12 @@ describe('an offer\'s page', () => {
     ].join('\n'));
   });
 
+  it('keeps those fields when a long description is cut', () => {
+    const text = parseOffer(page('cliclavoro-offer.html').replace('La risorsa', 'x'.repeat(30_000)));
+    assert.equal(text?.length, 20_000);
+    assert.match(text!, /x…\n\nTipo di rapporto di lavoro offerto: Lavoro a tempo determinato\nCCNL: /);
+  });
+
   it('says whether the offer is still open: the site keeps closed ones, with a notice', () => {
     const open = page('cliclavoro-offer.html');
     assert.equal(offerState(open), 'open');

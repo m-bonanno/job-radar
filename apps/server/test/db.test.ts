@@ -60,7 +60,7 @@ describe('database', () => {
   it('keeps the first 20,000 characters of a description without end, 1000 of a line, 30 marks on a letter', () => {
     const long = 'x'.repeat(100_000);
     const j = db.upsertJob(raw(305, { title: long, company: long, location: long, description: long, postedAt: long, salary: long, contract: long })).row;
-    assert.equal(j.description?.length, 20_000);
+    assert.equal(j.description, `${'x'.repeat(20_000)}…`);
     assert.deepEqual([j.title, j.company, j.location, j.posted_at, j.salary, j.contract].map((t) => t?.length), Array(6).fill(1000));
     assert.equal(db.upsertJob(raw(306, { title: `Caffe${'\u0301'.repeat(40)}` })).row.title, `Caffe${'\u0301'.repeat(30)}`);
   });

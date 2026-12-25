@@ -1,4 +1,5 @@
 import { loadPage } from '../net.ts';
+import { withFields } from '../text.ts';
 import type { RawJob } from '../types.ts';
 
 // LinkedIn's public pages, read without the network (linkedin.ts asks for them): a page of search results and a
@@ -43,5 +44,5 @@ export function parsePosting(html: string): { text?: string; blocked: boolean } 
     .get()
     .filter(Boolean)
     .join('\n');
-  return { text: [description, criteria].filter(Boolean).join('\n\n') || undefined, blocked: !description && LOOKS_BLOCKED.test(html) };
+  return { text: withFields(description, criteria), blocked: !description && LOOKS_BLOCKED.test(html) };
 }

@@ -1,6 +1,7 @@
 import { execFile, type ExecFileException } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { log } from './log.ts';
 import type { Readers } from './pageReader.ts';
 import { readerFile } from './pdf.ts';
 
@@ -29,9 +30,12 @@ export async function readPage<W extends keyof Readers>(
   // Stopped before it took the whole page, or never started (no stdin then): `reading` says why
   stdin?.on('error', () => undefined);
   stdin?.end(question);
-  const { stdout } = await reading.catch(({ killed, signal, code, stderr }: ExecFileException) => {
-    throw new Error(killed ? `page not read within ${ms / 1000} s`
-      : /heap out of memory/.test(stderr ?? '') ? `page needs more than ${mb} MB to read` : `page reader stopped (${signal ?? code})`);
+  const { stdout } = await reading.catch(({ killed, signal, code, stderr = '' }: ExecFileException) => {
+    if (killed) throw new Error(`page not read within ${ms / 1000} s`);
+    if (/heap out of memory/.test(stderr)) throw new Error(`page needs more than ${mb} MB to read`);
+    // Of what it printed, the line that says why: only in the log, for it may hold a path of this computer
+    log('[pages]', /^.*error\b.*/im.exec(stderr)?.[0].slice(0, 300) ?? 'the reader said nothing');
+    throw new Error(`page reader stopped (${signal ?? code})`);
   });
   const { answer, error } = JSON.parse(stdout) as { answer: ReturnType<Readers[W]>; error?: string };
   if (error !== undefined) throw new Error(error);

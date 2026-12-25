@@ -13,6 +13,16 @@ export function normalize(text: string | undefined): string {
 /** A text from outside with at most 30 marks on a letter: no language needs as many («Stream-Safe Text Format», UAX #15) */
 export const fewMarks = (text: string): string => text.replace(/(\p{M}{30})\p{M}+/gu, '$1');
 
+/** Longest description kept of a posting, in characters: the AI reads the first 5,000 */
+export const MAX_TEXT = 20_000;
+
+/** A text; of one longer than `max`, its beginning and «…» */
+export const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text);
+
+/** A posting's description, then its short fields («Tipo di impiego: Part-time»): when they are too long, only the description is cut */
+export const withFields = (description: string, fields: string): string | undefined =>
+  [clip(description, Math.max(0, MAX_TEXT - fields.length - 3)), fields].filter(Boolean).join('\n\n') || undefined;
+
 /** A street word in a normalized text ("via", "piazza", "loc", "zona industriale"…) */
 export const STREET = /(?:^| )(via|viale|piazza|piazzale|strada|str|corso|largo|vicolo|localita|loc|frazione|fraz|vocabolo|voc|contrada|borgo|zona industriale)(?: |$)/;
 // Common phrases that use those words without being an address ("contatti via email", "largo consumo")

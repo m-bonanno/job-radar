@@ -1,6 +1,6 @@
 import { haversineKm } from '../../../../shared/rules.ts';
 import { loadPage } from '../net.ts';
-import { normalize } from '../text.ts';
+import { normalize, withFields } from '../text.ts';
 import type { Profile, RawJob } from '../types.ts';
 
 // ClicLavoro Veneto's pages, read without the network (#117): the offers of the Veneto job centres (Centri per
@@ -127,5 +127,5 @@ export function parseOffer(html: string): string | undefined {
     if (label.toLowerCase() === 'descrizione qualifica') description = value;
     else if (!KNOWN.has(label.toLowerCase())) fields.push(`${label}: ${value.replace(/\n/g, ', ')}`);
   });
-  return [description, fields.join('\n')].filter(Boolean).join('\n\n') || undefined;
+  return withFields(description, fields.join('\n'));
 }
