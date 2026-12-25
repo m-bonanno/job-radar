@@ -244,6 +244,8 @@ describe('the homes looked for when the app starts', () => {
     // In the order they are looked for: by name
     const [first, second] = [await add('A Prova', 'Borgonuovo'), await add('B Prova', 'Collealto')];
     const [deleted, later] = [await add('C Prova', 'Portolargo'), await add('D Prova', 'Pieve')];
+    // Kept as typed by an older release, when the map didn't find it
+    const typed = await add('E Prova', '45.4642, 9.1900');
     const pinned = { address: 'Via Nuova 3, Rho', lat: 45.5, lon: 9, pinned: true };
     const meanwhile = new Map([
       ['Borgonuovo', () => {
@@ -269,6 +271,7 @@ describe('the homes looked for when the app starts', () => {
     assert.deepEqual([first, second, later].map((id) => getProfile(id)!.relearnEvery), [5, undefined, 5]);
     assert.deepEqual([first, later].map((id) => getProfile(id)!.home?.lat), [43.5, 43.2]);
     assert.deepEqual(getProfile(second)!.home, pinned);
+    assert.deepEqual(getProfile(typed)!.home, { address: '45.46420, 9.19000', lat: 45.4642, lon: 9.19, pinned: true });
     assert.equal(getProfile(deleted), undefined);
     assert.ok(!asked.slice(before).some((url) => url.includes('Portolargo')), 'nobody looks for the home of a deleted profile');
   });

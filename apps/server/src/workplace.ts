@@ -594,6 +594,7 @@ export async function initDistances(): Promise<void> {
     if (!profile?.home) continue;
     if (profile.home.lat === undefined) {
       const { home } = profile;
+      const given = home.address; // locateHome writes coordinates its own way
       const warning = await locateHome(profile, undefined);
       if (warning) {
         log(`[geo] ${id}: ${warning}`);
@@ -601,7 +602,7 @@ export async function initDistances(): Promise<void> {
       }
       profile = getProfile(id);
       // Deleted, or given another home: what saved that has looked for it
-      if (profile?.home?.address !== home.address || profile.home.lat !== undefined) continue;
+      if (profile?.home?.address !== given || profile.home.lat !== undefined) continue;
       profile = { ...profile, home };
       saveProfile(profile);
       log(`[geo] ${id}: home located`);
