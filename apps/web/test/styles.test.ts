@@ -89,16 +89,28 @@ describe('a card in the list, all of it a way to open the posting (#313)', () =>
   });
 });
 
+describe('the design tokens', () => {
+  it('are each read by a sheet or a component: one nobody reads can be changed and nothing moves', () => {
+    const files = (dir: string): string[] => readdirSync(new URL(dir, import.meta.url), { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.(css|tsx?)$/.test(f)).map((f) => read(`${dir}${f}`));
+    const readers = [...files('../src/'), ...files('../site/')].join('\n');
+    const vira = ['foundation', 'react'].flatMap((p) => files(`../../../node_modules/@viraui/${p}/`)).join('\n');
+    const names = new Set([...read('../src/styles/tokens.css').matchAll(/(--[\w-]+):/g)].map((m) => m[1]!));
+    const unread = [...names].filter((n) => !new RegExp(`(var\\(\\s*|['"])${n}(?![\\w-])`).test(readers + vira));
+    assert.deepEqual(unread, []);
+  });
+});
+
 describe('a finger on a touch screen (#248)', () => {
   const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
 
-  it('gets 44px controls and pills wherever the pointer is coarse, whatever the screen\'s width', () => {
-    assert.match(tokens, /@media \(pointer: coarse\) \{\s*:root \{ --control-h: 44px; --pill-h: 44px; \}/);
+  it('gets 44px controls wherever the pointer is coarse, whatever the screen\'s width', () => {
+    assert.match(tokens, /@media \(pointer: coarse\) \{\s*:root \{ --control-h: 44px; \}/);
     // No 40px of their own on a phone for what the tokens size
     assert.doesNotMatch(css, /\.quick-filter \{ min-height: 40px/);
   });
 
-  it('sizes ViraUI\'s buttons by the token', () => {
+  it('sizes ViraUI\'s buttons and pills by the token', () => {
     assert.match(theme, /@media \(pointer: coarse\) \{\s*:root \{ --space-xl: 44px; --space-2xl: 44px; \}/);
   });
 

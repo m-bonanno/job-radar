@@ -18,7 +18,7 @@ export function whatToBring(asked: readonly Asked[] | undefined, has: readonly R
   const papersAsked = (asked ?? [])
     .filter(({ id }) => requirementInfo(id).group !== 'disponibilita')
     .filter(({ id }) => !has || haveIt(id, has))
-    .map(({ id, plus }) => `${requirementInfo(id).label}${has ? '' : ', se ce l\'hai'}: ${plus ? 'l\'annuncio la indica come un di più' : 'la chiede l\'annuncio'}.`);
+    .map(({ id, plus }) => `${requirementInfo(id).label}${has ? '' : ', se ce l\'hai'}: ${plus ? 'per questo lavoro è un di più' : 'serve per questo lavoro'}.`);
   return [...papers, ...papersAsked, 'Una penna e un foglio per gli appunti.'];
 }
 

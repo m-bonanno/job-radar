@@ -1,5 +1,5 @@
 import { PIN_PATTERN, pinInput } from '../../../../shared/rules.ts';
-import type { AuthMode, AuthState, Person, PersonDetail, PersonToPick, Profile, UserRole } from '../api.ts';
+import type { AuthMode, AuthState, Person, PersonDetail, PersonToPick, UserRole } from '../api.ts';
 
 // Signing in at home (AUTH_MODE=household): the steps of «Chi sei?», who may open Impostazioni, and «Persone». No
 // DOM here: tested in Node (apps/web/test).
@@ -69,7 +69,3 @@ export const isOwnProfile = (profileName: string, person: Pick<Person, 'name'> |
 /** The person a profile is theirs, '' when nobody's */
 export const ownerOfProfile = (people: PersonDetail[], profileId: string) =>
   people.find((p) => p.profileIds.includes(profileId))?.id ?? '';
-
-/** The profiles nobody has: only admins see them */
-export const orphanProfiles = (people: PersonDetail[], profiles: Pick<Profile, 'id'>[]) =>
-  profiles.filter((p) => ownerOfProfile(people, p.id) === '');

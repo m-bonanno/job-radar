@@ -32,7 +32,6 @@
 
   /* What is selected, and the «Adatto» score as text */
   --accent: var(--global-primary);
-  --accent-hover: color-mix(in oklab, var(--accent) 82%, var(--panel));
   --accent-soft: var(--base-3);
   --on-accent: var(--base-1);
   /* On ViraUI's own fills, which take --global-primary */
@@ -47,7 +46,6 @@
   --header-edge: var(--border);
   --header-text: var(--text);
   --header-muted: var(--muted);
-  --header-good: var(--good);
   --header-bad: var(--bad);
   --header-track: var(--border-strong);
   /* «Chiudi» under the pointer, in the desktop app's window: the systems' red for closing a window */
@@ -58,7 +56,6 @@
   --mid: var(--amber-text);
   --bad: light-dark(var(--color-red-60), var(--color-red-30));
   --bad-soft: color-mix(in oklab, var(--bad) 12%, var(--panel));
-  --on-bad: var(--base-1);
 
   /* The ring around what has the focus: ViraUI works it out on the page alone, so here again */
   --global-outline: var(--global-foreground);
@@ -72,25 +69,14 @@
   --shadow: none;
   /* Over the page, from the pages' bar at the bottom of a phone's screen */
   --shadow-bar: 0 -2px 8px rgb(0 0 0 / 0.12);
-  /* light-dark() takes colours only: the pair goes inside the shadow */
-  --shadow-pop: 0 1px 1px rgb(0 0 0 / 0.06), 0 12px 32px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6));
 
-  /* A tag; a control or a box in a card; a card */
+  /* A tag; a control or a box in a card */
   --radius-sm: var(--radius-xs);
   --radius-md: var(--radius-m);
-  --radius-lg: var(--radius-l);
-  --radius-pill: var(--radius-full);
 
-  /* 16px root: 13px is the smallest text, a card's title 19px, the one title of a page 23px (the welcome, a step of
-     «Primi passi», «Chi sei?», a dialog's question); the score's number on a card, smaller on a phone */
+  /* 16px root: 13px is the smallest text; the others are ViraUI's */
   --fs-xs: 0.8125rem;
-  --fs-sm: 0.875rem;
-  --fs-md: 1rem;
-  --fs-lg: var(--font-scale-h6);
-  --fs-xl: var(--font-scale-h5);
 
-  --fw-medium: 500;
-  --fw-semibold: 600;
   --fw-bold: 600;
 
   /* The CV keeps this one in every theme. System-ui stands in while Geist loads (alone, ViraUI's texts would show in the
@@ -106,12 +92,11 @@
 
 :root {
   /* The layout's fixed sizes (#167): the header's band; how wide the header is, with a
-     page that has its index beside it, and a page in one column; the height of every pill (on/off choices, chips); the
-     pages' bar at the bottom of a phone's screen (shell.css), 0 elsewhere */
+     page that has its index beside it, and a page in one column; the pages' bar at the bottom of a phone's screen
+     (shell.css), 0 elsewhere */
   --header-h: 60px;
   --content-w: 1240px;
   --column-w: 880px;
-  --pill-h: 36px;
   --bottom-bar: 0px;
 
   --s1: 4px;
@@ -131,7 +116,8 @@
   line-height: 1.5;
 }
 
-/* A finger, not a mouse (phones and tablets alike, whatever their width): 44px controls and pills (#248) */
+/* A finger, not a mouse (phones and tablets alike, whatever their width): 44px controls (#248); ViraUI's, pills
+   included, in viraui-theme.css */
 @media (pointer: coarse) {
-  :root { --control-h: 44px; --pill-h: 44px; }
+  :root { --control-h: 44px; }
 }

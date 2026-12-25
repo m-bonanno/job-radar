@@ -23,7 +23,6 @@
     --font-family-heading: 'Sofia Sans Condensed Variable', 'Arial Narrow', sans-serif;
     --font-heading-weight: 700;
     --font-heading-typescale: 1.2;
-    --fs-lg: 1.4rem; --fs-xl: 1.75rem;
     --control-border: light-dark(oklch(58% 0.04 257), var(--base-4));
     --header-edge: transparent;
   }

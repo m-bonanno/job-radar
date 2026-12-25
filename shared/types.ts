@@ -123,7 +123,7 @@ export interface Profile {
   /** How the candidate gets to work; missing = not asked yet (bus routes shown, no car estimates) */
   travel?: Travel;
   /**
-   * «Impara dai tuoi voti»: after this many new ratings the local AI writes again what it learned, and the
+   * «Impara dai tuoi voti»: after this many new ratings the profile's AI writes again what it learned, and the
    * postings in «Da vedere» and «Salvati» follow it. 0: off (the ratings don't change the scores); missing:
    * RELEARN_EVERY
    */
@@ -315,7 +315,7 @@ export interface CvForJob {
   changes: string[];
 }
 
-/** A cover letter for one job, written by the local AI from the CV and the posting, editable */
+/** A cover letter for one job, written by the profile's AI from the CV and the posting, editable */
 /** How the cover letter sounds and how long it is (chosen next to «Scrivi la lettera») */
 export interface LetterStyle {
   tone: 'formal' | 'warm';
@@ -508,7 +508,7 @@ export interface Rating {
   at: string;
 }
 
-/** What the local AI learned from a profile's ratings, in short lists the user can correct */
+/** What a profile's AI learned from its ratings, in short lists the user can correct */
 export interface TasteSummary {
   likes: string[];
   dislikes: string[];

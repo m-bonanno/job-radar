@@ -2,10 +2,10 @@ import type { CompanyInfo, JobFacts, Profile, SourceId } from '../../../shared/t
 import type { AboutContext } from '../src/about.ts';
 import type { RatedPosting, TastePrompt } from '../src/types.ts';
 
-// A fictional candidate and 45 invented postings (and 6 variants with what ratings taught) with the answer a careful recruiter would give, plus three
-// company lookups to sum up. Nothing here is real (but for a few national staffing agencies): names, companies
-// and addresses are made up. Used by `npm run eval` to check that a change to the prompt or the model doesn't
-// make the judgement worse.
+// A fictional candidate and 46 invented postings (and 14 variants with what ratings taught) with the answer a careful
+// recruiter would give, plus three company lookups to sum up. Nothing here is real (but for a few national staffing
+// agencies): names, companies and addresses are made up. Used by `npm run eval` to check that a change to the prompt or
+// the model doesn't make the judgement worse.
 
 export type Band = 'high' | 'mid' | 'low';
 /** A trust level: a band, or «Azienda non indicata» (trustLevelOf) */

@@ -30,6 +30,12 @@ describe('generated docs', () => {
     assert.deepEqual(apiRoutes().map((r) => `${r.method} ${r.path}`).filter((k) => !registered.has(k)), []);
   });
 
+  it('each section of the API names the files its routes are in', () => {
+    const file = new Map(registeredRoutes().map((r) => [`${r.method} ${r.path}`, r.file]));
+    const elsewhere = apiRoutes().filter((r) => !r.section.includes(file.get(`${r.method} ${r.path}`)!));
+    assert.deepEqual(elsewhere.map((r) => `${r.method} ${r.path} under «${r.section}»`), []);
+  });
+
   it('reads the members of a type across nested braces, comments and strings', () => {
     const read = members(`
       // First
@@ -68,6 +74,16 @@ function links(text: string): string[] {
   return [...prose.matchAll(/\]\(([^)\s]+)\)|\s(?:href|src|srcset)="([^"]+)"/g)]
     .map((m) => (m[1] ?? m[2])!.replace('https://github.com/m-bonanno/job-radar/raw/main/', '')).filter((t) => !/^[a-z]+:/i.test(t));
 }
+
+describe('moving to another computer', () => {
+  it('the guide names every line start.sh writes about the computer', () => {
+    const script = readFileSync(resolve(ROOT, 'scripts/start.sh'), 'utf8');
+    const written = new Set([...script.matchAll(/(?:setting|replace) ([A-Z_]+) "/g)].map((m) => m[1]!));
+    written.delete('LLM_API_KEY'); // the AI's key can move with the rest
+    const moving = /\*\*Moving to another computer\.\*\*.*?\n\n/s.exec(readFileSync(resolve(ROOT, 'docs/install.md'), 'utf8'))![0];
+    assert.deepEqual([...written].filter((name) => !moving.includes(`\`${name}\``)), []);
+  });
+});
 
 describe('docs links', () => {
   for (const page of pages) {

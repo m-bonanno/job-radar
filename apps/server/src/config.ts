@@ -219,4 +219,3 @@ function tightenTree(dir: string, depth = 4): void {
 tighten(config.dataDir, 0o700);
 for (const f of ['job-radar.db', 'job-radar.db-wal', 'job-radar.db-shm']) tighten(resolve(config.dataDir, f), 0o600);
 tightenTree(config.privateDir);
-if (!config.profilesDir.startsWith(config.privateDir)) tightenTree(config.profilesDir);

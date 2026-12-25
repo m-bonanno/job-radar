@@ -300,7 +300,7 @@ describe('the reminders', () => {
     const [first] = texts();
     assert.match(first!, /^🗓 <b>Colloquio domani, mercoledì 9 dicembre, alle 10:00<\/b>\nSegretario\/a &lt;studio&gt; · Studio &amp; Prova\n/);
     assert.match(first!, /Dove: Via dell'Agenzia 3, Milano · <a href="https:\/\/www\.google\.com\/maps\/dir\/\?api=1&amp;destination=Via\+dell/);
-    assert.match(first!, /<b>Cosa portare<\/b>[\s\S]*Attestato HACCP: la chiede l'annuncio/);
+    assert.match(first!, /<b>Cosa portare<\/b>[\s\S]*Attestato HACCP: serve per questo lavoro/);
     assert.ok(!/Inventata|Borgo/.test(first!));
     assert.equal(await sendInterviewNews(p, new Date('2026-12-09T07:01:00Z')), 1);
     assert.match(texts()[1]!, /^🗓 <b>Colloquio oggi, mercoledì 9 dicembre, alle 10:00<\/b>/);

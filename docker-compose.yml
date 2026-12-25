@@ -78,7 +78,7 @@ services:
     volumes:
       - ${JOB_RADAR_DATA:-./data}:/app/data
       - ${JOB_RADAR_PRIVATE:-./private}:/app/private
-      # AI models: downloaded and chosen from the app (Stato → Modello AI), served by the llm service
+      # AI models: downloaded and chosen from the app (Impostazioni → Modello AI), served by the llm service
       - ${LLM_MODELS_DIR:-./models}:/app/models
     # Same user as the files in ./data and ./private (1000 on most single-user Linux installs)
     user: ${UID:-1000}:${GID:-1000}

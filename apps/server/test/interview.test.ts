@@ -70,10 +70,10 @@ describe('preparati al colloquio', () => {
     const asked = [{ id: 'haccp' as const, plus: false }, { id: 'patente-c' as const, plus: true }, { id: 'notte' as const, plus: false }];
     const unknown = whatToBring(asked, undefined);
     assert.ok(unknown.some((l) => /codice fiscale/.test(l)));
-    assert.ok(unknown.includes('Attestato HACCP, se ce l\'hai: la chiede l\'annuncio.'));
+    assert.ok(unknown.includes('Attestato HACCP, se ce l\'hai: serve per questo lavoro.'));
     assert.ok(!unknown.some((l) => /notte/i.test(l)));
     const has = whatToBring(asked, ['haccp']);
-    assert.ok(has.includes('Attestato HACCP: la chiede l\'annuncio.'));
+    assert.ok(has.includes('Attestato HACCP: serve per questo lavoro.'));
     assert.ok(!has.some((l) => /Patente C/.test(l)));
   });
 

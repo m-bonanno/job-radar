@@ -1,7 +1,7 @@
 // The bell in the header (#262): where a row leads, its name for screen readers, and the words around the list. No
 // DOM here: tested in Node (apps/web/test).
 
-import type { AppNotification, NotificationList, Profile } from '../../../../shared/types.ts';
+import type { AppNotification, Profile } from '../../../../shared/types.ts';
 import { timeAgo } from './format.ts';
 
 /** Where a click on a row goes: a list of the profile's postings (one of them open), or a section of Stato (whoever manages Job Radar) */

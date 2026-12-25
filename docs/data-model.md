@@ -10,7 +10,7 @@ under each table and the «Meaning» column are written by hand, and the script 
 | What | Where | Notes |
 |---|---|---|
 | Profiles | The `profiles` table of the database | One row per person looking for work, under a random id: name, area, the jobs to look for, filters, Telegram choices, the home's coordinates. Shape: `Profile` in [`shared/types.ts`](../shared/types.ts). Older releases kept one file each in `private/profiles/`: they are imported at the first start (`profileImport.ts`) |
-| CVs | `private/` (paths listed in the profile's `cvFiles`; uploaded ones in `private/cv/<profile id>/`) | PDFs, read only by the local AI; their text is kept in `cv_files`, the CV made in Job Radar in `cv_docs` (its PDF is made by the browser and saved where the person chooses) |
+| CVs | `private/` (paths listed in the profile's `cvFiles`; uploaded ones in `private/cv/<profile id>/`) | PDFs, read only by the profile's AI; their text is kept in `cv_files`, the CV made in Job Radar in `cv_docs` (its PDF is made by the browser and saved where the person chooses) |
 | Deleted profiles | `private/.deleted/` | A deleted profile's JSON and CVs, for 30 days ([Privacy](privacy.md#retention-and-deletion)) |
 | Imported profile files | `private/.imported/` | The files of `private/profiles/` after the import, for 30 days |
 | Database | `data/job-radar.db` | SQLite (`node:sqlite`, WAL mode): postings, matches, lookups, settings. The tables below |
@@ -67,12 +67,13 @@ One row per key, value as text. The keys fall into a few families:
 | Keys | What |
 |---|---|
 | `secret:jooble.apiKey`, `secret:brave.apiKey`, `secret:adzuna.appId`, `secret:adzuna.appKey`, `secret:telegram.token`, `secret:telegram.chatId`, `secret:telegram.warnChatId` | Keys set in Impostazioni: they win over `.env`; cleared in the app, `.env` counts again (`settings.ts`) |
-| `option:linkedin.enabled`, `option:freehire.enabled`, `option:cliclavoro.enabled`, `option:jooble.enabled`, `option:adzuna.enabled`, `option:adzuna.everyHours`, `option:brave.refreshMonths` | Switches set in Impostazioni (Jooble and Adzuna are on unless switched off: off keeps their keys) |
+| `option:linkedin.enabled`, `option:freehire.enabled`, `option:freehire.companyPagesOnly`, `option:cliclavoro.enabled`, `option:jooble.enabled`, `option:adzuna.enabled`, `option:adzuna.everyHours`, `option:brave.refreshMonths` | Switches set in Impostazioni (Jooble and Adzuna are on unless switched off: off keeps their keys) |
 | `option:jooble.keyAt`, `option:adzuna.keyAt` | When the key was last changed in Impostazioni: its line there tells only the searches made after it |
 | `<mark>:<profile id>` with `notifyEnabledAt`, `digestSentOn`, `weekly`, `quietDay`, `stoppedTold`, `telegramLink` | Marks kept per profile (since when alerts are on, the last daily summary, weekly summary, quiet-day line, the «radar fermo» message, and the pending link to a private chat: the hash of its code and when it expires): removed with the profile (`db/settings.ts`) |
-| `braveSearches:<month>`, `braveSearchesWeek:<day>`, `adzuna:calls:<day>` | Counters per period, for the free limits; past periods are removed by the daily clean-up |
+| `braveSearches:<month>`, `braveSearchesWeek:<day>`, `adzuna:calls:<day>`, `adzuna:checks:<day>` | Counters per period, for the free limits; past periods are removed by the daily clean-up |
 | `jooble:cooldown`, `linkedin:cooldown`, `cliclavoro:cooldown` | A source's pause after it asked to slow down: survives restarts |
 | `health:<problem>`, `aliveAt`, `offPeriod`, `backup:lastError` | The health checks' memory: when each problem was last told, the last sign of life, the last time the computer was off, the last failed backup |
+| `ai-spend:<profile id>`, `ai-balance:<key's last characters>`, `bell:update` | What was last told, so it is told once: how far into its limit a profile's month is (80 or 100%), a DeepSeek key with little credit (`aiSpend.ts`), a new version in the bell (`notifications.ts`) |
 | `scorer:samples`, `scorer:retriedOn` | How long the last scorings took, for the progress bar's estimate; the day failed scores were last tried again (`pipeline.ts`) |
 | `llm:model`, `llm:model:ollama`, `llm:server` | The AI model chosen in Modello AI, one for llama-server and one for Ollama; the AI server last seen at `LLM_BASE_URL`, so Ollama still off after a restart is still Ollama, and the desktop app keeps it instead of its own AI (`models.ts`, `llmServer.ts`) |
 | `llm:speed`, `llm:off` | How long the last postings took with the model in use, and whether it goes on the processor alone (`speed.ts`); the AI turned off with «Vai avanti senza punteggi» (`models.ts`) |
@@ -349,7 +350,7 @@ What public pages say about an employer (`about.ts`), by the same key as `compan
 
 ### `ratings`
 
-The stars a profile gave a posting («Ti piace?») and why, and the postings it hid («Non mi interessa», a weak low rating) (`db/ratings.ts`). A copy of what the card showed is kept, so a rating outlives its posting (`prune.ts`): once the posting is gone it stays only among the profile's newest 400 and if given after the last reset (`pruneRatings`). Only the local AI and the comparing model (`vector`) read them.
+The stars a profile gave a posting («Ti piace?») and why, and the postings it hid («Non mi interessa», a weak low rating) (`db/ratings.ts`). A copy of what the card showed is kept, so a rating outlives its posting (`prune.ts`): once the posting is gone it stays only among the profile's newest 400 and if given after the last reset (`pruneRatings`). Only the profile's AI and the comparing model (`vector`) read them.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -374,7 +375,7 @@ Indexes: `ratings_rated_at` (profile_id, rated_at).
 
 ### `taste`
 
-What the local AI learned from a profile's ratings: the summary the taste question reads (Profilo, «Cosa l'AI ha imparato dai tuoi voti», `taste.ts`).
+What a profile's AI learned from its ratings: the summary the taste question reads (Profilo, «Cosa l'AI ha imparato dai tuoi voti», `taste.ts`).
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -468,7 +469,7 @@ is never copied.
 | `title` | TEXT, not null | Copy: the posting's title |
 | `company` | TEXT | Copy: the company as the source named it |
 | `location` | TEXT | Copy: the place as the source wrote it |
-| `work_source` | TEXT | Where the workplace the app used came from: `manual`, `company`, `posting`, `branch`, `place` (the district or village the posting names) or `town` (the town's centre); null: none |
+| `work_source` | TEXT | Where the workplace the app used came from: `manual`, `company`, `posting`, `site` (the address on the employer's website), `branch`, `place` (the district or village the posting names) or `town` (the town's centre); null: none |
 | `work_address` | TEXT | Its address, or the name of the place for `place` and `town` |
 | `work_lat` | REAL | Its position (a workplace, never the home) |
 | `work_lon` | REAL | Its position |
@@ -489,7 +490,7 @@ Indexes: `place_reports_profile` (profile_id, job_id).
 | Column | Type | Meaning |
 |---|---|---|
 | `profile_id` | TEXT, primary key, → profiles.id (on delete cascade) | A profile that chose the AI on the internet (`cloudAi.ts`); a profile without a row uses the AI on this computer |
-| `provider` | TEXT, not null | Whose AI: `anthropic` (Claude) |
+| `provider` | TEXT, not null | Whose AI: `anthropic` (Claude) or `deepseek` |
 | `model` | TEXT, not null | The model chosen, one of `CLOUD_MODELS` in [`shared/cloudAi.ts`](../shared/cloudAi.ts) |
 | `key_sealed` | TEXT, not null | The person's API key, sealed with AES-256-GCM (`secretBox.ts`) by a key kept in `private/.secret-box.key`, never in the database or its copies; never sent to the browser. Empty with the household's key |
 | `key_hint` | TEXT, not null | The key's last 4 characters, to recognise it in Profilo (empty with the household's key: Profilo shows that one's) |

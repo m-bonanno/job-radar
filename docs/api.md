@@ -52,7 +52,7 @@ not a public API and may change in any release. The tables below are **generated
 
 <!-- generated:api-routes (npm run docs: edit ApiRoutes in shared/api.ts, not these tables) -->
 
-### Profiles (routes/profiles.ts)
+### Profiles (routes/profiles.ts, career.ts, cloudAi.ts, telegram.ts)
 
 | Route | Query | Body | Reply | Notes |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ not a public API and may change in any release. The tables below are **generated
 | `PATCH /api/matches/:profileId/:jobId` | — | `userState: UserState` | `Match` | — |
 | `PUT /api/matches/:profileId/:jobId/rating` | — | `stars: number \| null; reasons: RatingReason[]; note: string` | `Match` | «Ti piace?»: 1 to 5 stars and why (stars null: only why a hidden posting was hidden) |
 | `DELETE /api/matches/:profileId/:jobId/rating` | — | — | `Match` | The stars taken back (a hidden posting still counts as a weak low rating) |
-| `POST /api/matches/:profileId/:jobId/letter` | — | `LetterStyle` | `CoverLetter` | Written by the local AI (can take a minute) |
+| `POST /api/matches/:profileId/:jobId/letter` | — | `LetterStyle` | `CoverLetter` | Written by the profile's AI (can take a minute) |
 | `PUT /api/matches/:profileId/:jobId/letter` | — | `Pick<CoverLetter, 'subject' \| 'email' \| 'message'>` | `CoverLetter` | — |
 | `POST /api/matches/:profileId/:jobId/cv` | — | — | `CvForJob` | «CV per questo annuncio» (#264): the saved CV in the order the profile's AI picked for the posting, not saved |
 | `POST /api/matches/:profileId/:jobId/interview` | — | — | `InterviewPrep` | «Preparati al colloquio»: the likely questions, written by the profile's AI (can take a minute), kept with the job |
@@ -111,7 +111,7 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/matches/:profileId/:jobId/place-report` | — | `PlaceReportInput` | `{ ok: true }` | «Posizione sbagliata?»: stored here with what the card showed, for Stato (a new report of a job with one open adds to it). The right address, if given, is saved as the workplace with the call above. |
 | `GET /api/route` | `profile: string; job: string; day?: TransitDay; start?: string; end?: string; interview?: '1'` | — | `RouteResult` | Bus itineraries home → work and back; the day and times default to the profile's commute. interview=1: to the interview's own address, when it has one |
 
-### Impostazioni (routes/settings.ts)
+### Impostazioni (routes/settings.ts, transit.ts)
 
 | Route | Query | Body | Reply | Notes |
 |---|---|---|---|---|
@@ -140,11 +140,11 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/telegram/test` | — | `profileId: string; jobId?: string` | `{ ok: true }` | A test message, or one job's alert |
 | `POST /api/telegram/resend` | — | `profileId: string; jobId?: string; days?: number; limit?: number` | `{ count: number; alreadyThere: number }` | One job, or the best ones of the last `days` days, sent again: how many go out, how many were still there |
 
-### profiles', and the updates and problems for whoever manages Job Radar)
+### The bell in the header (#262; routes/notifications.ts)
 
 | Route | Query | Body | Reply | Notes |
 |---|---|---|---|---|
-| `GET /api/notifications` | — | — | `NotificationList` | — |
+| `GET /api/notifications` | — | — | `NotificationList` | The newest first, the signed-in person's own: their profiles', and the updates and problems for whoever manages Job Radar |
 | `POST /api/notifications/read` | — | `ids?: number[]` | `NotificationList` | Marked as read: these, or every one the person sees when `ids` is missing |
 
 ### «Stato» (routes/status.ts)

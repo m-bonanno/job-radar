@@ -231,7 +231,10 @@ the database as 0.26.1 left it). Instead of step 4, `git checkout v0.26.1` and `
 that release of the desktop app.
 
 **Moving to another computer.** Copy `data/`, `private/` and `.env`; the AI model is downloaded again. Take all of
-`private/`: without its `.secret-box.key` the keys of an AI on the internet must be entered again.
+`private/`: without its `.secret-box.key` the keys of an AI on the internet must be entered again. With Docker, first
+delete the lines `UID`, `GID`, `LLM_PROFILE`, `VIDEO_GID` and `RENDER_GID` from the copied `.env`: they describe the
+old computer, and `start.sh` writes the new one's. From Docker to the desktop app, delete `LLM_BASE_URL` instead: it is
+the address of Docker's AI, and with it the app doesn't start its own.
 
 **A profile deleted by mistake** waits 30 days in `private/.deleted/`. Copy its `profiles/<id>.json` into
 `private/profiles/` and its `cv/<id>/` into `private/cv/`, then restart. It comes back without its old postings.

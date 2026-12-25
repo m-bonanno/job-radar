@@ -21,7 +21,6 @@
     --corner-shape: round;
     --font-family-heading: 'Google Sans Flex Variable', Roboto, sans-serif; --font-family-body: 'Google Sans Flex Variable', Roboto, sans-serif;
     --font-heading-weight: 750;
-    --fs-lg: 1.4rem; --fs-xl: 1.9rem;
     --control-border: light-dark(#707784, #8a919f);
     --header-edge: transparent;
     --tonal: light-dark(#fbd3f3, #5b3d58); --on-tonal: light-dark(#4b1f45, #ffd6f8);
