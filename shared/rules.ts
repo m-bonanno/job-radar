@@ -644,6 +644,13 @@ export const DEFAULT_COMMUTE: Commute = {
   },
 };
 
+/** An Italian school day, roughly: mid September to early June, without the Christmas break */
+export function inSchoolPeriod(iso: string): boolean {
+  const md = iso.slice(5);
+  if (md >= '06-09' && md <= '09-14') return false;
+  return !(md >= '12-23' || md <= '01-06');
+}
+
 export const isWeekend = (day: TransitDay) => day === 'saturday' || day === 'sunday';
 
 /** The hours assumed for a job on that day: the profile's part-time or full-time ones, weekend or weekdays */

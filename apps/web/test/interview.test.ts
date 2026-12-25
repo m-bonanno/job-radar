@@ -3,7 +3,7 @@ import { register } from 'node:module';
 import { describe, it } from 'node:test';
 import { load, type CheerioAPI } from 'cheerio';
 import { fullWhen, interviewAhead, interviewPlace, remindersLeft } from '../../../shared/interview.ts';
-import type { Interview, Match, Profile } from '../src/api.ts';
+import type { Interview, Itinerary, Match, Profile, RouteResult } from '../src/api.ts';
 import { canSave, daysAgo, notesToSave, shortWhen, tripAsk } from '../src/lib/interview.ts';
 import { applicationTag, cardClock, filterMatches } from '../src/lib/matches.ts';
 import { filters, match } from './fixtures.ts';
@@ -77,9 +77,10 @@ describe('the day and time of an interview', () => {
   });
 
   it('asks the timetable of that day, to be there 10 minutes early', () => {
-    const ask = (day: string, time: string, p: Pick<Profile, 'commute'> = {}) => tripAsk(when(new Date(`${day}T${time}+01:00`).toISOString()), p);
+    const ask = (day: string, time: string) => tripAsk(when(new Date(`${day}T${time}+01:00`).toISOString()));
     assert.deepEqual(ask('2026-12-08', '10:00'), { day: 'weekday-school', start: '09:50', end: '11:00' });
-    assert.equal(ask('2026-12-08', '10:00', { commute: { day: 'weekday-holiday' } as never })?.day, 'weekday-holiday');
+    assert.equal(ask('2026-12-29', '10:00')?.day, 'weekday-holiday', 'schools are closed');
+    assert.equal(ask('2027-07-08', '10:00')?.day, 'weekday-holiday');
     assert.equal(ask('2026-12-12', '09:00')?.day, 'saturday');
     assert.equal(ask('2026-12-13', '09:00')?.day, 'sunday');
     assert.equal(ask('2026-12-08', '00:05'), null);
@@ -209,6 +210,16 @@ describe('the interview in the open application', () => {
       const html = renderToStaticMarkup(createElement(InterviewPanel, { m: applied(null), profile, interview: null, bus, telegram: false, onChange: () => undefined }));
       assert.match(html, bus ? /qui sopra, nella candidatura: ti dico come arrivare in tempo\./ : /qui sopra, nella candidatura\./);
     }
+  });
+
+  it('opens on the recommended way there, the last to leave', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('./markup.ts');
+    const { WayThere } = await import('../src/jobs/InterviewPanel.tsx');
+    const outbound = ['07:06', '08:06', '09:06'].map((leave): Itinerary => ({ leave, arrive: '09:32', minutes: 26, transfers: 0, walkMeters: 0, legs: [], ...(leave === '09:06' && { best: true }) }));
+    const result: RouteResult = { day: 'weekday-school', start: '09:50', end: '11:00', back: [], outbound, workplace: { address: 'Via Roma 1, Rho', lat: 45.5, lon: 9.2, source: 'manual', approximate: false } };
+    const $ = load(renderToStaticMarkup(createElement(WayThere, { profile, i: applied({}).application!.interview!, result })));
+    assert.match($('section').text(), /Esci alle 09:06/);
   });
 
   it('is written from «Preparati al colloquio» on a saved posting too, which then goes among the applications', async () => {

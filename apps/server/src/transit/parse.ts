@@ -22,6 +22,9 @@ export interface StopTime {
   stop: string;
   /** Minutes after midnight of the service day (can exceed 1440 after midnight) */
   time: number;
+  /** Nobody gets on, or off, here (a GTFS feed says it: a suburban bus inside the town) */
+  noOn?: boolean;
+  noOff?: boolean;
 }
 
 export interface Trip {
@@ -34,6 +37,8 @@ export interface Trip {
   /** Note code on the column, when any (SLV, SS, ...) */
   note?: string;
   days: ServiceDay[];
+  /** First day the trip runs (a GTFS feed), ISO date: an interview may come before it */
+  validFrom?: string;
   /** Last day the trip runs (night lines), ISO date */
   validUntil?: string;
   stops: StopTime[];

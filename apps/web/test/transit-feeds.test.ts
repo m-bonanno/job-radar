@@ -28,18 +28,27 @@ describe('Impostazioni → «Autobus»', () => {
     }));
     assert.equal(byApp.text, 'Orari in uso: Bus di Esempio · Urbano, validi fino al 30 giugno 2027 (12.345 corse nei dintorni di casa).');
     assert.equal(byApp.manual, false);
+    const ended = { current: { sources: ['A', 'B'], validTo: '2026-03-31', trips: 10, byApp: true }, chosen: [feed()] };
+    assert.match(currentText(state(ended)).text, /validi fino al 31 marzo 2026: scaduti, almeno in parte \(/);
+    assert.match(currentText(state({ current: { ...ended.current, validTo: '2099-06-08' } })).text, /validi fino all'8 giugno 2099 \(/);
     const hand = currentText(state({ current: { sources: ['Urbano, orario invernale'], validTo: '2027-06-08', trips: 10, byApp: false } }));
     assert.equal(hand.manual, true);
     assert.match(hand.text, /importati a mano: Urbano, orario invernale/);
   });
 
   it('follows the import while it runs, then says how it went', () => {
-    assert.equal(jobText(null), null);
-    const dl = jobText(job({ received: 5e6, size: 20e6 }))!;
+    const current = { sources: ['A'], validTo: '2099-06-08', trips: 10, byApp: true };
+    const text = (j: Partial<TransitImport>) => jobText(state({ current, job: job(j) }))!;
+    assert.equal(jobText(state()), null);
+    const dl = text({ received: 5e6, size: 20e6 });
     assert.deepEqual([dl.tone, dl.percent], ['busy', 25]);
     assert.ok(importing(job({ phase: 'read' })));
-    assert.equal(jobText(job({ phase: 'done', at: '2026-12-05T10:00:00Z' }))!.tone, 'ok');
-    const failed = jobText(job({ phase: 'failed', error: 'Mobility Database HTTP 503' }))!;
+    assert.equal(text({ phase: 'done', at: '2026-12-05T10:00:00Z' }).tone, 'ok');
+    // Read again, but the company has no newer one yet
+    assert.match(jobText(state({ current: { ...current, validTo: '2026-03-31' }, job: job({ phase: 'done' }) }))!.text, /^Non ci sono ancora orari più nuovi/);
+    const some = text({ phase: 'done', error: 'Treni' });
+    assert.equal(some.text, 'Orari pronti, ma quelli di Treni non si sono potuti aggiornare: per ora restano quelli di prima.');
+    const failed = text({ phase: 'failed', error: 'Mobility Database HTTP 503' });
     assert.equal(failed.text, 'Non è riuscito: Mobility Database HTTP 503. Gli orari di prima restano.');
     assert.equal(importing(job({ phase: 'failed' })), false);
   });

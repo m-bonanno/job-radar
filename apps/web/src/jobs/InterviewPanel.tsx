@@ -138,9 +138,9 @@ export function SheetPart({ title, children }: { title: string; children: ReactN
   );
 }
 
-/** The trip for the interview's day and time, arriving a little early: the timetable's first ways there */
+/** The trip for the interview's day and time, arriving a little early */
 function Trip({ m, profile, i }: { m: Match; profile: Profile; i: Interview }) {
-  const ask = tripAsk(i, profile);
+  const ask = tripAsk(i);
   const [result, setResult] = useState<RouteResult>();
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -153,10 +153,15 @@ function Trip({ m, profile, i }: { m: Match; profile: Profile; i: Interview }) {
     return () => {
       alive = false;
     };
-  }, [m.profileId, m.jobId, ask?.day, ask?.start, i.where, m.workSource, m.workAddress]);
+  }, [m.profileId, m.jobId, i.at, i.zone, i.where, m.workSource, m.workAddress]);
   if (!ask) return null;
   if (error) return <Words color="var(--bad)">{error}</Words>;
   if (!result) return <Hint>Calcolo il percorso…</Hint>;
+  return <WayThere profile={profile} i={i} result={result} />;
+}
+
+/** The ways the timetable gives, all of them: the recommended one is often the last to leave */
+export function WayThere({ profile, i, result }: { profile: Profile; i: Interview; result: RouteResult }) {
   const work = result.workplace;
   // Only the town, or a guess: no way there to give (nor without a home address, as the note below says)
   if (profile.home?.lat !== undefined && !i.where && (!work || work.source === 'area' || work.source === 'branch')) {
@@ -165,7 +170,7 @@ function Trip({ m, profile, i }: { m: Match; profile: Profile; i: Interview }) {
   if (!work) return result.outboundNote ? <Notice><Words>{result.outboundNote}</Words></Notice> : null;
   const home = profile.home?.address;
   return (
-    <TripSection title={`Come arrivare (per essere lì alle ${hhmm(result.start)}, ${EARLY_MIN} minuti prima)`} list={result.outbound.slice(0, 2)}
+    <TripSection title={`Come arrivare (per essere lì alle ${hhmm(result.start)}, ${EARLY_MIN} minuti prima)`} list={result.outbound}
       note={result.outboundNote} maps={home ? mapsDirectionsUrl(home, work.address || `${work.lat},${work.lon}`) : undefined} />
   );
 }

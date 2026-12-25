@@ -23,12 +23,14 @@ feeds the Mobility Database keeps a copy of, needing no key, are listed, with th
 (most Italian feeds give none in the catalogue: it is on the company's site). Up to 5 can be chosen (a town's buses,
 the suburban ones, the trains): they are downloaded from `files.mobilitydatabase.org` only (at most 400 MB each,
 kept in `data/transit/feeds/`), read row by row straight from the zip, keeping the stops within 40 km of a home and
-the trips that stop at two of them, and saved as one network (stops with the same name within 400 m are one stop,
-so one can change between feeds). The import runs in the background, with its progress behind the status icon in
-the header, in Stato and in Impostazioni; if it fails, the timetable in use stays. Every 6 hours the app checks: once a
-week the chosen feeds are asked for again (with their ETag: only a newer version is downloaded) and read again, so
-the kinds of day follow the calendar; when a home moves (or a new profile gets one), they are read again from the
-files kept here. «Aggiorna gli orari» does it at once; «Togli gli orari» (asked first) deletes the files and the timetable made from them.
+the trips that stop at two of them, and saved as one network (stops with the same name within 100 m are one stop,
+so one can change between feeds; further apart, the walk between them is counted). The import runs in the
+background, with its progress behind the status icon in the header, in Stato and in Impostazioni; if it fails, the
+timetable in use stays (one that can't be downloaded doesn't stop the others). Impostazioni says until when all of it
+is valid (the first of the feeds to end), and «Come arrivare» says so when it finds no bus after that day. Every 6
+hours the app checks: once a week the chosen feeds are asked for again (with their ETag: only a newer version is
+downloaded; one that didn't answer, the next day) and read again, so the kinds of day follow the calendar; when a home
+moves (or a new profile gets one), and the day after a line ends, they are read again from the files kept here. «Aggiorna gli orari» does it at once; «Togli gli orari» (asked first) deletes the files and the timetable made from them.
 A timetable imported by hand (below) is never touched by the weekly check; choosing feeds replaces it, and the page
 says so first.
 
@@ -37,11 +39,20 @@ files). For one the catalogue doesn't have, download it and run
 `npm run transit:import -- --gtfs <feed.zip>` (Docker: put it in `data/` and run
 `docker compose run --rm app npm run transit:import -- --gtfs data/<feed.zip>`). Stops come with their positions;
 the kinds of day the app asks about (school or holiday weekday, Saturday, Sunday) are matched to real dates of the
-feed, from today to its end, then back from today when a kind has no date left (a feed in its last week whose only
-Tuesday is a holiday): a trip runs on that kind of day when its service runs on that date (`transit/gtfs.ts`). Each
-line's vehicle comes from its `route_type` (bus, train, tram, metro, funicular, cable car, ferry) and its company
-from `agency.txt`: «Come arrivare» shows a train as a train, with whose timetable it is. Check the feed's licence
-before using it.
+feed, from today to its end, then back from today when a kind has no date left: a trip runs on that kind of day when
+its service runs on that date (`transit/gtfs.ts`). Monday to Saturday are of one usual week, not one with a local
+holiday or a new timetable halfway: one of the next two (so a new timetable may show up to two weeks early, three
+around Christmas); the one under way when a break puts them further off; the last one before the break when the feed
+ends with it. School days asked in summer, with no such week in the feed, are the days that run now. An interview's
+date takes only the trips running by then: when some aren't, and no way is found, the page says that day's timetable
+may be another. Some feeds may still lose their weekday buses for a week: one with a service for each date, around a
+local holiday or Easter Monday; one with Saturday's or Sunday's service on 30 or 31 December, on the days without
+school; one whose last usual week has a local holiday. Each line's vehicle comes from its `route_type` (bus, train,
+tram, metro, funicular, cable car, ferry) and its company from `agency.txt`: «Come arrivare» shows a train as a train,
+with whose timetable it is. A line given as «every N minutes» (`frequencies.txt`)
+gets a trip for each of its runs; a stop with no time, an estimate, by how far along it is between the two timed
+around it. Where nobody gets on, or off (`pickup_type`, `drop_off_type`), the router doesn't; rides to book by phone
+are left out. Check the feed's licence before using it.
 
 **Perugia (PDF).** Without a GTFS feed, the importer reads Busitalia's timetable PDFs:
 
@@ -66,7 +77,7 @@ The server routes with a round-based Connection Scan over the trips of the chose
 - walking up to 1.2 km to and from stops and 400 m between stops to change (straight line × 1.3, at 4.5 km/h);
 - every boarding leaves 2 minutes to be at the stop;
 - "arrive by" runs the same scan backwards in time;
-- the times shown are read again from the trips themselves, so they are exactly the timetable's;
+- the times shown are read again from the trips themselves: the timetable's, but for the estimates above;
 - walking all the way (up to 2 km) is offered too, and recommended when it beats the buses: near home, a bus trip
   may otherwise go through the centre and back.
 

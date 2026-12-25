@@ -33,6 +33,8 @@ export function loadNetwork(): Network | null {
   if (cached?.key === key) return cached.network;
   const t = JSON.parse(readFileSync(TIMETABLE, 'utf8')) as Omit<Network, 'stops' | 'version' | 'feeds'> & { feeds?: string[] };
   const s = JSON.parse(readFileSync(STOPS, 'utf8')) as StopsFile;
+  // (the PDF timetables give a last day to a few night lines only)
+  for (const trip of t.trips) trip.validUntil ??= t.validTo;
   cached = {
     key,
     network: { trips: t.trips, sources: t.sources, validFrom: t.validFrom, validTo: t.validTo, stops: s.stops, feeds: t.feeds ?? null, version: key },

@@ -4,7 +4,7 @@ import {
   PLACE_REPORT_LIMITS, QUICK_FILTERS, SNOOZE_DAYS, SORTS,
 } from '../../../../shared/rules.ts';
 import type { ExportQuery, InterviewFileQuery, ServerRoute } from '../../../../shared/api.ts';
-import { interviewIcs } from '../../../../shared/interview.ts';
+import { dayIn, interviewIcs } from '../../../../shared/interview.ts';
 import type { PlaceReportInput, TransitDay } from '../../../../shared/types.ts';
 import { anotherInterview, applicationUpdate, followUpDays, interviewInput, saveNextInterview } from '../applications.ts';
 import { syncButtons } from '../bot.ts';
@@ -343,7 +343,8 @@ export function matchRoutes(app: FastifyInstance): void {
       const { lat, lon, ...rest } = work;
       const workplace = { ...rest, lat, lon };
       const net = loadNetwork();
-      const r = net ? itineraries(profile, work, day, start, end) : null;
+      const on = interview ? dayIn(Date.parse(interview.at), interview.zone) : undefined;
+      const r = net ? itineraries(profile, work, day, start, end, false, on) : null;
       if (!net || !r) {
         return { ...base, workplace, outboundNote: 'Orari degli autobus non ancora importati (npm run transit:import).' };
       }

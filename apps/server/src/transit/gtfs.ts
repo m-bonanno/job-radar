@@ -3,6 +3,7 @@ import { open } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { createInflateRaw, inflateRawSync } from 'node:zlib';
+import { inSchoolPeriod } from '../../../../shared/rules.ts';
 import type { TransitMode } from '../../../../shared/types.ts';
 import type { ServiceDay, Trip } from './parse.ts';
 import type { StopLocation } from './stops.ts';
@@ -241,16 +242,9 @@ export async function zipFeed(path: string): Promise<FeedFiles> {
 const isoOf = (d: string) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
 const WEEKDAY_COLS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
 
-/** Days the national holidays fall on (MM-DD), Sundays' service; Christmas, New Year and 1 May are special */
-const HOLIDAYS = ['01-06', '04-25', '06-02', '08-15', '11-01', '12-08', '12-26'];
+/** Days the national holidays fall on (MM-DD; 4 October since 2026), Sundays' service; Christmas, New Year and 1 May are special */
+const HOLIDAYS = ['01-06', '04-25', '06-02', '08-15', '10-04', '11-01', '12-08', '12-26'];
 const SPECIAL = ['12-25', '01-01', '05-01'];
-
-/** An Italian school day, roughly: mid September to early June, without the Christmas break */
-export function inSchoolPeriod(iso: string): boolean {
-  const md = iso.slice(5);
-  if (md >= '06-09' && md <= '09-14') return false;
-  return !(md >= '12-23' || md <= '01-06');
-}
 
 export interface Service {
   weekdays: boolean[];
@@ -308,10 +302,12 @@ export function modeOf(type: string | undefined): TransitMode {
   return 'bus';
 }
 
+const weekdayOf = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
+
 /** The kind of day a date is; null for a national holiday on a weekday (Sunday's service, but not a Sunday) */
 function kindOf(d: string): ServiceDay | null {
   const md = d.slice(5);
-  const wd = new Date(`${d}T12:00:00Z`).getUTCDay();
+  const wd = weekdayOf(d);
   if (SPECIAL.includes(md)) return 'HX';
   if (wd === 0) return 'H';
   if (HOLIDAYS.includes(md)) return null;
@@ -319,10 +315,26 @@ function kindOf(d: string): ServiceDay | null {
 }
 
 /**
+ * The first two weeks in a row that can stand for a period (S school, N not), from a Monday on or (`step` -7) back:
+ * each is its dates from Monday to Friday between `start` and `to`, without one national holiday at most (the
+ * Christmas break has one every week in most years)
+ */
+function weeksOf(period: 'S' | 'N', monday: string, step: 7 | -7, start: string, to: string): string[][] {
+  const weeks: string[][] = [];
+  for (let m = monday; m <= to && addDays(m, 4) >= start && weeks.length < 2; m = addDays(m, step)) {
+    const week = [0, 1, 2, 3, 4].map((i) => addDays(m, i)).filter((d) => d >= start && d <= to && kindOf(d)?.startsWith(period));
+    if (week.length >= 4) weeks.push(week);
+    else if (weeks.length) break;
+  }
+  return weeks;
+}
+
+/**
  * A real date of the feed for each kind of day: school and holiday weekdays (Monday to Saturday), Sundays,
  * the special holidays. Looked for from `today` (or the feed's start) over the feed's validity, then back from
- * `today` (a feed in its last days: the only Tuesday left may be a holiday); a kind with no such date in it uses
- * the other period's date (a feed for winter only has no summer weekdays).
+ * `today` (a feed in its last days); a kind with no such date in it uses the other period's date (a feed for winter
+ * only has no summer weekdays). Monday to Saturday are of one week: a bus is offered from Monday to Friday only when
+ * it runs on all five, and days of two weeks may be of two timetables.
  */
 export function referenceDates(all: Map<string, Service>, today: string): Map<ServiceDay, string> {
   const feedStart = [...all.values()].map((s) => s.start).sort()[0] ?? today;
@@ -330,6 +342,7 @@ export function referenceDates(all: Map<string, Service>, today: string): Map<Se
   // From today, or from the feed's first day when it starts later (or is already over)
   const from = today < feedStart || today > to ? feedStart : today;
   const ref = new Map<ServiceDay, string>();
+  if (feedStart > to) return ref; // a calendar with no day at all
   for (let d = from, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) {
     const kind = kindOf(d);
     if (kind && !ref.has(kind)) ref.set(kind, d);
@@ -337,6 +350,43 @@ export function referenceDates(all: Map<string, Service>, today: string): Map<Se
   for (let d = addDays(from, -1), n = 0; d >= feedStart && n < 400; d = addDays(d, -1), n++) {
     const kind = kindOf(d);
     if (kind && !ref.has(kind)) ref.set(kind, d);
+  }
+  // Of these weeks, the one where the fewest services miss a day they run on in another, each counting for the days it
+  // runs on: a town's own holiday, a new timetable halfway (one that isn't in use in that week misses nothing, nor does
+  // one that most of these weeks don't have: the buses of three days without school). Sunday's service has no say, as it
+  // runs on that holiday, unless it is an everyday one
+  const usual = (weeks: string[][]) => {
+    const on = [...all.values()].filter((s) => !runs(s, ref.get('H') ?? '') || weeks.some((week) => week.every((d) => runs(s, d))))
+      .map((s) => ({ s, days: weeks.map((week) => week.filter((d) => runs(s, d)).map(weekdayOf)) }));
+    const missed = weeks.map((week, w) => on.filter(({ s, days }) => (days[w]!.length
+        || (s.start <= week[0]! && s.end >= week.at(-1)! && days.filter((d) => d.length).length * 2 >= days.length))
+      && week.map(weekdayOf).some((wd) => !days[w]!.includes(wd) && days.some((other) => other.includes(wd))))
+      .reduce((n, { days }) => n + Math.max(...days.map((d) => d.length)), 0));
+    return weeks.map((week, w) => ({ week, w })).filter(({ w }) => on.some(({ days }) => days[w]!.length)).sort((a, b) => missed[a.w]! - missed[b.w]!)[0]?.week;
+  };
+  const next = addDays(from, (8 - weekdayOf(from)) % 7);
+  const standing = (period: 'S' | 'N') => {
+    const ahead = weeksOf(period, next, 7, feedStart, to);
+    // The week under way comes after the next two, but before one still weeks away: across a break it may be of another timetable
+    const near = ahead.filter((week) => week[0]! < addDays(next, 14));
+    const now = weeksOf(period, addDays(next, -7), 7, feedStart, [addDays(next, -1), to].sort()[0]!);
+    // None left (a break the feed doesn't outlast): the last ones before it, unless most of their services have ended
+    const goOn = (week: string[]) => {
+      const on = [...all.values()].filter((s) => s.start !== s.end && week.some((d) => runs(s, d)));
+      return on.filter((s) => s.end >= from).length * 2 >= on.length;
+    };
+    return usual([...near, ...now, ...ahead.slice(near.length)]) ?? usual(weeksOf(period, addDays(next, -14), -7, feedStart, to).filter(goOn))
+      // No bus on the days without school of this feed: not the school ones in their place
+      ?? (period === 'N' ? [...ahead, ...now][0] : undefined);
+  };
+  const [school, holidays] = [standing('S'), standing('N')];
+  // (one the feed has no such week for, as school days asked in summer: the buses that run now)
+  for (const [period, week] of [['S', school ?? holidays], ['N', holidays ?? school]] as const) {
+    if (!week) continue;
+    // (the national holiday in it runs as another of its days)
+    for (let wd = 1; wd <= 5; wd++) ref.set(`${period}${wd}` as ServiceDay, week.find((d) => weekdayOf(d) === wd) ?? week[0]!);
+    const saturday = addDays(week[0]!, 6 - weekdayOf(week[0]!));
+    if (saturday <= to && kindOf(saturday)?.endsWith('6')) ref.set(`${period}6`, saturday);
   }
   for (let wd = 1; wd <= 6; wd++) {
     const s = `S${wd}` as ServiceDay;
@@ -369,6 +419,23 @@ const km = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 };
 
+/**
+ * A feed may time only a trip's main stops: the others get an estimate, by how far along they are between the two timed
+ * around them. Left out: those before the first or after the last, or with a stop too far from home to be kept between
+ */
+function timed<T extends { time: number; at?: { lat: number; lon: number } }>(order: T[]): T[] {
+  const known = order.flatMap((o, i) => (Number.isNaN(o.time) ? [] : [i]));
+  known.slice(1).forEach((b, k) => {
+    const a = known[k]!;
+    if (b === a + 1) return;
+    const way = [0];
+    for (let i = a + 1; i <= b; i++) way.push(way.at(-1)! + (order[i]!.at && order[i - 1]!.at ? km(order[i]!.at!, order[i - 1]!.at!) : NaN));
+    // (rounded down: better a minute early at the stop)
+    for (let i = a + 1; i < b; i++) order[i]!.time = Math.floor(order[a]!.time + ((order[b]!.time - order[a]!.time) * way[i - a]!) / way.at(-1)!);
+  });
+  return order.slice(known[0] ?? order.length, (known.at(-1) ?? 0) + 1).filter((o) => !Number.isNaN(o.time));
+}
+
 interface FeedStop {
   /** The feed's stop_id */
   id: string;
@@ -377,10 +444,14 @@ interface FeedStop {
   lon: number;
 }
 
+/** Two minutes on foot: what every change leaves anyway (router.ts, BUFFER) */
+const SAME_KM = 0.1;
+
 /**
  * Stops are known by name in the app (two platforms of one stop are the same stop, and so is a stop that two feeds
- * share, where one can change); stops that share a name but are far apart ("Via Roma" in two towns) keep their own
- * names, with the stop's id after them. The key of each stop, in the order given.
+ * share, where one can change); stops that share a name but are more than SAME_KM apart ("Via Roma" in two towns, the
+ * two sides of a big square) are stops of their own, with a walk between them: their names have a tab and the id of
+ * the first of them after them, never shown (`prettyStop`). The key of each stop, in the order given.
  */
 function stopNames(stops: FeedStop[]): { keys: string[]; located: Record<string, StopLocation> } {
   const byName = new Map<string, number[]>();
@@ -389,14 +460,19 @@ function stopNames(stops: FeedStop[]): { keys: string[]; located: Record<string,
   const located: Record<string, StopLocation> = {};
   for (const [name, list] of byName) {
     const first = stops[list[0]!]!;
-    const together = list.every((i) => km(stops[i]!, first) <= 0.4);
+    const together = list.every((i) => km(stops[i]!, first) <= SAME_KM);
+    const made: string[] = [];
     for (const i of list) {
       const s = stops[i]!;
-      let key = together ? name : `${name} (${s.id})`;
-      // Two feeds that give the same id to far-apart stops of the same name
-      for (let n = 2; !together && located[key] && km(located[key], s) > 0.4; n++) key = `${name} (${s.id} ${n})`;
+      let key = made.find((k) => km(located[k]!, s) <= SAME_KM);
+      if (key === undefined) {
+        key = together ? name : `${name}\t${s.id}`;
+        // Two feeds that give the same id to far-apart stops of the same name
+        for (let n = 2; located[key]; n++) key = `${name}\t${s.id} ${n}`;
+        located[key] = { lat: s.lat, lon: s.lon, source: 'gtfs', approximate: false, matched: s.id };
+        made.push(key);
+      }
       keys[i] = key;
-      located[key] ??= { lat: s.lat, lon: s.lon, source: 'gtfs', approximate: false, matched: s.id };
     }
   }
   return { keys, located };
@@ -431,7 +507,7 @@ export function gtfsNetwork(files: FeedFiles, today: string, opts: NetworkOption
 export async function gtfsNetworks(feeds: { id: string; files: FeedFiles }[], today: string, opts: NetworkOptions = {}): Promise<GtfsNetwork> {
   const stops: FeedStop[] = [];
   // Each feed's trips with their stop times as they were read: sequence, place in `stops`, minutes, …
-  const parts: { name: string; trips: { trip: Trip; flat: number[] }[]; starts: string[]; ends: string[] }[] = [];
+  const parts: { name: string; trips: { trip: Trip; flat: number[]; every?: number[] }[]; starts: string[]; ends: string[] }[] = [];
   let kept = 0;
   for (const [index, { id, files }] of feeds.entries()) {
     opts.onFeed?.(index);
@@ -440,6 +516,8 @@ export async function gtfsNetworks(feeds: { id: string; files: FeedFiles }[], to
     }
     const all = services(await collect(files.rows('calendar.txt')), await collect(files.rows('calendar_dates.txt')));
     if (!all.size) throw new Error('Nel feed GTFS mancano calendar.txt e calendar_dates.txt');
+    const first = [...all.values()].map((s) => s.start).sort()[0];
+    const last = [...all.values()].map((s) => s.end).sort().at(-1);
     const refs = referenceDates(all, today);
     const daysOf = new Map([...all].map(([sid, s]) => [sid, [...refs].filter(([, date]) => runs(s, date)).map(([kind]) => kind)]));
 
@@ -466,6 +544,7 @@ export async function gtfsNetworks(feeds: { id: string; files: FeedFiles }[], to
     for await (const t of files.rows('trips.txt')) {
       const days = daysOf.get(t.service_id!) ?? [];
       if (!days.length) continue;
+      const service = all.get(t.service_id!)!;
       const r = routes.get(t.route_id!);
       trips.set(t.trip_id!, {
         id: `${prefix}${t.trip_id}`,
@@ -473,7 +552,9 @@ export async function gtfsNetworks(feeds: { id: string; files: FeedFiles }[], to
         route: t.trip_headsign || r?.long || '',
         dayType: 'GTFS',
         days,
-        validUntil: all.get(t.service_id!)?.end,
+        // (a service of one date: its runs go on under the other dates')
+        validFrom: service.start === service.end ? first : service.start,
+        validUntil: service.start === service.end ? last : service.end,
         stops: [],
         ...(r && r.mode !== 'bus' ? { mode: r.mode } : {}),
         ...(r?.operator ? { operator: r.operator } : {}),
@@ -481,22 +562,35 @@ export async function gtfsNetworks(feeds: { id: string; files: FeedFiles }[], to
       });
     }
 
-    // Stop times by trip: sequence, stop, minutes; a stop where nobody gets on or off is passed, not served
+    // A line given as «every 5 minutes» (often a metro) is one sample run here, and when each of its runs starts
+    const every = new Map<string, number[]>();
+    for await (const f of files.rows('frequencies.txt')) {
+      const [from, to, step] = [toMinutes(f.start_time ?? ''), toMinutes(f.end_time ?? ''), Math.max(1, Number(f.headway_secs) / 60)];
+      if (!trips.has(f.trip_id!) || from === undefined || to === undefined || !step) continue;
+      const list = every.get(f.trip_id!) ?? [];
+      for (let t = from; t < to; t += step) list.push(Math.round(t));
+      every.set(f.trip_id!, list);
+    }
+
+    // Stop times by trip: sequence, stop, minutes, where nobody gets on (1) or off (2): with both it is passed, not served.
+    // What must be booked by phone (2 in the feed) counts as not possible: «Come arrivare» can't say so
+    const not = (type?: string) => type === '1' || type === '2';
     const times = new Map<string, number[]>();
     for await (const st of files.rows('stop_times.txt')) {
-      if (st.pickup_type === '1' && st.drop_off_type === '1') continue;
+      if (not(st.pickup_type) && not(st.drop_off_type)) continue;
       const stop = indexOf.get(st.stop_id!);
-      if (stop === undefined || !trips.has(st.trip_id!)) continue;
-      const time = toMinutes(st.departure_time || st.arrival_time || '');
-      if (time === undefined) continue;
+      const starts = every.get(st.trip_id!);
+      // (a sample run's first stop counts its times, even one far from home)
+      if ((stop === undefined && !starts) || !trips.has(st.trip_id!)) continue;
       const list = times.get(st.trip_id!) ?? [];
-      list.push(Number(st.stop_sequence), stop, time);
+      list.push(Number(st.stop_sequence), stop ?? -1, toMinutes(st.departure_time || st.arrival_time || '') ?? NaN, not(st.pickup_type) ? 1 : not(st.drop_off_type) ? 2 : 0);
       times.set(st.trip_id!, list);
-      if (++kept > MAX_STOP_TIMES) throw new Error('Questi orari sono troppo grandi per questo computer: scegline di più piccoli');
+      kept += stop === undefined ? 1 : starts?.length ?? 1;
+      if (kept > MAX_STOP_TIMES) throw new Error('Questi orari sono troppo grandi per questo computer: scegline di più piccoli');
     }
     parts.push({
       name: agency.map((a) => a.agency_name).filter(Boolean).join(', ') || 'feed GTFS',
-      trips: [...trips].flatMap(([tripId, trip]) => (times.has(tripId) ? [{ trip, flat: times.get(tripId)! }] : [])),
+      trips: [...trips].flatMap(([tripId, trip]) => (times.has(tripId) ? [{ trip, flat: times.get(tripId)!, every: every.get(tripId) }] : [])),
       starts: [...all.values()].map((s) => s.start),
       ends: [...all.values()].map((s) => s.end),
     });
@@ -506,24 +600,44 @@ export async function gtfsNetworks(feeds: { id: string; files: FeedFiles }[], to
   const trips: Trip[] = [];
   const used = new Set<string>();
   for (const part of parts) {
-    for (const { trip: t, flat } of part.trips) {
-      const order: { seq: number; stop: string; time: number }[] = [];
-      for (let i = 0; i < flat.length; i += 3) order.push({ seq: flat[i]!, stop: keys[flat[i + 1]!]!, time: flat[i + 2]! });
-      if (order.length < 2) continue;
-      order.sort((a, b) => a.seq - b.seq);
-      for (const o of order) used.add(o.stop);
-      trips.push({ ...t, stops: order.map(({ stop, time }) => ({ stop, time })) });
+    // One run written under several services (Monday to Thursday and Friday, one a date) is one trip, on all their days. Not
+    // under one that has the five weekdays, or none: that needs no other, and may end before it
+    const written = new Map<string, Trip>();
+    const partial = ({ days }: Trip) => ['S', 'N'].some((p) => [1, 2, 3, 4].includes(days.filter((d) => d[0] === p && d[1]! < '6').length));
+    for (const { trip: t, flat, every } of part.trips) {
+      const all: { seq: number; at: FeedStop | undefined; stop: string | undefined; time: number; not: number }[] = [];
+      for (let i = 0; i < flat.length; i += 4) all.push({ seq: flat[i]!, at: stops[flat[i + 1]!], stop: keys[flat[i + 1]!], time: flat[i + 2]!, not: flat[i + 3]! });
+      const order = timed(all.sort((a, b) => a.seq - b.seq));
+      const stopping = order.flatMap(({ stop, time, not }) => (
+        stop === undefined ? [] : [{ stop, time, ...(not === 1 && { noOn: true }), ...(not === 2 && { noOff: true }) }]));
+      if (stopping.length < 2) continue;
+      for (const s of stopping) used.add(s.stop);
+      for (const start of every ?? [order[0]!.time]) {
+        const later = start - order[0]!.time;
+        const trip = { ...t, ...(every && { id: `${t.id}@${start}` }), stops: stopping.map((s) => ({ ...s, time: s.time + later })) };
+        const key = JSON.stringify([trip.line, trip.operator, trip.stops, partial(trip) || trip.id]);
+        const same = written.get(key);
+        if (same) {
+          same.days = [...new Set([...same.days, ...trip.days])];
+          if (trip.validFrom! < same.validFrom!) same.validFrom = trip.validFrom;
+          if (trip.validUntil! > same.validUntil!) same.validUntil = trip.validUntil;
+          continue;
+        }
+        written.set(key, trip);
+        trips.push(trip);
+      }
     }
   }
   const starts = parts.flatMap((p) => p.starts).sort();
-  const ends = parts.flatMap((p) => p.ends).sort();
+  // The day after which something is missing: the first feed's to end
+  const ends = parts.map((p) => p.ends.sort().at(-1)!).sort();
   return {
     trips,
     // Only the stops a trip serves
     stops: Object.fromEntries(Object.entries(located).filter(([key]) => used.has(key))),
     sources: parts.map((p) => `${p.name} (GTFS, ${p.starts.sort()[0] ?? '?'} - ${p.ends.sort().at(-1) ?? '?'})`),
     validFrom: starts[0] ?? today,
-    validTo: ends.at(-1) ?? today,
+    validTo: ends[0] ?? today,
   };
 }
 

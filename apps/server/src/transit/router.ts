@@ -9,8 +9,8 @@ import type { Network } from './timetable.ts';
 // within 400 m to change, from stops to the destination within 1.2 km (straight line × 1.3
 // at 4.5 km/h). Every boarding leaves 2 minutes to be at the stop.
 // "Arrive by" runs the same scan backwards in time on the reversed connections.
-// The times of the result are read again from the trips themselves, so they are exactly the
-// timetable's.
+// The times of the result are read again from the trips themselves, so they are the timetable's
+// (gtfs.ts estimates the ones a feed doesn't give).
 
 export const WALK_KMH = 4.5;
 export const DETOUR = 1.3;
@@ -49,6 +49,9 @@ interface Conn {
   /** Index of from/to in the trip's stop list */
   fromIdx: number;
   toIdx: number;
+  /** Nobody gets on at from / off at to */
+  noOn?: boolean;
+  noOff?: boolean;
 }
 
 interface Graph {
@@ -59,16 +62,18 @@ interface Graph {
   forward: Conn[];
   backward: Conn[];
   foot: { to: number; min: number }[][];
+  /** Trips of that kind of day that aren't there: over by the date, or still to start */
+  leftOut: boolean;
 }
 
 const graphs = new Map<string, Graph>();
 
-function graph(net: Network, day: TransitDay, date: string): Graph {
-  const key = `${net.version}|${day}|${date}`;
+function graph(net: Network, { day, date, exact }: RouteQuery): Graph {
+  const key = `${net.version}|${day}|${date}|${exact ?? false}`;
   const hit = graphs.get(key);
   if (hit) return hit;
-  const needs = NEEDS[day];
-  const trips = net.trips.filter((t) => needs.every((d) => t.days.includes(d)) && (!t.validUntil || t.validUntil >= date));
+  const ofDay = net.trips.filter((t) => NEEDS[day].every((d) => t.days.includes(d)));
+  const trips = ofDay.filter((t) => (!t.validUntil || t.validUntil >= date) && (!exact || !t.validFrom || t.validFrom <= date));
   const names: string[] = [];
   const id = new Map<string, number>();
   const idOf = (n: string) => {
@@ -85,12 +90,12 @@ function graph(net: Network, day: TransitDay, date: string): Graph {
     for (let i = 0; i + 1 < t.stops.length; i++) {
       const a = t.stops[i]!;
       const b = t.stops[i + 1]!;
-      forward.push({ trip: ti, from: idOf(a.stop), to: idOf(b.stop), dep: a.time, arr: b.time, fromIdx: i, toIdx: i + 1 });
+      forward.push({ trip: ti, from: idOf(a.stop), to: idOf(b.stop), dep: a.time, arr: b.time, fromIdx: i, toIdx: i + 1, noOn: a.noOn, noOff: b.noOff });
     }
   });
   forward.sort((a, b) => a.dep - b.dep || a.arr - b.arr);
   const backward = forward
-    .map((c) => ({ trip: c.trip, from: c.to, to: c.from, dep: -c.arr, arr: -c.dep, fromIdx: c.toIdx, toIdx: c.fromIdx }))
+    .map((c) => ({ trip: c.trip, from: c.to, to: c.from, dep: -c.arr, arr: -c.dep, fromIdx: c.toIdx, toIdx: c.fromIdx, noOn: c.noOff, noOff: c.noOn }))
     .sort((a, b) => a.dep - b.dep || a.arr - b.arr);
   const coords = names.map((n) => (net.stops[n] ? { lat: net.stops[n].lat, lon: net.stops[n].lon } : null));
   const approximate = names.map((n) => net.stops[n]?.approximate ?? true);
@@ -103,7 +108,7 @@ function graph(net: Network, day: TransitDay, date: string): Graph {
     });
     return out;
   });
-  const g = { trips, names, coords, approximate, forward, backward, foot };
+  const g = { trips, names, coords, approximate, forward, backward, foot, leftOut: trips.length < ofDay.length };
   graphs.clear(); // one day at a time is plenty
   graphs.set(key, g);
   return g;
@@ -139,11 +144,11 @@ function scan(g: Graph, conns: Conn[], start: Map<number, number>, rounds: numbe
     const boarded = new Map<number, { idx: number; stop: number }>();
     for (const c of conns) {
       let b = boarded.get(c.trip);
-      if (!b && prev[c.from]! + BUFFER <= c.dep) {
+      if (!b && !c.noOn && prev[c.from]! + BUFFER <= c.dep) {
         b = { idx: c.fromIdx, stop: c.from };
         boarded.set(c.trip, b);
       }
-      if (!b || c.arr >= cur[c.to]!) continue;
+      if (!b || c.noOff || c.arr >= cur[c.to]!) continue;
       cur[c.to] = c.arr;
       bus[c.to] = 1;
       ptr.set(c.to, { kind: 'bus', trip: c.trip, boardIdx: b.idx, alightIdx: c.toIdx, boardStop: b.stop });
@@ -305,7 +310,7 @@ function tidyEnds(g: Graph, from: Place, to: Place, steps: Step[], time: number,
   let bestWalk = Infinity;
   for (let j = 0; j < first.toIdx; j++) {
     const w = near(t0.stops[j]!.stop, from);
-    if (w === undefined) continue;
+    if (w === undefined || t0.stops[j]!.noOn) continue;
     const leave = t0.stops[j]!.time - w - BUFFER;
     if (mode === 'depart' && leave < time) continue;
     // Same time: the shorter walk
@@ -322,7 +327,7 @@ function tidyEnds(g: Graph, from: Place, to: Place, steps: Step[], time: number,
   bestWalk = Infinity;
   for (let j = last.fromIdx + 1; j < t1.stops.length; j++) {
     const w = near(t1.stops[j]!.stop, to);
-    if (w === undefined) continue;
+    if (w === undefined || t1.stops[j]!.noOff) continue;
     const arrive = t1.stops[j]!.time + w;
     if (mode === 'arrive' && arrive > time) continue;
     if (arrive < bestArrive || (arrive === bestArrive && w < bestWalk)) {
@@ -399,8 +404,10 @@ export interface RouteQuery {
   /** Minutes after midnight */
   time: number;
   mode: 'depart' | 'arrive';
-  /** ISO date the night lines' validity is checked against */
+  /** ISO date by which a trip must not be over */
   date: string;
+  /** That very date (an interview's), not the usual day: nor a trip still to start */
+  exact?: boolean;
 }
 
 /** Walking all the way, when it is short (WALK_ALL_KM of road at most) */
@@ -426,12 +433,15 @@ function walkAllTheWay(q: RouteQuery, target: number): Itinerary | undefined {
 export function route(net: Network, q: RouteQuery): { itineraries: Itinerary[]; note?: string } {
   const target = q.mode === 'arrive' ? q.time - EARLY : q.time;
   const walking = walkAllTheWay(q, target);
-  const g = graph(net, q.day, q.date);
+  const g = graph(net, q);
+  const why = net.validTo < q.date
+    ? ' Gli orari in uso finiscono prima di questo giorno, almeno in parte: chi gestisce Job Radar può aggiornarli in Impostazioni → «Autobus».'
+    : q.exact && g.leftOut ? ' Quel giorno gli orari possono essere diversi da quelli in uso: guarda in Google Maps.' : '';
   const noBus = !g.trips.length ? 'Nessuna corsa in orario per questo giorno.'
     : !access(g, q.from).size ? `Nessuna fermata entro ${ACCESS_KM.toLocaleString('it-IT')} km a piedi dalla partenza.`
     : !access(g, q.to).size ? `Nessuna fermata entro ${ACCESS_KM.toLocaleString('it-IT')} km a piedi dall'arrivo.`
     : undefined;
-  if (noBus) return walking ? { itineraries: [{ ...walking, best: true }] } : { itineraries: [], note: noBus };
+  if (noBus) return walking ? { itineraries: [{ ...walking, best: true }] } : { itineraries: [], note: noBus + why };
 
   // Earliest arrival alone favours long walks: search again with shorter walks and pick by a cost
   // where walking and changes count extra
@@ -482,9 +492,9 @@ export function route(net: Network, q: RouteQuery): { itineraries: Itinerary[]; 
   if (!itineraries.length) {
     return {
       itineraries,
-      note: q.mode === 'arrive'
+      note: (q.mode === 'arrive'
         ? 'Nessun autobus fa arrivare in tempo con al massimo 2 cambi.'
-        : 'Nessun autobus per il ritorno dopo quest\'ora con al massimo 2 cambi.',
+        : 'Nessun autobus per il ritorno dopo quest\'ora con al massimo 2 cambi.') + why,
     };
   }
   return { itineraries };

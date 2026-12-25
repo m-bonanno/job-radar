@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { after, describe, it } from 'node:test';
+import { createHash } from 'node:crypto';
+import { readFileSync, utimesSync } from 'node:fs';
+import { after, describe, it, mock } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { InjectOptions } from 'fastify';
 
@@ -8,8 +9,8 @@ import type { InjectOptions } from 'fastify';
 // and read in the background. Invented catalogue and feed; the network is stubbed (no request leaves the test).
 
 const { CATALOG_URL, FEED_HOST, covers, feedsNear, parseCatalog } = await import('../src/transit/feeds.ts');
-const { transitIdle } = await import('../src/transit/feedImport.ts');
-const { loadNetwork, saveNetwork } = await import('../src/transit/timetable.ts');
+const { startTransitFeeds, transitIdle } = await import('../src/transit/feedImport.ts');
+const { loadNetwork, savedHomes, saveNetwork, TIMETABLE_FILE } = await import('../src/transit/timetable.ts');
 const { createProfile, saveProfile } = await import('../src/profiles.ts');
 const { buildApp } = await import('../src/app.ts');
 
@@ -75,7 +76,11 @@ describe('Impostazioni → «Autobus»', async () => {
   const zip = readFileSync(fileURLToPath(new URL('./fixtures/gtfs.zip', import.meta.url)));
   const asked: { url: string; headers: Record<string, string> }[] = [];
   const realFetch = globalThis.fetch;
+  /** What the trains' address answers: the feed, an error, or a page that isn't one */
+  let trains: () => Response = () => new Response(zip);
+  let online = true;
   globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+    if (!online) throw new Error('fetch failed');
     const url = String(input);
     const headers = (init?.headers ?? {}) as Record<string, string>;
     asked.push({ url, headers });
@@ -84,6 +89,7 @@ describe('Impostazioni → «Autobus»', async () => {
       if (headers['If-None-Match'] === '"v1"') return new Response(null, { status: 304 });
       return new Response(zip, { headers: { etag: '"v1"', 'content-length': String(zip.length) } });
     }
+    if (url === `https://${FEED_HOST}/mdb-2/latest.zip`) return trains();
     return new Response('not found', { status: 404 });
   }) as typeof fetch;
   after(() => {
@@ -150,12 +156,60 @@ describe('Impostazioni → «Autobus»', async () => {
     }
   });
 
+  it('goes on with the copy it has of a feed that can\'t be downloaded, asked for again the next day; without internet nothing counts as checked', async () => {
+    await call('PUT', '/api/transit/feeds', { ids: ['mdb-1', 'mdb-2'] });
+    await transitIdle();
+    const again = async () => {
+      const before = loadNetwork()?.version;
+      const { checkedAt } = (await call('GET', '/api/transit/feeds')).json();
+      await call('POST', '/api/transit/feeds/refresh');
+      await transitIdle();
+      const state = (await call('GET', '/api/transit/feeds')).json();
+      return { ...state.job, read: loadNetwork()?.version !== before, checked: state.checkedAt !== checkedAt };
+    };
+    const noTimetable = Buffer.from(zip).toString('latin1').replaceAll('stop_times.txt', 'stop_timez.txt');
+    for (const answer of [() => new Response('', { status: 404 }), () => new Response('<html>'), () => new Response(Buffer.from(noTimetable, 'latin1'))]) {
+      trains = answer;
+      const { phase, error, read, checked } = await again();
+      assert.deepEqual([phase, error, read, checked], ['done', 'Treni della Regione', true, true]);
+      const { checkedAt } = (await call('GET', '/api/transit/feeds')).json();
+      assert.equal(Math.round((Date.now() - Date.parse(checkedAt)) / 86_400_000), 6);
+    }
+    online = false;
+    const { phase, read, checked } = await again();
+    assert.deepEqual([phase, read, checked], ['failed', false, false]);
+    online = true;
+  });
+
+  it('reads the files kept here again the day after a line ends, not one that had ended when they were read, and after an update that reads them better', async () => {
+    const { trips, stops, sources, validFrom, validTo } = loadNetwork()!;
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000);
+    asked.length = 0;
+    /** Read three days ago, with a line that ended this many days ago: is it read again at the next check? */
+    const again = async (ended: number, homes = savedHomes()!) => {
+      saveNetwork({ trips: [{ ...trips[0]!, validUntil: day(ended).toISOString().slice(0, 10) }], stops, sources, validFrom, validTo }, { feeds: ['mdb-1', 'mdb-2'], homes });
+      utimesSync(TIMETABLE_FILE, day(3), day(3));
+      mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+      startTransitFeeds(() => undefined);
+      mock.timers.tick(2 * 60_000);
+      mock.timers.reset();
+      await transitIdle();
+      return loadNetwork()!.trips.length === trips.length;
+    };
+    assert.deepEqual([await again(5), await again(1)], [false, true]);
+    // (the same home, as 0.71.2 wrote it down)
+    assert.equal(await again(5, createHash('sha256').update('45.701,9.671').digest('hex').slice(0, 16)), true);
+    assert.deepEqual(asked, [], 'nothing is downloaded for it');
+  });
+
   it('stops using the feeds: their timetable goes, one imported by hand would stay', async () => {
     const res = await call('DELETE', '/api/transit/feeds');
     assert.equal(res.json().current, null);
     assert.deepEqual(res.json().chosen, []);
-    const hand = { trips: [], stops: {}, sources: ['a mano'], validFrom: '2026-01-01', validTo: '2026-12-31' };
+    const trip = { id: 't', line: '1', route: '', dayType: 'feriale', days: [], stops: [], source: { file: 'a.pdf', page: 1, block: 0, column: 0 } };
+    const hand = { trips: [trip], stops: {}, sources: ['a mano'], validFrom: '2026-01-01', validTo: '2026-12-31' };
     saveNetwork(hand);
+    assert.equal(loadNetwork()?.trips[0]!.validUntil, '2026-12-31', 'a trip with no last day of its own ends with the timetable');
     assert.equal((await call('GET', '/api/transit/feeds')).json().current.byApp, false);
     assert.equal((await call('DELETE', '/api/transit/feeds')).json().current.byApp, false);
   });

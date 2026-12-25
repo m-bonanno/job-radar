@@ -2,8 +2,8 @@
 // for. What the server says too is in shared/interview.ts. No DOM here.
 
 import { clockOf, dayIn, daysAway, nearDay, shortDate } from '../../../../shared/interview.ts';
-import { parseHHMM } from '../../../../shared/rules.ts';
-import type { Interview, InterviewMode, Profile, TransitDay } from '../../../../shared/types.ts';
+import { inSchoolPeriod, parseHHMM } from '../../../../shared/rules.ts';
+import type { Interview, InterviewMode, TransitDay } from '../../../../shared/types.ts';
 
 type When = Pick<Interview, 'at' | 'zone'>;
 
@@ -40,16 +40,17 @@ export function notesToSave(typed: string, before: string, now: string): string 
 }
 
 /**
- * What «Come arrivare» asks for: the timetable of that day (Monday to Friday by the profile's school or holiday
- * period), arriving {@link EARLY_MIN} minutes early, for an hour; null for a time too early to arrive before
+ * What «Come arrivare» asks for: the timetable of that day (Monday to Friday in school time or not), arriving
+ * {@link EARLY_MIN} minutes early, for an hour; null for a time too early to arrive before
  */
-export function tripAsk(i: When, profile: Pick<Profile, 'commute'>): { day: TransitDay; start: string; end: string } | null {
+export function tripAsk(i: When): { day: TransitDay; start: string; end: string } | null {
   const minutes = parseHHMM(clockOf(i))!;
   const start = minutes - EARLY_MIN;
   if (start < 0 || minutes + 60 >= 24 * 60) return null;
   const hhmm = (m: number) => [Math.floor(m / 60), m % 60].map((n) => String(n).padStart(2, '0')).join(':');
-  const weekday = new Date(dayIn(Date.parse(i.at), i.zone)).getUTCDay();
+  const date = dayIn(Date.parse(i.at), i.zone);
+  const weekday = new Date(date).getUTCDay();
   const day: TransitDay = weekday === 6 ? 'saturday' : weekday === 0 ? 'sunday'
-    : profile.commute?.day === 'weekday-holiday' ? 'weekday-holiday' : 'weekday-school';
+    : inSchoolPeriod(date) ? 'weekday-school' : 'weekday-holiday';
   return { day, start: hhmm(start), end: hhmm(minutes + 60) };
 }
