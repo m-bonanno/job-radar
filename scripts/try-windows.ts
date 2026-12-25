@@ -106,7 +106,6 @@ const added = `fetch('/api/profiles').then((r) => r.json()).then(([p]) => fetch(
   headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: 'https://m-bonanno.github.io/job-radar/' }) }))
   .then((r) => r.json()).then((answer) => answer.match?.title ?? answer.error)`;
 const title = String(await inWindow(added));
-check(`a web page is read: ${title}`, title.startsWith('Job Radar'));
 // The app's own AI (#370): its program finds its libraries, and the page proposes a model for it
 check('its AI can run', spawnSync(join(DIR, 'server', 'ai', 'job-radar-ai.exe'), ['--version'], { stdio: 'inherit', timeout: 60_000 }).status === 0);
 const own = `fetch('/api/models').then((r) => r.json()).then((s) => [s.server, s.off, s.ownAi, s.models.find((m) => m.recommended)?.id].join(' '))`;
@@ -117,3 +116,5 @@ check('it quits, its server too', await until(20, () => !processes()));
 execFileSync(join(DIR, 'uninstall.exe'), ['/S'], { timeout: 60_000 });
 check('uninstalled, nothing left in its folder', await until(40, () => !existsSync(DIR)));
 check("the person's data stay", existsSync(join(HOME, 'data', 'job-radar.db')));
+// Last, for the page may be down: the other checks are made by then
+check(`a web page was read: ${title}`, title.startsWith('Job Radar'));
