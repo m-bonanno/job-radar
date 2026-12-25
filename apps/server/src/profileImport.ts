@@ -2,6 +2,7 @@ import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { config } from './config.ts';
 import { db, importedAs, importProfileRow, saveCvText } from './db.ts';
+import { MIGRATIONS } from './db/migrations.ts';
 import { log, logError } from './log.ts';
 import { cvTextFromFile, IMPORTED_DIR, move, newProfileId, PROFILE_ID, stamp, validateProfile } from './profiles.ts';
 import type { Profile } from './types.ts';
@@ -62,15 +63,10 @@ async function importOne(old: Profile): Promise<void> {
   const id = newProfileId();
   const legacy = old.id;
   const from = `cv/${legacy}/`;
-  const { home } = old;
-  // Given as the town alone, it may stand in the middle of its province: step 33 of migrations.ts has moved those of the
-  // database, and this one is looked up again at this same start (initDistances)
-  const townOnly = home && !home.pinned && !/\d/.test(home.address) && (home.precision ?? 'area') === 'area';
   const profile: Profile = {
     ...old,
     id,
     cvFiles: old.cvFiles.map((file) => (file.startsWith(from) ? `cv/${id}/${file.slice(from.length)}` : file)),
-    ...(townOnly && { home: { address: home.address } }),
   };
   // The CVs uploaded for it go to their new folder (copied: the old one moves away only once the rows are in)
   if (existsSync(cvFolder(legacy))) cpSync(cvFolder(legacy), cvFolder(id), { recursive: true });
@@ -88,6 +84,8 @@ async function importOne(old: Profile): Promise<void> {
   db.exec('BEGIN');
   try {
     importProfileRow(legacy, id, JSON.stringify(profile));
+    // The home given as a chief town moves there from the middle of its province: when that step ran, this profile was a file
+    MIGRATIONS.find((step) => step.version === 33)!.up(db);
     for (const [file, text] of texts) saveCvText(id, file, text);
     db.exec('COMMIT');
   } catch (err) {

@@ -46,7 +46,8 @@ const realTimeout = globalThis.setTimeout;
 globalThis.setTimeout = ((fn: () => void, ms?: number) => realTimeout(fn, Math.min(ms ?? 0, 1))) as typeof setTimeout;
 
 const { locateHome, pinHome, placeCoords, precisionOf } = await import('../src/geo.ts');
-const { validateProfile } = await import('../src/profiles.ts');
+const { deleteProfile, getProfile, saveProfile, validateProfile } = await import('../src/profiles.ts');
+const { initDistances } = await import('../src/workplace.ts');
 const { buildApp } = await import('../src/app.ts');
 
 const app = await buildApp();
@@ -230,6 +231,46 @@ describe('the home from its coordinates alone (#286)', () => {
     assert.deepEqual(await homeOf(id), { address: '45.56000, 9.07000', lat: 45.56, lon: 9.07, pinned: true });
 
     assert.deepEqual(asked.slice(before).filter((url) => /nominatim|openstreetmap/.test(url) && /Nuova|45\.|9\.0/.test(url)), []);
+  });
+});
+
+describe('the homes looked for when the app starts', () => {
+  it('leave alone what people change or delete while the map answers', async () => {
+    const add = async (name: string, address: string) => {
+      const { id } = (await call('POST', '/api/profiles', { name, town: 'Rho', queries: ['segretario'] })).json<Profile>();
+      saveProfile({ ...getProfile(id)!, home: { address } });
+      return id;
+    };
+    // In the order they are looked for: by name
+    const [first, second] = [await add('A Prova', 'Borgonuovo'), await add('B Prova', 'Collealto')];
+    const [deleted, later] = [await add('C Prova', 'Portolargo'), await add('D Prova', 'Pieve')];
+    const pinned = { address: 'Via Nuova 3, Rho', lat: 45.5, lon: 9, pinned: true };
+    const meanwhile = new Map([
+      ['Borgonuovo', () => {
+        for (const id of [first, later]) saveProfile({ ...getProfile(id)!, relearnEvery: 5 });
+        deleteProfile(getProfile(deleted)!);
+      }],
+      ['Collealto', () => saveProfile({ ...getProfile(second)!, home: pinned })],
+    ]);
+    const before = asked.length;
+    const map = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => {
+      const question = new URL(url).searchParams.get('q') ?? '';
+      meanwhile.get(question)?.();
+      meanwhile.delete(question);
+      return map(url);
+    }) as typeof fetch;
+    try {
+      await initDistances();
+    } finally {
+      globalThis.fetch = map;
+    }
+    assert.equal(meanwhile.size, 0, 'the map was asked for both');
+    assert.deepEqual([first, second, later].map((id) => getProfile(id)!.relearnEvery), [5, undefined, 5]);
+    assert.deepEqual([first, later].map((id) => getProfile(id)!.home?.lat), [43.5, 43.2]);
+    assert.deepEqual(getProfile(second)!.home, pinned);
+    assert.equal(getProfile(deleted), undefined);
+    assert.ok(!asked.slice(before).some((url) => url.includes('Portolargo')), 'nobody looks for the home of a deleted profile');
   });
 });
 

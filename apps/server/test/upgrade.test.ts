@@ -297,25 +297,21 @@ describe('updating an old database', () => {
     assert.deepEqual(readdirSync(resolve(privateDir, 'profiles')), []);
   });
 
-  it('looks up again the home of such a file given as the town alone, which may stand in the middle of its province', async () => {
+  it('moves the home of such a file too, from the middle of its province to the town', async () => {
     const { importProfileFiles } = await import('../src/profileImport.ts');
     const { listProfiles } = await import('../src/profiles.ts');
     const example = JSON.parse(readFileSync(new URL('../../../examples/profile.example.json', import.meta.url), 'utf8')) as object;
-    const [at, found] = [{ lat: 45.7795805, lon: 10.425873 }, 'Brescia, Lombardia'];
+    const middle = { lat: 45.7795805, lon: 10.425873 };
     const homes = {
-      'town': { address: 'Brescia (BS)', ...at, found, precision: 'area' },
-      // Before the precision was kept
-      'old-town': { address: 'Brescia', ...at, found },
-      'old-street': { address: 'Via Roma 3, Brescia', ...at, found },
-      'street': { address: 'Via Roma, Brescia', ...at, found, precision: 'street' },
-      'pinned': { address: 'Brescia', ...at, pinned: true },
+      town: { address: 'Brescia', ...middle, found: 'Brescia, Lombardia' },
+      street: { address: 'Via Roma 3, Casto', ...middle, found: '3, Via Roma, Casto, Brescia, Lombardia, 25070' },
     };
     for (const [id, home] of Object.entries(homes)) {
       writeFileSync(resolve(process.env.PRIVATE_DIR!, 'profiles', `${id}.json`), JSON.stringify({ ...example, id, name: id, home }));
     }
-    assert.equal(await importProfileFiles(), 5);
+    assert.equal(await importProfileFiles(), 2);
     assert.deepEqual(Object.fromEntries(listProfiles().filter((p) => p.name in homes).map((p) => [p.name, p.home])), {
-      ...homes, 'town': { address: 'Brescia (BS)' }, 'old-town': { address: 'Brescia' },
+      ...homes, town: { ...homes.town, lat: 45.54, lon: 10.22 },
     });
   });
 

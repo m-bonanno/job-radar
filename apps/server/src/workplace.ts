@@ -21,7 +21,7 @@ import { REMOTE } from './filters.ts';
 import { readCapped, RefusedHostError, safeFetch } from './net.ts';
 import { readPage } from './pages.ts';
 import { COMMON_PLACE_WORDS, mayHaveStreet, mentionsPlace, namedPlace, STREET, townOf, type PlacePoint } from './text.ts';
-import { listProfiles, saveProfile } from './profiles.ts';
+import { getProfile, listProfiles, saveProfile } from './profiles.ts';
 import { localDay } from './time.ts';
 import { route } from './transit/router.ts';
 import { loadNetwork, type Network } from './transit/timetable.ts';
@@ -588,16 +588,23 @@ export async function distancesFor(profileId: string, jobIds: readonly string[])
 
 /** At startup: a home address set by hand in the profile file gets its coordinates once; then distances are brought up to date */
 export async function initDistances(): Promise<void> {
-  for (const profile of listProfiles()) {
-    if (!profile.home) continue;
+  for (const { id } of listProfiles()) {
+    // Read when its turn comes, and again once the map has answered: meanwhile people change and delete them
+    let profile = getProfile(id);
+    if (!profile?.home) continue;
     if (profile.home.lat === undefined) {
+      const { home } = profile;
       const warning = await locateHome(profile, undefined);
       if (warning) {
-        log(`[geo] ${profile.id}: ${warning}`);
+        log(`[geo] ${id}: ${warning}`);
         continue;
       }
+      profile = getProfile(id);
+      // Deleted, or given another home: what saved that has looked for it
+      if (profile?.home?.address !== home.address || profile.home.lat !== undefined) continue;
+      profile = { ...profile, home };
       saveProfile(profile);
-      log(`[geo] ${profile.id}: home located`);
+      log(`[geo] ${id}: home located`);
     }
     await recomputeDistances(profile);
   }
