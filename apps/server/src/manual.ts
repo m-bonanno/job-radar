@@ -179,10 +179,12 @@ export async function addManualJob(profile: Profile, body: unknown, ai = true): 
 
   // With sign-in at home the same link added by two people is two postings: each reads only what they pasted. One added
   // before that keeps its card
-  const idFor = (owner: string) => createHash('sha1').update(`${owner}${url || pasted}`).digest('hex').slice(0, 16);
+  const id = createHash('sha1').update(url || pasted).digest('hex').slice(0, 16);
+  const owner = ownerOf(profile.id);
   const raw: RawJob = {
     source: 'manual',
-    sourceId: getMatch(`manual:${idFor('')}`, profile.id) ? idFor('') : idFor(ownerOf(profile.id) ?? ''),
+    sourceId: !owner || getMatch(`manual:${id}`, profile.id) ? id
+      : createHash('sha256').update(`${owner}${url || pasted}`).digest('hex').slice(0, 16),
     title: fields.title,
     company: fields.company,
     location: fields.location,
