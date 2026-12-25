@@ -144,8 +144,9 @@ export async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'loca
   for (const q of queries) {
     const hit = (await nominatim(q, 1, undefined, priority, wide))[0];
     const c = coordsOf(hit);
-    // The province by one of its words, for «Provincia di Monza» is «Monza e Brianza» on the map; Aosta has none
-    const { county = town, ...parts } = hit?.address ?? {};
+    // The province by one of its words, for «Provincia di Monza» is «Monza e Brianza» on the map, which has a few under
+    // «province» (Massa-Carrara) and Aosta's only as its region
+    const { state, province = state, county = province, ...parts } = hit?.address ?? {};
     const inProvince = wide && TOWN_PARTS.some((part) => mentionsPlace(address, parts[part] ?? ''))
       && normalize(county).split(' ').some((word) => word.length > 3 && mentionsPlace(town, word));
     if (c && (!near || haversineKm(c, near) <= (inProvince ? PROVINCE_KM : NEAR_KM))) return c;

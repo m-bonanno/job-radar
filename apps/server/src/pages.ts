@@ -33,8 +33,9 @@ export async function readPage<W extends keyof Readers>(
   const { stdout } = await reading.catch(({ killed, signal, code, stderr = '' }: ExecFileException) => {
     if (killed) throw new Error(`page not read within ${ms / 1000} s`);
     if (/heap out of memory/.test(stderr)) throw new Error(`page needs more than ${mb} MB to read`);
-    // Of what it printed, the line that says why: only in the log, for it may hold a path of this computer
-    log('[pages]', /^.*error\b.*/im.exec(stderr)?.[0].slice(0, 300) ?? 'the reader said nothing');
+    // The error among what it printed, else all of it: only in the log, for it may hold a path of this computer
+    const why = /^(\w*Error|FATAL ERROR)\b.*/m.exec(stderr)?.[0] ?? stderr.replace(/\s+/g, ' ').trim();
+    log('[pages]', why.slice(0, 300) || 'the reader said nothing');
     throw new Error(`page reader stopped (${signal ?? code})`);
   });
   const { answer, error } = JSON.parse(stdout) as { answer: ReturnType<Readers[W]>; error?: string };

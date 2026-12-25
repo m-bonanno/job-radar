@@ -280,7 +280,10 @@ describe('an address written in a posting or on a website, for a job that names 
   let address: Record<string, string> = {};
   const [realFetch, realTimeout] = [globalThis.fetch, globalThis.setTimeout];
   before(() => {
-    globalThis.fetch = (async () => Response.json([{ lat: String(at.lat), lon: '9', display_name: '', address }])) as unknown as typeof fetch;
+    // The parts of the address only when they are asked for, as the map does
+    globalThis.fetch = (async (url: string) => Response.json([
+      { lat: String(at.lat), lon: '9', display_name: '', ...(url.includes('addressdetails=1') && { address }) },
+    ])) as unknown as typeof fetch;
     // Lookups wait for their turn, a second apart (geo.ts): not in here
     globalThis.setTimeout = ((fn: () => void) => realTimeout(fn, 1)) as typeof setTimeout;
   });
@@ -301,14 +304,22 @@ describe('an address written in a posting or on a website, for a job that names 
     assert.equal(await placed('Via Verdi 3, Altroborgo', 'Borgonuovo, Lombardia'), null);
   });
 
-  it('is not taken that far in another province, though Aosta has none on the map', async () => {
-    address = { town: 'Altroborgo', county: 'Reggio Emilia' };
-    assert.equal(await placed('Via Verdi 3, Altroborgo', 'Provincia di Borgonuovo, Lombardia'), null);
-    address = { village: 'Altroborgo' };
-    assert.deepEqual(await placed('Via Verdi 3, Altroborgo', "Provincia di Aosta, Valle d'Aosta"), south);
+  it('is not taken that far in another province, whatever the map calls it', async () => {
+    const [here, there] = ['Provincia di Borgonuovo, Lombardia', "Provincia di Aosta, Valle d'Aosta"];
+    address = { town: 'Altroborgo', county: 'Reggio Emilia', state: 'Emilia-Romagna' };
+    assert.equal(await placed('Via Verdi 3, Altroborgo', here), null);
+    address = { town: 'Altroborgo', county: 'Pesaro e Urbino', state: 'Marche' };
+    assert.equal(await placed('Via Verdi 3, Altroborgo', 'Provincia di Monza e della Brianza'), null);
+    address = { town: 'Altroborgo', province: 'Massa-Carrara', state: 'Toscana' };
+    assert.equal(await placed('Via Verdi 3, Altroborgo', here), null);
+    assert.deepEqual(await placed('Via Verdi 3, Altroborgo', 'Provincia di Massa-Carrara, Toscana'), south);
+    // Aosta has none: only its region
+    address = { village: 'Altroborgo', state: "Valle d'Aosta / Vallée d'Aoste" };
+    assert.equal(await placed('Via Verdi 3, Altroborgo', here), null);
+    assert.deepEqual(await placed('Via Verdi 3, Altroborgo', there), south);
     // Another town of that name, 200 km away
     at = { lat: 46 - 200 / 111.2, lon: 9 };
-    assert.equal(await placed('Via Verdi 3, Altroborgo', "Provincia di Aosta, Valle d'Aosta"), null);
+    assert.equal(await placed('Via Verdi 3, Altroborgo', there), null);
   });
 });
 

@@ -19,9 +19,15 @@ export const MAX_TEXT = 20_000;
 /** A text; of one longer than `max`, its beginning and «…» */
 export const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text);
 
-/** A posting's description, then its short fields («Tipo di impiego: Part-time»): when they are too long, only the description is cut */
-export const withFields = (description: string, fields: string): string | undefined =>
-  [clip(description, Math.max(0, MAX_TEXT - fields.length - 3)), fields].filter(Boolean).join('\n\n') || undefined;
+/**
+ * A posting's description, then its short fields («Tipo di impiego: Part-time»). When the two are too long, only the
+ * description is cut (never to less than half of the text, however long the fields)
+ */
+export function withFields(description: string, fields: string): string | undefined {
+  const room = MAX_TEXT - fields.length - 2;
+  const text = fields && description.length > room ? clip(description, Math.max(room - 1, MAX_TEXT / 2)) : description;
+  return [text, fields].filter(Boolean).join('\n\n') || undefined;
+}
 
 /** A street word in a normalized text ("via", "piazza", "loc", "zona industriale"…) */
 export const STREET = /(?:^| )(via|viale|piazza|piazzale|strada|str|corso|largo|vicolo|localita|loc|frazione|fraz|vocabolo|voc|contrada|borgo|zona industriale)(?: |$)/;

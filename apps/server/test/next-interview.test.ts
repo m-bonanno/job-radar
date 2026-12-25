@@ -117,6 +117,8 @@ const MAP: Record<string, [lat: number, lon: number, address: Record<string, str
   // A province: its middle, on the Isola d'Elba, is 85 km from the chief town
   'Provincia di Livorno, Toscana': [[42.79, 10.34, { county: 'Livorno' }]],
   'Via Grande 10, Livorno': [[43.55, 10.31, { road: 'Via Grande', city: 'Livorno', county: 'Livorno' }]],
+  'Provincia dell\'Aquila, Abruzzo': [[42.14, 13.61, { county: 'L\'Aquila' }]],
+  'Via Garibaldi 10, l\'Aquila': [[42.35, 13.4, { road: 'Via Giuseppe Garibaldi', city: 'L\'Aquila', county: 'L\'Aquila' }]],
   // In its municipality, but 26 km from its point
   'Roma': [[41.893, 12.483, { city: 'Roma' }]],
   'Via Forni 10, Roma': [[41.737, 12.259, { road: 'Via Antonio Forni', town: 'Lido di Ostia', city: 'Roma', county: 'Roma' }]],
@@ -941,6 +943,7 @@ describe('an address typed by hand, on the map', () => {
       ['Via Orazio 10, Napoli', 'Napoli', 40.82], ['Via Orazio 10', 'Napoli', 40.82], ['Via dell\'Industria snc', 'Perugia', 43.09],
       ['Via dell\'Industria snc, Perugia', 'Perugia', 43.09], ['Via Garibaldi 5, Massa', 'Rho (MI)', undefined],
       ['Via Torino 40, Milano', 'Milano · Ibrido', 45.46], ['Via Torino 40, Milano', 'Rho (MI)', 45.46], ['Via Grande 10', 'Provincia di Livorno, Toscana', 43.55],
+      ['Via Garibaldi 10', 'Provincia dell\'Aquila, Abruzzo', 42.35],
       ['Via Galilei 12', 'Vigonovo (VE)', 45.391], ['Via Forni 10', 'Roma', 41.737],
       ['Via Marconi 12, Montecchio', 'Montecchio Maggiore', 45.49], ['Via Garibaldi 3, Montecchio', 'Montecchio Maggiore', undefined],
       ['Via Mazzini 7, San Donato', 'Rho (MI)', undefined], ['Corso Vercelli 10, Milano', 'Torino', 45.47],

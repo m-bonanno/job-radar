@@ -104,8 +104,17 @@ describe('a page read in its own process', () => {
 
   it('tells the log, and only the log, why it could not start', async (t) => {
     const { mock } = t.mock.method(console, 'log', () => undefined);
+    const logged = () => String(mock.calls.at(-1)?.arguments.at(-1));
     await assert.rejects(readPage('posting', '<p>Segretario/a</p>', { mb: NaN }), /^Error: page reader stopped \(9\)$/);
-    assert.match(String(mock.calls[0]?.arguments.at(-1)), /^Error: illegal value for flag --max-old-space-size=NaN/);
+    assert.match(logged(), /^Error: illegal value for flag --max-old-space-size=NaN of type \w+$/);
+    // With no line that begins with «Error», all it printed: here a shell in Node's place, which doesn't know its options
+    const node = process.execPath;
+    t.after(() => {
+      process.execPath = node;
+    });
+    process.execPath = '/bin/sh';
+    await assert.rejects(readPage('posting', '<p>Segretario/a</p>'), /^Error: page reader stopped \(\d+\)$/);
+    assert.match(logged(), /option/);
   });
 
   it('is not even started for what cannot be sent to it', async () => {
@@ -142,6 +151,8 @@ describe("LinkedIn's pages", () => {
     const { text } = parsePosting(page('x'.repeat(30_000)));
     assert.equal(text?.length, 20_000);
     assert.match(text!, /^x+…\n\nTipo: Part-time$/);
+    // One that just fits is whole
+    assert.equal(parsePosting(page('x'.repeat(19_983))).text, `${'x'.repeat(19_983)}\n\nTipo: Part-time`);
   });
 
   it('are told apart from a login wall', () => {
