@@ -55,9 +55,16 @@ describe('deleting a profile', () => {
     db.createMatch(job.id, id, 'segretario/a', null);
     db.db.prepare('UPDATE matches SET app_notes = ? WHERE job_id = ? AND profile_id = ?').run(`Nota riservata di ${id}`, job.id, id);
     db.setSetting(`notifyEnabledAt:${id}`, '2026-12-01T00:00:00Z');
+    db.setSetting(`ai-spend:${id}`, '2026-12:100');
+    db.setSetting(`ai-balance:…${id}`, '2026-12-01T00:00:00Z');
+    db.saveProfileAi(id, 'deepseek', 'deepseek-flash', { sealed: 'x', hint: `…${id}` });
+    for (const about of [`ai-limit:${id}`, `ai-balance:…${id}`]) {
+      db.addNotification({ profileId: null, kind: 'problem', key: `problem:${about}`, text: `Su ${id}`, target: about, at: '2026-12-01T00:00:00Z' });
+    }
     db.savePhoto(id, Buffer.from(`Foto di ${id}`));
     db.saveCareer(id, { ...emptyCareer(), pay: [{ id: 'pay-1', jobId: 'exp-1', jobName: `Paga di ${id}`, from: '2021-03', gross: 22_000, net: null, hours: 40 }] });
   }
+  db.setSetting('poll:sent:adzuna', '["anna: segretario/a a Rho"]');
   const copyPath = db.backupDb('job-radar-2026-12-09.db');
   const copyTime = statSync(copyPath).mtimeMs;
 
@@ -78,6 +85,9 @@ describe('deleting a profile', () => {
     assert.equal(db.getMatch(job.id, 'anna'), undefined);
     assert.ok(db.getMatch(job.id, 'bruno'));
     assert.equal(db.getSetting('notifyEnabledAt:anna'), undefined);
+    const left = (db.db.prepare("SELECT key FROM settings WHERE key LIKE 'ai-%' OR key LIKE 'poll:sent:%' ORDER BY key").all() as { key: string }[]).map((r) => r.key);
+    assert.deepEqual(left, ['ai-balance:…bruno', 'ai-spend:bruno']);
+    assert.deepEqual([...db.openProblems().keys()].sort(), ['ai-balance:…bruno', 'ai-limit:bruno']);
     assert.equal(db.photoOf('anna'), null);
     assert.ok(db.photoOf('bruno'));
     assert.deepEqual([db.careerOf('anna').pay.length, db.careerOf('bruno').pay.length], [0, 1]);

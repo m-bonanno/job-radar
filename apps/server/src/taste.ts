@@ -23,9 +23,9 @@ import type { Profile, RatedPosting, TastePrompt } from './types.ts';
 // how much the summary and the rated postings most like it move it (tasteFor: most like it in what they say with the
 // comparing model, embeddings.ts, else in roles and title words; judge.ts tasteMove bounds it). When
 // the summary changes, the postings in «Da vedere» and «Salvati» get that question again (retaste), never the whole
-// scoring, and never a Telegram alert. Learning only moves scores: it never hides a posting, and the fixed rules
-// of judge.ts stay on top. With «Aggiorna i punteggi» at 0 it is all off. Ratings, reasons and the summary go
-// only to the local AI.
+// scoring, and never a Telegram alert. Learning only moves scores (down past «Adatto» or the alerts' minimum too), and
+// the fixed rules of judge.ts stay on top. With «Impara dai tuoi voti» on «Mai» it is all off. Ratings, reasons and the
+// summary go only to the profile's AI.
 
 /** The newest ratings the AI reads to write the summary */
 const LEARN_FROM = 60;

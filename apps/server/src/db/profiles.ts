@@ -90,6 +90,15 @@ export function dropCvTexts(profileId: string, keep: readonly string[]): void {
 /** Forget a profile's row and CV texts, here or in a database copy (an older copy may not have the tables) */
 export function forgetProfileRows(target: DatabaseSync, profileId: string): void {
   const has = (table: string) => target.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !== undefined;
+  // The credit of its own key (aiSpend.ts), in the settings and in the bell, while the key's row is still there, and the
+  // bell's problem of its AI's limit; the profile's other rows go with it (cascade)
+  if (has('profile_ai')) {
+    target.prepare("DELETE FROM settings WHERE key IN (SELECT 'ai-balance:' || key_hint FROM profile_ai WHERE profile_id = ?)").run(profileId);
+  }
+  if (has('notifications')) {
+    target.prepare(`DELETE FROM notifications WHERE kind = 'problem' AND (target LIKE '%:' || ?1
+      OR target IN (SELECT 'ai-balance:' || key_hint FROM profile_ai WHERE profile_id = ?1))`).run(profileId);
+  }
   if (has('profiles')) target.prepare('DELETE FROM profiles WHERE id = ?').run(profileId);
   if (has('cv_files')) target.prepare('DELETE FROM cv_files WHERE profile_id = ?').run(profileId);
   if (has('cv_docs')) target.prepare('DELETE FROM cv_docs WHERE profile_id = ?').run(profileId);

@@ -121,7 +121,7 @@ export function Page({ release, system }: { release: Release | null; system: Sys
           <Part title="Il tuo CV resta sul tuo computer" text="Anche i voti e il profilo. A chi ha scritto il programma non arriva niente. Esce solo quello che serve a cercare. Le cose principali:">
             <Bullets size="m" items={[
               <><Strong>I mestieri e le città che cerchi</Strong> vanno ai siti di annunci: freehire, e Jooble, Adzuna, LinkedIn o ClicLavoro Veneto se li accendi.</>,
-              <><Strong>Gli indirizzi</Strong>, il tuo una volta sola, vanno a OpenStreetMap per trovarli sulla mappa.</>,
+              <><Strong>Gli indirizzi</Strong> vanno a OpenStreetMap per metterli sulla mappa: il tuo solo finché non viene trovato.</>,
               <><Strong>Gli annunci migliori e i promemoria</Strong>, colloqui compresi, vanno alla tua chat Telegram, se la colleghi.</>,
               <><Strong>Il CV e il profilo</Strong> escono solo se al posto dell&apos;AI sul computer ne scegli una su internet, Claude o DeepSeek: allora li legge lei, e si paga a consumo. Su Telegram ne va una parte solo se lo chiedi tu.</>,
             ]} />

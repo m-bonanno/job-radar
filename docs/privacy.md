@@ -17,7 +17,7 @@ any website does; what you do in the demo stays in your browser.
 | **The job sources**: Jooble, freehire, Adzuna; LinkedIn and ClicLavoro Veneto if turned on | The jobs and towns you look for (ClicLavoro Veneto: the jobs and the province), then which posting to read whole | At each search |
 | **freehire, Adzuna, ClicLavoro Veneto** again | Which of their postings to check: its number or, for Adzuna, its title and the town you search | Once a day, to see whether the postings in «Da vedere» and «Salvati» are still open (Adzuna: only the saved ones, at most 10 a day) |
 | **A posting's own page** | A visit that says it is Job Radar | Once, for a score of 50 or more, to find the workplace's address; or when you add a posting by its link |
-| **OpenStreetMap** (Nominatim; Overpass on overpass-api.de or overpass.kumi.systems) | The home address, once. Names of companies, towns, districts and bus stops, workplace addresses, and that of an interview held elsewhere. `NOMINATIM_EMAIL`, if you set it | When you save the address, as postings arrive, and when «Preparati al colloquio» works out the trip. `NOMINATIM_ENABLED=false` turns it off |
+| **OpenStreetMap** (Nominatim; Overpass on overpass-api.de or overpass.kumi.systems) | The home address, once (if the map doesn't find it, again at each start). Names of companies, towns, districts and bus stops, workplace addresses, and that of an interview held elsewhere. `NOMINATIM_EMAIL`, if you set it | When you save the address, when you open Profilo → Dove, as postings arrive, and when «Preparati al colloquio» works out the trip. `NOMINATIM_ENABLED=false` turns it off |
 | **The employer's website** and **Wikipedia** | A visit; the company's name | To say who the employer is, again every 30 days |
 | **Brave Search**, only with its key | The company's name and the posting's town | For the postings that fit |
 | **Mobility Database** | Nothing about you: its whole list comes here, and the area is picked on this computer | Only if you use «Autobus», then once a week |
@@ -44,10 +44,11 @@ Like any website, each of them sees the computer's internet address.
 Off by default. A profile can choose Claude (Anthropic) or DeepSeek in Profilo → AI e voti, after a warning, with
 its own key or the household's.
 
-- **What goes to that company**: everything the AI reads for that profile. The CV; the profile (name, area, places,
-  hours, travel, notes, languages, and the age range and NASpI if given); the ratings and their summary; the
-  postings, with what is known of the employer and the km from home.
-- **What never goes**: the home's address and coordinates, and anything of the other profiles.
+- **What goes to that company**: everything the AI reads for that profile. The CV word for word, so also the address,
+  the phone number and the birth date if they are written in it (when no uploaded one has text, «Il tuo CV» without its
+  contacts); the profile (name, jobs, area, places, hours, travel, «Cosa hai», notes, languages, and the age range and
+  NASpI if given); the ratings and their summary; the postings, with what is known of the employer and the km from home.
+- **What never goes**: the address and the coordinates given in Profilo → Dove, and anything of the other profiles.
 - **DeepSeek is a Chinese company with servers in China.** In January 2025 Italy's data protection authority
   ordered it to stop processing the data of people in Italy. The app says so before you choose it.
 - **The key** is checked once with its company, kept sealed on this computer and never shown again. For DeepSeek,
@@ -92,7 +93,9 @@ Telegram's servers can read the messages: they are not encrypted end to end.
 **Deleting a profile** (Profilo → Chi sei → Elimina il profilo) removes at once its scores, ratings, what the AI
 learned, applications, notes, letters, the photo and the CV made here, from the database and from every copy in
 `data/backups/`. Its settings and the uploaded CVs wait 30 days in `private/.deleted/`, in case it was a mistake:
-delete that folder to remove them now. Copies you made elsewhere are yours to delete.
+delete that folder to remove them now. Copies you made elsewhere are yours to delete, and so are
+`data/job-radar-damaged-<when>.db` and the `-wal` file beside it, the broken database the desktop app sets aside when it
+puts a copy back.
 
 **The photo** is a small square in the database, without the hidden data of the file it came from. Only who can open
 the profile sees it, and, on the computer where Job Radar runs, whoever opens «Chi sei?». No AI, site or Telegram

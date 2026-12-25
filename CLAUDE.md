@@ -35,7 +35,7 @@ The docs are in `docs/` (index: `docs/README.md`): read the page for the area yo
 
 - `private/` (CVs, `profiles/*.json` incl. the home address and coordinates) and `data/` (SQLite DB, timetable PDFs and derived data) are git-ignored.
 - `.env` holds secrets (Telegram token, Jooble key, UI password): never print their values.
-- The CV text goes only to the local LLM, or to an AI on the internet that a profile chose (Anthropic or DeepSeek, opt-in per profile: `cloudAi.ts`). The home address is looked up once on OpenStreetMap; its address and coordinates never leave the computer, and routing is computed here.
+- The CV text goes only to the local LLM, or to an AI on the internet that a profile chose (Anthropic or DeepSeek, opt-in per profile: `cloudAi.ts`). The home address goes to OpenStreetMap until it is found; after that it leaves only in a map link that the person opens or sends, and routing is computed here.
 - Every outbound request is listed in `docs/privacy.md`, and the README's «Privacy» names the main ones. A new outbound request goes into the page in the same pull request, and into the README when it is of a new kind.
 
 ## Running

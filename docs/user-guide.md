@@ -51,8 +51,8 @@ counts what the header counts, without them.
   move back; later, «Ripristina» in the archive does.
 - **«Segna come scaduto»** when it is closed. It is not a rating, so the AI learns nothing from it. When Job Radar
   finds out by itself that a posting has closed, it moves it for you.
-- **The stars** teach the AI. Every 10 ratings it sums up what you like and moves the scores by a few points; it
-  never hides a posting because of them.
+- **The stars** teach the AI. Every 10 ratings it sums up what you like and moves the scores by a few points: a
+  posting like the ones you didn't like can end up among the poor fits, and not be sent on Telegram.
 - **«Candidatura: contatti e lettera»**: who to write to, and a cover letter written from your CV.
 - **«CV per questo annuncio»** puts first what matters for that job, and adds nothing. **«Preparati al
   colloquio»**: how to get there, what to bring, the likely questions. Both appear once the posting is saved or
@@ -137,8 +137,8 @@ one, and sees only their own profiles.
   others in Impostazioni → Persone.
 - Another device asks for the household's password too, once. It stays signed in for 60 days after its last use.
 - Whoever manages Job Radar needs a PIN to enter from another device.
-- The menu under your name opens your profile and has the theme, the PIN and «Esci». A forgotten PIN is taken away in
-  Impostazioni → Persone.
+- The menu under your name opens your profile and has the theme, the PIN and «Esci». Someone else who
+  manages Job Radar takes a forgotten PIN away in Impostazioni → Persone: better if two people manage it.
 
 ## Behind the gear: Impostazioni and Stato
 

@@ -68,9 +68,10 @@ Your CV, your ratings and your profile stay on your computer, unless you choose 
 DeepSeek (servers in China). Telegram gets parts of them only [if you ask](docs/privacy.md#telegram). No telemetry:
 nothing reaches the people who wrote the program.
 
-What goes out is what a search needs: the jobs and towns to the job sites, your home address (once) and the workplaces
-to OpenStreetMap, company names to Wikipedia, a visit to the pages a posting names, the alerts and reminders to your own
-Telegram chat, a daily check for updates to GitHub. [Every request, one by one](docs/privacy.md).
+What goes out is what a search needs: the jobs and towns to the job sites, your home address (until it is found) and
+the workplaces to OpenStreetMap, company names to Wikipedia, a visit to the pages a posting names, the alerts and
+reminders to your own Telegram chat, a daily check for updates to GitHub. [Every request, one by
+one](docs/privacy.md).
 
 It is a tool for people looking for work, **not for selecting candidates**.
 

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ServerRoute } from '../../../../shared/api.ts';
 import { personName, pinInput } from '../../../../shared/rules.ts';
 import type { UserRole } from '../../../../shared/types.ts';
@@ -29,6 +29,15 @@ function offUnlessHousehold(reply: FastifyReply) {
     : reply.code(404).send({ error: 'Job Radar è impostato per entrare senza nome e PIN (AUTH_MODE)' });
 }
 
+/** Is it the person's PIN? A wrong one counts for `key`. A number: until when to wait */
+async function checkPin(req: FastifyRequest, pin: unknown, hash: string, key: string): Promise<boolean | number> {
+  const right = typeof pin === 'string' && await pinMatches(pin, hash);
+  const locked = guessLock(req, key);
+  if (locked) return locked;
+  if (!right) wrongGuess(req, key, PIN_MAX_FAILURES);
+  return right;
+}
+
 /** Signing in («Chi sei?», PIN, «Esci») and «Persone» in Impostazioni: see auth.ts */
 export function authRoutes(app: FastifyInstance): void {
   app.get<ServerRoute<'GET /api/auth'>>('/api/auth', async (req, reply) =>
@@ -54,8 +63,8 @@ export function authRoutes(app: FastifyInstance): void {
     if (off) return off;
     const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
     const here = fromThisComputer(req);
-    // Wrong PINs from other devices can't lock a person out of this computer (it has its own count, 'this-computer')
-    const personKey = here ? undefined : pinKey(userId);
+    // A person's wrong PINs on this computer count apart: those from other devices can't lock them out of it
+    const personKey = here ? `${pinKey(userId)}:here` : pinKey(userId);
     const locked = guessLock(req, personKey);
     if (locked) return tooManyGuesses(reply, locked);
     if (!here && (typeof req.body?.password !== 'string' || !passwordMatches(req.body.password))) {
@@ -71,10 +80,9 @@ export function authRoutes(app: FastifyInstance): void {
         error: 'Chi gestisce Job Radar entra da un altro dispositivo solo con un PIN: mettilo prima da questo computer (il tuo nome in alto → «PIN»).',
       });
     }
-    if (hash !== null && (typeof req.body?.pin !== 'string' || !(await pinMatches(req.body.pin, hash)))) {
-      wrongGuess(req, personKey, PIN_MAX_FAILURES);
-      return reply.code(401).send({ error: 'PIN sbagliato' });
-    }
+    const right = hash === null || await checkPin(req, req.body?.pin, hash, personKey);
+    if (typeof right === 'number') return tooManyGuesses(reply, right);
+    if (!right) return reply.code(401).send({ error: 'PIN sbagliato' });
     rightGuess(req, personKey);
     startSession(req, reply, userId);
     return authState(req, who);
@@ -115,10 +123,9 @@ export function authRoutes(app: FastifyInstance): void {
     const locked = guessLock(req, pinKey(me.id));
     if (locked) return tooManyGuesses(reply, locked);
     const hash = pinHashOf(me.id);
-    if (hash && (typeof req.body?.current !== 'string' || !(await pinMatches(req.body.current, hash)))) {
-      wrongGuess(req, pinKey(me.id), PIN_MAX_FAILURES);
-      return reply.code(401).send({ error: 'Il PIN attuale non è giusto' });
-    }
+    const right = !hash || await checkPin(req, req.body?.current, hash, pinKey(me.id));
+    if (typeof right === 'number') return tooManyGuesses(reply, right);
+    if (!right) return reply.code(401).send({ error: 'Il PIN attuale non è giusto' });
     const pin = pinInput(req.body?.pin);
     if (pin !== null && typeof pin !== 'string') return reply.code(400).send(pin);
     if (pin === null && me.role === 'admin' && !fromThisComputer(req)) {
@@ -169,8 +176,11 @@ export function authRoutes(app: FastifyInstance): void {
     if (!updatePerson(id, { name, role: body.role as UserRole | undefined, pinHash: clearPin ? null : undefined })) {
       return reply.code(409).send({ error: 'Serve almeno una persona che gestisce Job Radar' });
     }
-    // A forgotten PIN may be known to someone else: the devices signed in with it sign in again
-    if (clearPin) endSessionsOf(id, id === req.person?.id ? sessionKey(req) : undefined);
+    if (clearPin) {
+      // A forgotten PIN may be known to someone else: the devices signed in with it sign in again
+      endSessionsOf(id, id === req.person?.id ? sessionKey(req) : undefined);
+      for (const key of [pinKey(id), `${pinKey(id)}:here`]) rightGuess(req, key);
+    }
     return peopleWithProfiles().find((p) => p.id === id)!;
   });
 

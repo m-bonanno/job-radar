@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { config, VERSION } from '../config.ts';
-import { haversineKm, nominatim, type Coords } from '../geo.ts';
+import { haversineKm, nominatim, osmEnabled, type Coords } from '../geo.ts';
 
 /** Area of the Perugia urban and suburban bus network (the timetables this importer reads) */
 const PERUGIA_VIEWBOX = '12.20,43.25,12.55,42.95';
@@ -54,6 +54,7 @@ const BBOX = '42.95,12.20,43.25,12.55';
 
 async function osmStops(log: (...a: unknown[]) => void): Promise<OsmStop[]> {
   if (!existsSync(OSM_CACHE)) {
+    if (!osmEnabled()) return [];
     log('Overpass: downloading the bus stops of the Perugia area (once)…');
     const query = `[out:json][timeout:120];(node["highway"="bus_stop"](${BBOX});`
       + `node["public_transport"="platform"](${BBOX});way["public_transport"="platform"](${BBOX}););out center tags;`;

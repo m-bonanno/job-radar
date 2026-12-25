@@ -231,7 +231,7 @@ export function SettingsView(props: {
       return (
         <Section id="aziende" title="Aziende" hint={<>
           Per ogni azienda Job Radar cerca il suo sito (dall&apos;email o dai link dell&apos;annuncio) e la pagina di
-          Wikipedia; per gli annunci adatti l&apos;AI scrive in una riga chi è. Esce solo il nome dell&apos;azienda.
+          Wikipedia; per gli annunci adatti l&apos;AI scrive in una riga chi è. Escono solo il nome dell&apos;azienda e la città.
         </>}>
           <SecretField label="Chiave Brave Search (facoltativa)" remove={REMOVE.brave}
             inputs={[{ placeholder: 'Incolla la chiave', source: settings.brave.source }]}
