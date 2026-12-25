@@ -261,6 +261,13 @@ function freeGb(): number | null {
   }
 }
 
+/** What a failed download left of a model, to go on from (run): it is on the disk already, so only the rest needs room */
+function leftOf(id: string): number {
+  const [file, folder] = [`${fileOf(id)}.part`, `${folderOf(id)}.part`];
+  if (existsSync(file)) return statSync(file).size;
+  return existsSync(folder) ? readdirSync(folder).reduce((sum, f) => sum + statSync(resolve(folder, f)).size, 0) : 0;
+}
+
 /** Ollama's models listed again (null when it doesn't answer); nothing to do for llama-server's folder */
 async function refresh(): Promise<boolean> {
   return (await llmServer()) !== 'ollama' || (await ollamaModels()) !== null;
@@ -379,7 +386,8 @@ export async function startDownload(id: unknown): Promise<string | undefined> {
   if (installed().includes(idOf(entry))) return 'Già scaricato';
   if (download && !download.error) return 'Un altro download è in corso';
   const free = freeGb();
-  if (free !== null && free < entry.sizeGb + 1) return `Spazio insufficiente: servono ${entry.sizeGb + 1} GB, liberi ${free} GB`;
+  const needed = gbOf(entry.sizeGb * 1e9 - leftOf(entry.id)) + 1;
+  if (free !== null && free < needed) return `Spazio insufficiente: servono ${needed} GB, liberi ${free} GB`;
   const abort = new AbortController();
   const ollama = ollamaInUse() ? entry.ollama : null;
   download = { id: idOf(entry), received: 0, total: Math.round((ollama ?? entry).sizeGb * 1e9), abort };

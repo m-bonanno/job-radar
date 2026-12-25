@@ -89,7 +89,7 @@ async function importOne(old: Profile): Promise<void> {
     for (const [file, text] of texts) saveCvText(id, file, text);
     db.exec('COMMIT');
   } catch (err) {
-    db.exec('ROLLBACK');
+    if (db.isTransaction) db.exec('ROLLBACK'); // undone already when the disk is full (migrations.ts)
     rmSync(cvFolder(id), { recursive: true, force: true });
     throw err;
   }

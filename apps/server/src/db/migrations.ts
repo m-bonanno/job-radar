@@ -853,7 +853,8 @@ export function migrate(db: DatabaseSync, beforeFirst: () => void): void {
       db.exec(`PRAGMA user_version = ${m.version}`);
       db.exec('COMMIT');
     } catch (err) {
-      db.exec('ROLLBACK');
+      // SQLite undoes it by itself when the disk is full: a second time fails, and would hide why
+      if (db.isTransaction) db.exec('ROLLBACK');
       // Named, with what failed as its cause: the desktop app tells a failed step from a damaged file (connection.ts)
       const failed = new Error(`Database migration ${m.version} (${m.name}) failed: ${err instanceof Error ? err.message : err}`, { cause: err });
       failed.name = 'MigrationError';

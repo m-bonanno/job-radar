@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statfsSync, truncateSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
@@ -129,6 +131,34 @@ describe('a model in several parts', () => {
     const { models } = await modelsState();
     assert.deepEqual(models.filter((m) => m.installed).map((m) => [m.id, m.custom]), [['A-mano', true]]);
     chmodSync(join(dir, 'chiusa'), 0o700);
+  });
+});
+
+describe('the room a download needs', () => {
+  /** Files that say they are 2 GB: they take no room on the disk */
+  const big = (path: string) => {
+    writeFileSync(path, '');
+    truncateSync(path, 2e9);
+  };
+
+  it('is only for what is still missing, when one stopped halfway', async () => {
+    const { bavail, bsize } = statfsSync(dir);
+    // As big as the free space: with the 1 GB to spare it doesn't fit, unless 2 GB of it are here already
+    const sizeGb = Math.round((bavail * bsize) / 1e8) / 10;
+    CATALOG.push(
+      { ...base, sizeGb, id: 'Grande-1', files: [file('Grande-1.gguf', 'un file solo')] },
+      { ...base, sizeGb, id: 'Grande-Q4', files: PARTS.map((body, i) => file(partName(i), body)) },
+    );
+    try {
+      for (const id of ['Grande-1', 'Grande-Q4']) assert.match((await startDownload(id))!, /^Spazio insufficiente: servono/, id);
+      big(join(dir, 'Grande-1.gguf.part'));
+      assert.match((await get('Grande-1'))!, /^Download non riuscito: file incompleto/, 'it goes on, and finds a file that isn\'t the model');
+      mkdirSync(join(dir, 'Grande-Q4.part'));
+      big(join(dir, 'Grande-Q4.part', partName(0)));
+      assert.equal(await get('Grande-Q4'), undefined);
+    } finally {
+      CATALOG.splice(-2);
+    }
   });
 });
 

@@ -22,6 +22,7 @@ export function telegramPlain(raw: string): string {
     return 'Il bot non può scrivere lì: è stato bloccato, tolto dal canale o non ne è amministratore.';
   }
   if (/too many requests|\b429\b/i.test(raw)) return 'Telegram chiede di rallentare: riprova tra qualche minuto.';
+  if (/disk is full/i.test(raw)) return 'Il messaggio non è partito: il disco è pieno. Libera spazio e riprova.';
   return 'Telegram non ha accettato il messaggio.';
 }
 

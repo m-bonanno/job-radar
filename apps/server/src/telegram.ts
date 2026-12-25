@@ -1,3 +1,4 @@
+import { checkRoom } from './db.ts';
 import { noteBot, telegramChatId, telegramToken } from './settings.ts';
 import { RESEND_SPACING_S } from '../../../shared/rules.ts';
 import type { Keyboard } from './messages.ts';
@@ -94,6 +95,7 @@ const htmlText = (html: string) => ({ text: html, parse_mode: 'HTML', link_previ
 export function sendTelegram(html: string | (() => string), keyboard?: Keyboard, chatId?: string): Promise<number> {
   const send = async (): Promise<number> => {
     await sleep(lastSentAt + RESEND_SPACING_S * 1000 - Date.now());
+    checkRoom();
     try {
       const params = () => ({ ...htmlText(typeof html === 'string' ? html : html()), ...(keyboard && { reply_markup: keyboard }) });
       let r = await botCall<{ message_id: number }>('sendMessage', params(), { chatId });

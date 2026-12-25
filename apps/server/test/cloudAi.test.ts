@@ -650,6 +650,17 @@ describe('the monthly spending limit: Job Radar\'s own count, from the tokens ea
     assert.equal(seen.requests.length, 1);
   });
 
+  it('asks nothing on a full disk, where what it costs could not be counted', async () => {
+    const { seen } = fakeClaude();
+    db.db.exec('PRAGMA query_only = ON'); // it reads, it can't write
+    try {
+      await assert.rejects(ask(eli), /readonly/);
+    } finally {
+      db.db.exec('PRAGMA query_only = OFF');
+    }
+    assert.equal(seen.requests.length, 0);
+  });
+
   it('counts only this month: what was spent before doesn\'t', async () => {
     const before = new Date();
     before.setMonth(before.getMonth() - 2);

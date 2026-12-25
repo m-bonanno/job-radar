@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, utimesSync, writeFileSync, writeSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,8 +14,9 @@ import { describe, it } from 'node:test';
 const dataDir = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.DATA_DIR = dataDir;
 
-const { copyDate, failureLine, failureOf, goodCopy, openDatabase, previousVersion, restoreCopy } =
+const { copyDate, diskFull, failureLine, failureOf, goodCopy, openDatabase, previousVersion, restoreCopy } =
   await import('../src/db/connection.ts');
+const { migrate, MIGRATIONS, SCHEMA_VERSION } = await import('../src/db/migrations.ts');
 
 /** An error as node:sqlite throws it, with SQLite's (extended) result code */
 const sqlite = (errcode: number) => Object.assign(new Error('sqlite'), { code: 'ERR_SQLITE_ERROR', errcode });
@@ -58,10 +61,29 @@ describe('why a start failed', () => {
     assert.equal(failureOf('not an error'), null);
   });
 
+  it('tells a full disk, which passes by itself, from one that fails or can\'t be written', () => {
+    for (const full of [sqlite(13), Object.assign(new Error('no space'), { code: 'ENOSPC' }), migration(sqlite(13))]) assert.ok(diskFull(full));
+    for (const other of [sqlite(778), sqlite(8), sqlite(14), Object.assign(new Error('read-only'), { code: 'EROFS' }), new Error('else'), 'full']) {
+      assert.ok(!diskFull(other), String(other));
+    }
+  });
+
   it('finds a damaged file as openDatabase meets it', () => {
     const { db } = folder();
     writeFileSync(db, 'this is not a database, but long enough to look like a file someone broke'.repeat(20));
     assert.throws(() => openDatabase(db), (err) => failureOf(err) === 'damaged');
+  });
+
+  it('finds a disk that fills up during a step of the schema, which SQLite undoes by itself', () => {
+    const d = new DatabaseSync(':memory:');
+    d.exec(`PRAGMA user_version = ${SCHEMA_VERSION}; PRAGMA max_page_count = 5`); // then «database or disk is full»
+    MIGRATIONS.push({ version: SCHEMA_VERSION + 1, name: 'big', up: (db) => db.exec('CREATE TABLE big (v); INSERT INTO big VALUES (zeroblob(100000))') });
+    try {
+      assert.throws(() => migrate(d, () => {}), (err) => failureOf(err) === 'disk');
+    } finally {
+      MIGRATIONS.pop();
+      d.close();
+    }
   });
 });
 
@@ -159,6 +181,38 @@ describe('a start of the desktop app', () => {
     assert.match(restored.stdout, /^\[backup\] put back job-radar-2026-12-04\.db; the file it replaced is kept as data\/job-radar-damaged-\d{14}\.db\n$/);
     assert.equal(markOf(db), 'good');
     assert.equal(readdirSync(dir).filter((f) => f.startsWith('job-radar-damaged-')).length, 1);
+  });
+
+  it('offers the last good copy, not the one that just failed on the damaged file, nor an empty one', () => {
+    const { dir, copies, db } = folder();
+    openDatabase(db).close();
+    const d = new DatabaseSync(db);
+    const { rootpage } = d.prepare(`SELECT rootpage FROM sqlite_schema WHERE name = 'settings'`).get() as { rootpage: number };
+    const { page_size: size } = d.prepare('PRAGMA page_size').get() as { page_size: number };
+    d.close();
+    const file = openSync(db, 'r+');
+    writeSync(file, Buffer.alloc(size), 0, size, (rootpage - 1) * size);
+    closeSync(file);
+    database(resolve(copies, 'job-radar-2026-12-04.db'), 'good', new Date(2026, 11, 4, 18, 40));
+    // As a failed copy was left by older releases
+    writeFileSync(resolve(copies, 'job-radar-2026-12-05.db'), '');
+
+    const failed = start(dir, { APP_VERSION: '99.0.0' });
+    assert.match(failed.stderr, /\[backup\] before upgrade: database disk image is malformed/);
+    assert.equal(failed.stdout, '@job-radar-shell failed damaged job-radar-2026-12-04.db 4 dicembre 2026 alle ore 18:40\n');
+    assert.deepEqual(readdirSync(copies).sort(), ['job-radar-2026-12-04.db', 'job-radar-2026-12-05.db'], 'the failed copy leaves nothing');
+  });
+
+  it('stops and leaves the database as it was when the copy chosen can\'t be put back', { skip: process.getuid?.() === 0 }, () => {
+    const { dir, copies, db } = folder();
+    writeFileSync(db, 'damaged'.repeat(100));
+    database(resolve(copies, 'job-radar-2026-12-04.db'), 'good');
+    chmodSync(resolve(copies, 'job-radar-2026-12-04.db'), 0); // as with a full disk, the copying fails
+    const failed = start(dir, { JOB_RADAR_RESTORE: 'job-radar-2026-12-04.db' });
+    assert.notEqual(failed.status, 0, 'not started on a new, empty database');
+    assert.equal(failed.stdout, '@job-radar-shell failed disk\n');
+    assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith('job-radar')), ['job-radar.db']);
+    assert.equal(readFileSync(db, 'utf8'), 'damaged'.repeat(100));
   });
 
   it('says nothing to a shell outside the desktop app', () => {

@@ -6,7 +6,7 @@ import { after, describe, it } from 'node:test';
 // bot and fetch replaced below (the AI on this computer doesn't answer): nothing is ever sent.
 process.env.TZ = 'Europe/Rome';
 const db = await import('../src/db.ts');
-const { notifyKey, sendDigest } = await import('../src/bot.ts');
+const { notifyKey, runSchedules, sendDigest } = await import('../src/bot.ts');
 const { config } = await import('../src/config.ts');
 const { sendQuietDay } = await import('../src/health.ts');
 const { saveProfile, validateProfile } = await import('../src/profiles.ts');
@@ -129,5 +129,24 @@ describe('the daily summary without an AI', () => {
     await sendQuietDay(evening);
     assert.equal(sent.length, before, 'the profiles above have a summary; this one, without an AI, hears nothing');
     assert.ok(!notified(waiting, 'instant'));
+  });
+});
+
+describe('a full disk', () => {
+  it('holds the summary back until it can be marked as sent, instead of sending it at every round', async (t) => {
+    db.db.exec('DELETE FROM profiles');
+    profile('full', { digestHour: 0 });
+    posting('full', 1, 0);
+    const before = sent.length;
+    db.db.exec('PRAGMA query_only = ON'); // as on a full disk: it reads, it can't write
+    t.after(() => db.db.exec('PRAGMA query_only = OFF'));
+    await runSchedules();
+    await runSchedules();
+    assert.equal(sent.length, before);
+    db.db.exec('PRAGMA query_only = OFF');
+    await runSchedules();
+    await runSchedules();
+    assert.equal(sent.length, before + 1);
+    assert.match(sent.at(-1)!, /Impiegato\/a full 1/);
   });
 });

@@ -133,9 +133,10 @@ export function saveFacts(id: string, facts: JobFacts | null, version: number): 
 
 /** A job whose details were never read, or read with an older prompt (scored jobs, newest first) */
 export function nextJobWithoutFacts(version: number): JobRow | undefined {
+  // The + keeps SQLite off the index on the status: it would walk every scored match for each posting
   return db.prepare(
     `SELECT * FROM jobs j WHERE (j.facts_at IS NULL OR j.facts_v < ?)
-       AND EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id AND m.status = 'scored')
+       AND EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id AND +m.status = 'scored')
      ORDER BY j.facts_at IS NOT NULL, j.first_seen_at DESC LIMIT 1`,
   ).get(version) as JobRow | undefined;
 }

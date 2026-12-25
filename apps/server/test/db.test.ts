@@ -223,6 +223,24 @@ describe('database', () => {
     assert.equal(db.companiesToRefresh('good').find((c) => c.key === 'alfa|rho')?.jobId, best);
   });
 
+  it('finds the newest scored posting without details by its own matches, not by walking every scored one', (t) => {
+    const mk = (n: number, status: string) => {
+      const j = db.upsertJob(raw(n, { title: `Dettagli ${n}`, company: `Dettagli ${n}` })).row;
+      db.createMatch(j.id, 'details', 'q', null);
+      db.db.prepare('UPDATE matches SET status = ? WHERE job_id = ?').run(status, j.id);
+      db.db.prepare('UPDATE jobs SET first_seen_at = ? WHERE id = ?').run(`2099-01-01T00:00:0${n % 10}Z`, j.id);
+      return j.id;
+    };
+    mk(610, 'scored');
+    const newest = mk(611, 'scored');
+    mk(612, 'filtered');
+    const prepare = t.mock.method(db.db, 'prepare');
+    assert.equal(db.nextJobWithoutFacts(1)?.id, newest);
+    const sql = prepare.mock.calls[0]!.arguments[0] as string;
+    const plan = (db.db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(1) as { detail: string }[]).map((r) => r.detail);
+    assert.ok(plan.some((step) => /^SEARCH m .*\(job_id=\?\)/.test(step)), plan.join('\n'));
+  });
+
   it('marks a short posting whole without scoring it again (only the formatting changed)', () => {
     const j = db.upsertJob(raw(320, { company: 'Blu', description: 'Cerchiamo un/a barista.' })).row;
     db.createMatch(j.id, 'p', 'q', null);
@@ -239,9 +257,9 @@ describe('database copies', () => {
   const dir = resolve(process.env.DATA_DIR!, 'backups');
   const day = 86_400_000;
   /** An old copy, dated `daysAgo` days back */
-  const put = (name: string, daysAgo: number) => {
+  const put = (name: string, daysAgo: number, content = 'a copy') => {
     mkdirSync(dir, { recursive: true });
-    writeFileSync(resolve(dir, name), '');
+    writeFileSync(resolve(dir, name), content);
     const t = new Date(Date.now() - daysAgo * day);
     utimesSync(resolve(dir, name), t, t);
   };
@@ -260,6 +278,8 @@ describe('database copies', () => {
 
   it('keeps a week of daily copies, and says when the newest was made and how many there are', () => {
     for (let n = 1; n <= 8; n++) put(`job-radar-2026-01-0${n}.db`, 20 - n);
+    // The empty ones a full disk left (up to 0.71.2) don't take the place of the sound ones
+    for (let n = 1; n <= 7; n++) put(`job-radar-2026-01-1${n}.db`, 9 - n, '');
     assert.ok(db.dailyBackup('2026-02-01'));
     assert.equal(db.dailyBackup('2026-02-01'), undefined);
     assert.deepEqual(list(/^job-radar-\d/), [

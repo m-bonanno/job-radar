@@ -8,8 +8,8 @@ import { CLOUD_REFUSED, CloudBusyError, CloudKeyError, CloudRequestError } from 
 import { askClaude, claude, type CloudAnswer, type CloudQuestion } from './claude.ts';
 import { askDeepSeek, deepSeekBalance } from './deepseek.ts';
 import {
-  addAiUsage, aiUsageOf, householdAiRow, householdGranted, householdGrants, householdLimit, householdLimits, ownLimit, profileAiRow,
-  profileAiRows, setProfileAiProblem, type ProfileAiRow,
+  addAiUsage, aiUsageOf, checkRoom, householdAiRow, householdGranted, householdGrants, householdLimit, householdLimits, ownLimit,
+  profileAiRow, profileAiRows, setProfileAiProblem, type ProfileAiRow,
 } from './db.ts';
 import { log } from './log.ts';
 import { open } from './secretBox.ts';
@@ -234,12 +234,13 @@ export function stillSaved(route: CloudRoute): boolean {
 }
 
 /**
- * One answer from the profile's AI on the internet. Every call is counted with its cost, a refused one too. A key,
- * credit, model or request error is kept as the profile's problem (cloudReady() pauses its work), the company busy
- * pauses it a few minutes; an answer clears both. What a request with an older key met says nothing about the key
- * saved since, and is not kept.
+ * One answer from the profile's AI on the internet. Every call is counted with its cost, a refused one too: on a full
+ * disk, where it couldn't be, none leaves. A key, credit, model or request error is kept as the profile's problem
+ * (cloudReady() pauses its work), the company busy pauses it a few minutes; an answer clears both. What a request with
+ * an older key met says nothing about the key saved since, and is not kept.
  */
 export async function askCloud(route: CloudRoute, q: Omit<CloudQuestion, 'model'>): Promise<CloudAnswer> {
+  checkRoom();
   let answer: CloudAnswer;
   try {
     answer = route.provider === 'deepseek'

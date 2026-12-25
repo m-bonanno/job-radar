@@ -7,7 +7,7 @@
 // bell's rows (notifications.ts), the «Posizione sbagliata?» reports (placeReports.ts) and the daily clean-up (prune.ts). Everything is imported from here.
 
 export { normalize } from './text.ts';
-export { db, DB_PATH, openDatabase, schemaVersion } from './db/connection.ts';
+export { db, DB_PATH, diskFull, openDatabase, schemaVersion } from './db/connection.ts';
 export { SCHEMA_VERSION } from './db/migrations.ts';
 export * from './db/backups.ts';
 export * from './db/career.ts';

@@ -1,7 +1,7 @@
 import {
   CHOSEN_BY_USER, clearDeferredAlerts, clearNotifyError, companyPostings, createMatch, dailyBackup, deferredAlerts, publishesForOthers, deferAttempt,
   hidesEmployers, unnamedRuleMatches,
-  deferMatch, failedAlerts, getJob, getMatch, getSetting, markNotifyDeferred, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts,
+  checkRoom, deferMatch, diskFull, failedAlerts, getJob, getMatch, getSetting, markNotifyDeferred, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts,
   pendingCount, profilesWithDeferredAlerts, pruneOld, recordDetailsAttempt, matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch,
   saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, upsertJob,
 } from './db.ts';
@@ -423,6 +423,19 @@ export async function runScorer(): Promise<never> {
   // Failed alerts are retried on their own timer: a slow Telegram never holds up the scoring
   setInterval(() => void sweepAlerts().catch((err) => log('[telegram]', err)), 5 * 60_000);
   for (;;) {
+    // On a full disk not even the failure can be saved: the postings stay in the queue, and the server up
+    await scoreQueue().catch((err) => {
+      if (!diskFull(err)) throw err;
+      log('[scorer]', err instanceof Error ? err.message : err);
+    });
+    await sleep(5 * 60_000);
+  }
+}
+
+/** The queue, one posting after the other; it only ends when something can't be saved */
+async function scoreQueue(): Promise<never> {
+  checkRoom();
+  for (;;) {
     pushActivity();
     // The profiles whose AI can't answer now wait: the local one is down, or their key on the internet failed
     const localUp = await llmHealthy();
@@ -489,10 +502,11 @@ const scorerDeps: MatchDeps = {
   source: (id) => sources.find((s) => s.id === id),
   // Its LLM requests go before background work's, to the profile's AI; a later attempt starts from another seed
   judge: (job, profile, next) => withProfileLlm(profile.id, { priority: 'scoring', attempt: next.attempts }, () => judgeMatch(job, profile)),
-  // The bell counts it at once (#262); the alert is sent in the background: a slow Telegram doesn't hold up the next job
+  // The bell counts it at once (#262); the alert is sent in the background: a slow Telegram doesn't hold up the next job,
+  // and a bell that can't be written (a full disk) doesn't lose the alert
   notify: (jobId, profile) => {
-    notePosting(jobId, profile);
     void maybeNotify(jobId, profile).catch((err) => log('[telegram]', err));
+    notePosting(jobId, profile);
   },
   model: (profileId) => cloudRoute(profileId)?.model ?? currentModel(),
 };
@@ -649,25 +663,36 @@ export const alertRoom = (chat: string, now = Date.now()) => sentLastHour(chat, 
 /** An alert went to this chat */
 export const alertSent = (chat: string, now = Date.now()) => void sentLastHour(chat, now).push(now);
 
+/** Alerts on their way now: the sweep doesn't send them too */
+const leaving = new Set<string>();
+
 async function maybeNotify(jobId: string, profile: Profile): Promise<void> {
+  const key = `${profile.id} ${jobId}`;
+  if (leaving.has(key)) return;
+  leaving.add(key);
+  await notifyOne(jobId, profile).finally(() => leaving.delete(key));
+}
+
+async function notifyOne(jobId: string, profile: Profile): Promise<void> {
   const match = getMatch(jobId, profile.id);
-  if (!alertWanted(match, profile)) {
-    if (match) clearNotifyError(jobId, profile.id); // no longer wanted (hidden, too old…): stop retrying
-    return;
-  }
-  if (profile.notify.digestHour !== undefined) return; // goes in the daily summary
-  if (!alertRoom(chatKey(profile))) {
-    markNotifyDeferred(jobId, profile.id);
+  // Not wanted (hidden, too old…), or it goes in the daily summary: nothing to send, nor to try again
+  if (!alertWanted(match, profile) || profile.notify.digestHour !== undefined) {
+    if (match) clearNotifyError(jobId, profile.id);
     return;
   }
   try {
+    if (!alertRoom(chatKey(profile))) {
+      markNotifyDeferred(jobId, profile.id);
+      return;
+    }
     await sendJobAlert(match, profile);
     alertSent(chatKey(profile));
     broadcast('match', getMatch(jobId, profile.id));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    markNotifyFailed(jobId, profile.id, message);
     log('[telegram]', message, '(will retry)');
+    // (on a full disk it can't be written, and the mark saveScore left is enough to try again)
+    if (!diskFull(err)) markNotifyFailed(jobId, profile.id, message);
   }
 }
 

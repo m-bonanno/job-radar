@@ -19,22 +19,35 @@ export const UPGRADE = /^job-radar-.*before-.+\.db$/;
 
 /**
  * Keep the newest `keep` copies whose names match: by time, as names don't sort by version ("v0.9.0" after
- * "v0.10.0"). The copy just made is always the newest (the old file is removed before VACUUM INTO).
+ * "v0.10.0"). The copy just made is always the newest.
  */
 function prune(dir: string, pattern: RegExp, keep: number): void {
   const files = readdirSync(dir).filter((f) => pattern.test(f))
-    .map((f) => ({ f, t: statSync(resolve(dir, f)).mtimeMs }))
-    .sort((a, b) => a.t - b.t || a.f.localeCompare(b.f, undefined, { numeric: true }));
-  for (const { f } of files.slice(0, -keep)) rmSync(resolve(dir, f), { force: true });
+    .map((f) => ({ f, stat: statSync(resolve(dir, f)) }))
+    .sort((a, b) => a.stat.mtimeMs - b.stat.mtimeMs || a.f.localeCompare(b.f, undefined, { numeric: true }));
+  // An empty one is a copy that failed, left by releases up to 0.71.2: it doesn't take a sound one's place
+  const sound = files.filter(({ stat }) => stat.size);
+  for (const { f } of files.filter((x) => !sound.slice(-keep).includes(x))) rmSync(resolve(dir, f), { force: true });
 }
 
-/** A consistent copy of a database (VACUUM INTO, so the WAL is included) to <dir>/<name>; returns the path */
+/**
+ * A consistent copy of a database (VACUUM INTO, so the WAL is included) to <dir>/<name>; returns the path. Written aside
+ * and renamed when whole: one that fails (a damaged page, a full disk) leaves nothing to take for a good copy
+ */
 export function copyDatabase(target: DatabaseSync, name: string, dir = BACKUP_DIR): string {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const path = resolve(dir, name);
-  rmSync(path, { force: true });
-  target.exec(`VACUUM INTO '${path.replace(/'/g, "''")}'`);
-  chmodSync(path, 0o600);
+  // A .db too: if the app stops halfway, a profile deleted meanwhile leaves it like the others (forgetInBackups)
+  const tmp = resolve(dir, 'copying.db');
+  const clear = () => ['', '-journal'].forEach((side) => rmSync(tmp + side, { force: true }));
+  clear();
+  try {
+    target.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
+    chmodSync(tmp, 0o600);
+    renameSync(tmp, path);
+  } finally {
+    clear();
+  }
   prune(dir, DAILY, KEEP_DAILY);
   prune(dir, UPGRADE, KEEP_UPGRADE);
   return path;
@@ -120,6 +133,15 @@ export function failureOf(err: unknown): OpenFailure | null {
   return err instanceof Error && err.name === 'MigrationError' ? 'migration' : null;
 }
 
+/** No room left to write: the one failure that passes by itself, as soon as there is room again */
+export function diskFull(err: unknown): boolean {
+  for (let e: unknown = err; e instanceof Error; e = e.cause) {
+    const { errcode, code } = e as { errcode?: unknown; code?: unknown };
+    if (errcode === 13 /* SQLite's FULL */ || code === 'ENOSPC' || code === 'EDQUOT') return true;
+  }
+  return false;
+}
+
 /** The database's copies, newest first */
 function copiesOf(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -136,6 +158,8 @@ export function goodCopy(dir = BACKUP_DIR): { file: string; at: Date } | null {
     try {
       const copy = new DatabaseSync(path, { readOnly: true });
       try {
+        // To SQLite an empty file is sound: releases up to 0.71.2 left one when a copy failed
+        if (!copy.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get()) continue;
         const rows = copy.prepare('PRAGMA quick_check').all() as { quick_check: string }[];
         if (rows.length === 1 && rows[0]!.quick_check === 'ok') return { file, at: statSync(path).mtime };
       } finally {
@@ -184,23 +208,27 @@ export function restoreCopy(name: string, path = DB_PATH, dir = resolve(dirname(
   const copy = resolve(dir, name);
   if (!existsSync(copy)) throw new Error(`no copy ${name} in ${dir}`);
   const kept = resolve(dirname(path), `job-radar-damaged-${now.toISOString().replace(/\D/g, '').slice(0, 14)}.db`);
+  // Copied aside first: with no room for it (or no right to read it) the file in use stays where it is
+  const incoming = `${path}.tmp`;
+  try {
+    copyFileSync(copy, incoming);
+    chmodSync(incoming, 0o600);
+  } catch (err) {
+    rmSync(incoming, { force: true });
+    throw err;
+  }
   for (const side of ['', '-wal', '-shm']) if (existsSync(path + side)) renameSync(path + side, kept + side);
-  copyFileSync(copy, path);
-  chmodSync(path, 0o600);
+  renameSync(incoming, path);
   return basename(kept);
 }
 
-/** The database of this run: the chosen copy put back first, if any; when it can't be opened, the shell hears why */
+/** The database of this run: the chosen copy put back first, if any; when either can't be done, the shell hears why */
 function openAtStart(): DatabaseSync {
-  if (config.restoreCopy) {
-    try {
+  try {
+    if (config.restoreCopy) {
       const kept = restoreCopy(config.restoreCopy);
       console.log(`[backup] put back ${config.restoreCopy}; the file it replaced is kept as data/${kept}`);
-    } catch (err) {
-      console.error('[backup] could not put back the copy:', err instanceof Error ? err.message : err);
     }
-  }
-  try {
     return openDatabase(DB_PATH);
   } catch (err) {
     const line = PACKAGE === 'desktop' ? failureLine(failureOf(err)) : null;
