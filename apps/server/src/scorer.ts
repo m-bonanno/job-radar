@@ -3,7 +3,9 @@ import {
   ageRange, formatKm, isExcerptText, JOB_ROLES, RATING_REASON_LABEL, SCORE_GREAT, SCORE_OK, TRUST_HIGH, TRUST_MIN,
 } from '../../../shared/rules.ts';
 import { CloudBusyError, CloudChangedError, CloudKeyError, LlmTransientError } from './aiErrors.ts';
-import { askCloud, cloudBusy, cloudCompany, cloudReady, cloudRoute, limitReached, stillSaved, usesCloud, type CloudRoute } from './cloudAi.ts';
+import {
+  askCloud, cloudBusy, cloudCompany, cloudReady, cloudRoute, limitReached, profileAiView, stillSaved, usesCloud, type CloudRoute,
+} from './cloudAi.ts';
 import { config } from './config.ts';
 import type { JobRow } from './db.ts';
 import { engineAnswering } from './engine.ts';
@@ -537,9 +539,20 @@ export const withoutAi = (profileIds: readonly string[], setup: AiSetup | null):
 /** Said when a profile's AI can't answer now (Italian): Stato is only for whoever manages Job Radar (`manage`) */
 export function aiNotReady(profileId: string, manage = true): string {
   if (!usesCloud(profileId)) return manage ? `L'AI non è pronta: ${SEE_STATO}` : "L'AI non è pronta: riprova più tardi, o chiedi a chi gestisce Job Radar";
-  if (cloudBusy(profileId)) return `${cloudCompany(profileId)} non risponde ora: riprova tra qualche minuto`;
   if (limitReached(profileId)) return `L'AI su internet di questo profilo ha raggiunto il limite di spesa del mese: riparte ${nextMonthText(localDay(new Date()))}`;
+  // Not when a key, credit or model that stopped is known: trying again would not help
+  if (cloudBusy(profileId) && !profileAiView(profileId).cloud?.problem) return `${cloudCompany(profileId)} non risponde ora: riprova tra qualche minuto`;
   return "L'AI su internet di questo profilo non funziona ora: vedi «Quale AI usa» in Profilo";
+}
+
+/**
+ * What a profile reads on Telegram in place of «Il radar funziona» while its AI on the internet is stopped (its key,
+ * credit or model, or the month's limit): its postings wait. Undefined when it works
+ */
+export function cloudStopped(profileId: string): string | undefined {
+  const { cloud } = profileAiView(profileId);
+  if (cloud?.limit.reached) return `⚠️ ${aiNotReady(profileId)}.`;
+  return cloud?.problem ? "⚠️ L'AI su internet di questo profilo non funziona ora: in Job Radar, vedi Profilo → AI e voti → «Quale AI usa»." : undefined;
 }
 
 /** Why a posting waits when its profile's AI on the internet reached the month's spending limit */

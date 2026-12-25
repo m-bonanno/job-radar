@@ -9,7 +9,7 @@ import { localDay } from './time.ts';
 
 // What the AI on the internet costs, told to whoever manages Job Radar (#17): a profile at 80% of its monthly limit
 // and at the limit, once a month each, and a DeepSeek key whose credit is low, once until it is topped up. In the
-// technical warnings chat; the limit reached and the low credit show in Stato's problems too.
+// technical warnings chat; the limit reached and the low credit show in Stato's problems too, with a key that stopped working.
 
 /** DeepSeek's credit is read again by the health loop when older than this */
 const BALANCE_AGE_MS = 60 * 60_000;
@@ -42,14 +42,24 @@ export function balanceMessage(whose: string, hint: string, balance: { available
     + `restano ${esc(balanceText(balance.amounts))}. Ricaricalo sulla piattaforma di DeepSeek: quando finisce, i profili che la usano aspettano.`;
 }
 
-/** Stato's problems: the profiles at their limit, and the DeepSeek keys with little credit (told on Telegram apart) */
+/**
+ * Stato's problems: the profiles at their limit and the DeepSeek keys with little credit (told on Telegram apart), and
+ * the profiles whose key, credit or model stopped working
+ */
 export function aiSpendProblems(profiles: readonly { id: string; name: string }[], at = new Date()): Problem[] {
-  const problems: Problem[] = cloudAiStatus(profiles, at).filter((c) => c.limit.reached).map((c) => ({
+  const clouds = cloudAiStatus(profiles, at);
+  const problems: Problem[] = clouds.filter((c) => c.limit.reached).map((c) => ({
     key: `ai-limit:${c.profileId}`,
     text: `${c.name} ha raggiunto il limite di spesa del mese per l'AI su internet (${dollars(c.limit.monthly ?? 0)}): i suoi annunci `
       + `aspettano. L'AI riparte ${nextMonthText(localDay(at))}, o prima se alzi il limite ${whereRaised(c)}.`,
     telegram: false,
   }));
+  for (const c of clouds) {
+    // A DeepSeek credit read as finished is said once, below
+    if (c.problem && c.balance?.available !== false) {
+      problems.push({ key: `ai-key:${c.profileId}`, text: `AI su internet di ${c.name}: ${c.problem}`, telegram: true });
+    }
+  }
   for (const k of deepSeekKeys(new Map(profiles.map((p) => [p.id, p.name])))) {
     const balance = balanceOf(k.key);
     if (!balance?.low) continue;

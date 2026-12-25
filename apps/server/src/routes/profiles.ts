@@ -6,6 +6,7 @@ import { cvDocFromCv } from '../cvDoc.ts';
 import { checkCoords, CV_MAX_BYTES, PHOTO, PROFILE_LIMITS } from '../../../../shared/rules.ts';
 import { areaPlaces } from '../areas.ts';
 import { forgetInBackups } from '../backups.ts';
+import { digestKey } from '../bot.ts';
 import {
   cvDocOf, deleteProfileData, dropPhoto, getSetting, photoOf, saveCvDoc, savePhoto, resetMatches, setOwner, setSetting,
 } from '../db.ts';
@@ -24,6 +25,7 @@ import {
 import { aiNotReady, aiReadyFor, withoutAi, withProfileLlm } from '../scorer.ts';
 import { relearnChanged, resetTasteByUser, saveTasteByUser, tasteInput, tasteView } from '../taste.ts';
 import { visibleProfiles } from '../tenancy.ts';
+import { dayPlus, localDay } from '../time.ts';
 import type { Profile } from '../types.ts';
 
 /** Profiles: create, edit, delete, CVs, a posting added by hand, rescoring, zone suggestions */
@@ -127,6 +129,11 @@ export function profileRoutes(app: FastifyInstance): void {
     // Alerts switched on: remember when, so only jobs found from now on are sent
     if (profile.notify.telegram && (!before.notify.telegram || !getSetting(notifyKey(profile.id)))) {
       setSetting(notifyKey(profile.id), new Date().toISOString());
+    }
+    // A daily summary chosen now wasn't missed yesterday (sendDigest would send that one at once)
+    const today = localDay(new Date());
+    if (profile.notify.digestHour !== undefined && before.notify.digestHour === undefined && getSetting(digestKey(profile.id)) !== today) {
+      setSetting(digestKey(profile.id), dayPlus(today, -1));
     }
     // Re-run the rule filters on every job with the new settings
     refilterMatches(profile);

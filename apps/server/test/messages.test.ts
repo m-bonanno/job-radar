@@ -171,6 +171,31 @@ describe('digestMessage', () => {
   });
 });
 
+describe('a summary of postings with the longest names', () => {
+  // Telegram counts what is left once the tags are read, and refuses more than 4096 characters
+  const visible = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot);/g, '_').length;
+  const longest = Array.from({ length: 200 }, (_, i) => match({
+    jobId: String(i), source: i % 2 ? 'adzuna' : 'cliclavoro', title: 't'.repeat(1000), employer: null, publisher: 'c'.repeat(1000),
+    location: 'Milano, Lombardia, Italia; '.repeat(37), pay: pay(true), trust: 60, anonymous: true, distanceKm: 40,
+  }));
+
+  it('still fits one Telegram message, with an AI and without', () => {
+    for (const text of [digestMessage(longest, profile()), unscoredDigestMessage(longest, profile(), true)]) {
+      assert.ok(visible(text) <= 4096, `${visible(text)} characters`);
+      assert.match(text, /…e altri 19[02] in Job Radar\./);
+    }
+  });
+
+  it('cuts nothing of the usual ones, and keeps the town of the others', () => {
+    const line = (m: Partial<Match>) => digestMessage([match({ employer: null, publisher: 'Orizzonti ApL', ...m })], profile()).split('\n')[3]!;
+    assert.equal(line({ employerAbout: 'studio professionale cliente', location: 'Sesto San Giovanni, Milano' }),
+      "Studio professionale cliente · tramite l'agenzia Orizzonti ApL · Sesto San Giovanni, Milano");
+    assert.match(line({ employerAbout: 'azienda metalmeccanica specializzata in lavorazioni meccaniche di precisione', location: 'Cologno Monzese, Lombardia, Italia' }),
+      /^Azienda metalmeccanica .*… · Cologno Monzese, Lombardia, Italia$/);
+    assert.match(line({ publisher: null, trust: 60, anonymous: true, location: 'Rho, Milano, '.repeat(20) }), /^Rho, Milano, .{100,110}…$/);
+  });
+});
+
 describe('followUpDue', () => {
   const now = Date.parse('2026-12-10T12:00:00Z');
   const app = (at: string, stage: 'sent' | 'reply' = 'sent') => ({ at, stage, notes: '', remindedAt: null, remindAfter: null, interview: null });
@@ -231,5 +256,7 @@ describe('the daily summary without an AI (#225)', () => {
     assert.equal(quietDayMessage(12, 75, true),
       '📭 Oggi nessun annuncio nuovo che rispetti le regole del profilo. Il radar funziona: 12 annunci letti nelle ultime 24 ore.');
     assert.match(quietDayMessage(12, 75), /^📭 Oggi nessun annuncio nuovo con punteggio da 75 in su\./);
+    // No posting read at all: it may be a quiet place or a radar that stopped today
+    assert.match(quietDayMessage(0, 75), /in su\. Nessun annuncio letto nelle ultime 24 ore\.$/);
   });
 });

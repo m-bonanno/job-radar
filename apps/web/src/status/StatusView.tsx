@@ -240,7 +240,7 @@ export function StatusView(props: {
                     : `Un messaggio per ogni annuncio da ${notify.minScore} in su`}
                   {notify.brief ? ' · messaggi essenziali' : ''}
                 </Words>
-                <Hint>Ogni lunedì alle {notify.digestHour ?? 9} arriva il riepilogo della settimana.</Hint>
+                <Hint>Il riepilogo della settimana arriva il lunedì alle {notify.digestHour ?? 9}, o il primo giorno in cui Job Radar è acceso.</Hint>
               </>
             ) : (
               <Hint>

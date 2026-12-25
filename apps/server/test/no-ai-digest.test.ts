@@ -9,7 +9,8 @@ const db = await import('../src/db.ts');
 const { notifyKey, sendDigest } = await import('../src/bot.ts');
 const { config } = await import('../src/config.ts');
 const { sendQuietDay } = await import('../src/health.ts');
-const { saveProfile, validateProfile } = await import('../src/profiles.ts');
+const { getProfile, saveProfile, validateProfile } = await import('../src/profiles.ts');
+const { buildApp } = await import('../src/app.ts');
 type Profile = import('../src/types.ts').Profile;
 
 const sent: string[] = [];
@@ -19,8 +20,12 @@ globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
   sent.push((JSON.parse(String(init?.body)) as { text: string }).text);
   return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), { headers: { 'Content-Type': 'application/json' } });
 }) as typeof fetch;
+// The messages' spacing (telegram.ts) isn't waited for
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = ((fn: () => void, ms?: number) => realTimeout(fn, Math.min(ms ?? 0, 1))) as typeof setTimeout;
 after(() => {
   globalThis.fetch = realFetch;
+  globalThis.setTimeout = realTimeout;
 });
 db.setSetting('secret:telegram.token', '123:fake');
 db.setSetting('secret:telegram.chatId', '-100123');
@@ -100,10 +105,62 @@ describe('the daily summary without an AI', () => {
     assert.deepEqual(ids.map((id) => notified(id, 'newest')), [true, true, true, true, true, true, true, true, false, false]);
   });
 
+  it('goes out the morning after when the computer was off at its hour, once, then at its hour again', async () => {
+    const p = profile('evening', { digestHour: 20 });
+    const missed = posting('evening', 1, 20);
+    assert.equal(await sendDigest(p, now), true);
+    assert.ok(notified(missed, 'evening'));
+    const before = sent.length;
+    await sendDigest(p, new Date(now.getTime() + HOUR));
+    assert.equal(sent.length, before, 'once');
+    await sendDigest(p, new Date(now.getTime() + 10 * HOUR));
+    assert.equal(sent.length, before + 1, "today's, at 20:00");
+    await sendDigest({ ...p, notify: { ...p.notify, digestHour: 21 } }, new Date(now.getTime() + 10 * HOUR));
+    assert.equal(sent.length, before + 1, "not yesterday's again when the hour is moved on");
+    db.setSetting(db.profileKey('digestSentOn', 'evening'), '2099-01-01');
+    await sendDigest(p, new Date(now.getTime() + 10 * HOUR));
+    assert.equal(sent.length, before + 2, 'also after a day when the clock was wrong');
+  });
+
+  it('missed for days, it goes back to the last one, and says nothing when there is nothing', async () => {
+    const p = profile('mornings', { digestHour: 20 });
+    const [told, missed] = [posting('mornings', 1, 90), posting('mornings', 2, 50)];
+    const lastOne = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(now.getTime() - 72 * HOUR));
+    db.setSetting(db.profileKey('digestSentOn', 'mornings'), lastOne);
+    await sendDigest(p, now);
+    assert.deepEqual([told, missed].map((id) => notified(id, 'mornings')), [false, true]);
+    db.setSetting(db.profileKey('digestSentOn', 'mornings'), lastOne);
+    const before = sent.length;
+    await sendDigest(p, now);
+    assert.equal(sent.length, before, '«Oggi nessun annuncio nuovo» is for the day itself');
+  });
+
+  it('is not made up for a day the alerts were still off', async () => {
+    const p = profile('new', { digestHour: 20 });
+    db.setSetting(notifyKey('new'), ago(1));
+    const before = sent.length;
+    await sendDigest(p, now);
+    assert.equal(sent.length, before);
+  });
+
+  it('chosen in Profilo in the morning for the evening, starts that evening', async () => {
+    const p = profile('chosen', {});
+    const app = await buildApp();
+    const payload = { ...p, notify: { ...p.notify, digestHour: 20 } };
+    const saved = await app.inject({ method: 'PUT', url: '/api/profiles/chosen', headers: { host: '127.0.0.1:4317' }, payload });
+    await app.close();
+    assert.equal(saved.statusCode, 200);
+    const waiting = posting('chosen', 1, 2);
+    await sendDigest(getProfile('chosen')!, now);
+    assert.ok(!notified(waiting, 'chosen'), "yesterday's wasn't missed");
+    await sendDigest(getProfile('chosen')!, new Date(now.getTime() + 10 * HOUR));
+    assert.ok(notified(waiting, 'chosen'));
+  });
+
   it('tells a day with nothing new by the rules, not by a score', async () => {
     const p = profile('quiet', { digestHour: 9 });
     await sendDigest(p, now);
-    assert.match(sent.at(-1)!, /^📭 Oggi nessun annuncio nuovo che rispetti le regole del profilo\. Il radar funziona/);
+    assert.match(sent.at(-1)!, /^<b>Alex<\/b> · 📭 Oggi nessun annuncio nuovo che rispetti le regole del profilo\. Il radar funziona/);
   });
 
   it('with an AI installed (even one that is down), waits for the scores as before', async () => {
@@ -112,7 +169,7 @@ describe('the daily summary without an AI', () => {
     config.llm.model = 'own-server'; // a server of one's own: set up, so never «no AI»
     try {
       await sendDigest(p, now);
-      assert.match(sent.at(-1)!, /^📭 Oggi nessun annuncio nuovo con punteggio da 75 in su/);
+      assert.match(sent.at(-1)!, /^<b>Alex<\/b> · 📭 Oggi nessun annuncio nuovo con punteggio da 75 in su/);
       assert.ok(!notified(waiting, 'withai'));
     } finally {
       config.llm.model = 'local';

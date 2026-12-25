@@ -12,8 +12,10 @@ import { log } from './log.ts';
 import { telegramPlain } from './plainError.ts';
 import { aiSetup } from './models.ts';
 import { offMessage, quietDayMessage, stoppedMessage } from './messages.ts';
+import { whose } from './bot.ts';
+import { usesCloud } from './cloudAi.ts';
 import { llmDownSince, sources } from './pipeline.ts';
-import { withoutAi } from './scorer.ts';
+import { cloudStopped, withoutAi } from './scorer.ts';
 import { followUpDays } from './applications.ts';
 import { aiSpendProblems, tellAiSpend } from './aiSpend.ts';
 import { tickNotifications } from './notifications.ts';
@@ -21,7 +23,7 @@ import { listProfiles } from './profiles.ts';
 import { askBot, botCall, chatOf, esc, sendTelegram, telegramReady } from './telegram.ts';
 import { keyRefused, telegramChatId, telegramToken, telegramWarnChatId } from './settings.ts';
 import type { Source } from './types.ts';
-import { isMonday, localDay, localHour, localMidnight, localTime, TIME_ZONE } from './time.ts';
+import { localDay, localHour, localMidnight, localTime, mondayOf, TIME_ZONE } from './time.ts';
 import { tellUpdate, updateProblem, weeklyUpdateLine } from './updates.ts';
 
 // Is the radar working? What stopped and since when, for the status page; a Telegram warning once a day
@@ -210,7 +212,11 @@ export function currentProblems(now = Date.now(), setup: AiSetup | null = null):
     const ok = rows.get(s.id)?.last_ok_at;
     return s.enabled() && ok && now - Date.parse(ok) < 24 * HOUR;
   });
+  // Off or asleep until a moment ago: a source that was working gets its time to search before it counts as stuck
+  const waiting = (s: Source, row: SourceStatusRow | undefined) =>
+    row !== undefined && now - startedAt < START_GRACE_MS && stuck(s, row, now) && !stuck(s, row, aliveBefore);
   const problems = sources
+    .filter((s) => !waiting(s, rows.get(s.id)))
     .map((s) => sourceProblem(s, rows.get(s.id), now, working.some((w) => w.id !== s.id)))
     .filter((p) => p !== undefined);
   const down = llmDownSince();
@@ -294,7 +300,8 @@ const warnChat = (): string | undefined => (telegramToken() ? telegramWarnChatId
 export async function sendWarnings(now = Date.now()): Promise<void> {
   const problems = currentProblems(now, await aiSetup());
   const active = new Set(problems.map((p) => p.key));
-  for (const key of [...sources.flatMap((s) => [`source:${s.id}`, `empty:${s.id}`]), 'llm', 'backup', 'disk']) {
+  const keys = [...sources.flatMap((s) => [`source:${s.id}`, `empty:${s.id}`]), ...listProfiles().map((p) => `ai-key:${p.id}`), 'llm', 'backup', 'disk'];
+  for (const key of keys) {
     if (!active.has(key)) setSetting(`health:${key}`, '');
   }
   const chatId = warnChat();
@@ -321,74 +328,89 @@ const STOP_LLM_MS = 2 * HOUR;
 /** After a start the sources get this long to work again before they count as stopped (the network wakes up) */
 const START_GRACE_MS = 2 * HOUR;
 
-/** When this run of Job Radar started (noteStart) */
+/** When this run of Job Radar started or the computer woke up (noteStart), and the last sign of life before that */
 let startedAt = Date.now();
+let aliveBefore = startedAt;
 
 /**
  * Since when alerts stopped entirely (ms), or null: no enabled source had a working search for a day (and
- * Job Radar has been running for a while, so it isn't only the time it was off), or the AI hasn't answered
- * for 2 hours. A source that never worked doesn't count, nor an AI still to install (`setup`, aiSetup: there were
- * no alerts to stop, #225): that is an install not finished yet.
+ * Job Radar has been running for a while, so it isn't only the time it was off; or the day had passed already at the last
+ * sign of life, `before`, and a search failed again since), or the AI hasn't answered for 2 hours. A source that never
+ * worked doesn't count, nor an AI still to install (`setup`, aiSetup: there were no alerts to stop, #225): that is an
+ * install not finished yet.
  */
 export function stoppedSince(
-  all: Pick<Source, 'id' | 'enabled'>[], rows: Pick<SourceStatusRow, 'source' | 'last_ok_at'>[], llmDown: number | null,
-  now = Date.now(), runningSince = startedAt, setup: AiSetup | null = null,
+  all: Pick<Source, 'id' | 'enabled'>[], rows: Pick<SourceStatusRow, 'source' | 'last_ok_at' | 'last_run_at'>[], llmDown: number | null,
+  now = Date.now(), runningSince = startedAt, setup: AiSetup | null = null, before = aliveBefore,
 ): number | null {
   const on = new Set(all.filter((s) => s.enabled()).map((s) => s.id));
   const oks = rows.filter((r) => on.has(r.source) && r.last_ok_at).map((r) => Date.parse(r.last_ok_at!));
   const since: number[] = [];
   const lastOk = oks.length ? Math.max(...oks) : null;
-  if (lastOk !== null && now - lastOk > STOP_SOURCES_MS && now - runningSince > START_GRACE_MS) since.push(lastOk);
+  const failedAgain = rows.some((r) => on.has(r.source) && Date.parse(r.last_run_at ?? '') > before);
+  if (lastOk !== null && now - lastOk > STOP_SOURCES_MS
+    && (now - runningSince > START_GRACE_MS || (before - lastOk > STOP_SOURCES_MS && failedAgain))) since.push(lastOk);
   if (llmDown !== null && !setup && now - llmDown > STOP_LLM_MS) since.push(llmDown);
   return since.length ? Math.min(...since) : null;
 }
 
-const stopped = async (now: number) => stoppedSince(sources, sourceStatuses(), llmDownSince(), now, startedAt, await aiSetup());
+/**
+ * stoppedSince for a profile: the AI on this computer counts only for whoever uses it. A stop already told gets no time to
+ * search first after a start, or a laptop closed at night would tell it again every morning
+ */
+const stopped = async (now: number, profileId: string) => stoppedSince(
+  sources, sourceStatuses(), usesCloud(profileId) ? null : llmDownSince(), now,
+  getSetting(profileKey('stoppedTold', profileId)) ? 0 : startedAt, await aiSetup(),
+);
 
 /**
- * The job seeker's one line when alerts stop, once per stop on each channel (none where the technical warnings
- * already go: they have the details); forgotten when the radar works again, so the next stop is told too
+ * The job seeker's one line when alerts stop, once per stop on each channel, or once per person where it goes on for
+ * others there (none where the technical warnings already go: they have the details); forgotten when the radar works
+ * again, so the next stop is told too
  */
 export async function tellStopped(now = Date.now()): Promise<void> {
-  const since = await stopped(now);
-  if (since === null) {
-    for (const p of listProfiles()) if (getSetting(profileKey('stoppedTold', p.id))) setSetting(profileKey('stoppedTold', p.id), '');
-    return;
-  }
   const warnings = warnChat();
   const told = new Set<string>();
-  for (const profile of alertsOn()) {
+  const alerts = alertsOn();
+  for (const profile of listProfiles()) {
     const key = profileKey('stoppedTold', profile.id);
+    const since = await stopped(now, profile.id);
+    if (since === null && getSetting(key)) setSetting(key, '');
+    if (since === null || getSetting(key) || !alerts.some((p) => p.id === profile.id)) continue;
     const chatId = chatOf(profile)!;
-    if (getSetting(key)) continue;
-    if (chatId !== warnings && !told.has(chatId)) {
+    const here = await Promise.all(alerts.filter((p) => chatOf(p) === chatId).map((p) => stopped(now, p.id)));
+    const who = here.includes(null) ? whose(profile) : '';
+    if (chatId !== warnings && !told.has(chatId + who)) {
       try {
-        await sendTelegram(stoppedMessage(ago(now - since), warnings !== undefined), undefined, chatId);
+        await sendTelegram(who + stoppedMessage(ago(now - since), warnings !== undefined), undefined, chatId);
       } catch (err) {
         log('[health] stopped:', err instanceof Error ? err.message : err);
         continue;
       }
-      told.add(chatId);
+      told.add(chatId + who);
     }
     setSetting(key, new Date(now).toISOString());
   }
 }
 
 /**
- * Monday's summary of the past week, for each profile with alerts on (at the digest hour, else at 9). It is
- * about the job search, so it goes to the job seeker's channel: technical problems are left out, only whether
- * the radar works.
+ * Monday's summary of the past week, for each profile with alerts on (at the digest hour, else at 9; the days after
+ * when the computer was off). It is about the job search, so it goes to the job seeker's channel: technical problems
+ * are left out, only whether the radar works.
  */
 export async function sendWeekly(now = new Date()): Promise<void> {
-  if (!isMonday(now)) return;
   const today = localDay(now);
+  const monday = mondayOf(today);
   for (const profile of alertsOn()) {
-    if (localHour(now) < (profile.notify.digestHour ?? 9) || getSetting(profileKey('weekly', profile.id)) === today) continue;
+    if (today === monday && localHour(now) < (profile.notify.digestHour ?? 9)) continue;
+    // Sent this week already, or the alerts were still off on Monday
+    const enabledAt = getSetting(profileKey('notifyEnabledAt', profile.id));
+    if (getSetting(profileKey('weekly', profile.id)) === monday || (enabledAt && localDay(new Date(enabledAt)) > monday)) continue;
     const since = new Date(now.getTime() - 7 * 24 * HOUR).toISOString();
     const w = weekStats(profile.id, since, profile.notify.minScore, TRUST_MIN);
     const days = followUpDays(profile);
     const due = days > 0 ? followUpsDue(profile.id, new Date(now.getTime() - days * 24 * HOUR).toISOString()).length : 0;
-    const stop = await stopped(now.getTime());
+    const stop = await stopped(now.getTime(), profile.id);
     // Without any AI (#225) no posting has a score: «adatti» would say 0 every week
     const noAi = withoutAi([profile.id], await aiSetup()).length > 0;
     const lines = [
@@ -397,13 +419,13 @@ export async function sendWeekly(now = new Date()): Promise<void> {
       `Salvati da rivedere: ${w.saved}`,
       `Candidature inviate: ${w.applied} · in attesa di risposta: ${w.waiting} · colloqui o proposte: ${w.interviews}`,
       ...(due ? [`⏰ Da sollecitare: ${due}`] : []),
-      stop === null ? '✅ Il radar funziona.' : stoppedMessage(ago(now.getTime() - stop), warnChat() !== undefined),
+      stop === null ? cloudStopped(profile.id) ?? '✅ Il radar funziona.' : stoppedMessage(ago(now.getTime() - stop), warnChat() !== undefined),
       // A newer Job Radar, here only when there is no technical warnings chat to tell it (often: one person's install)
       ...(warnChat() ? [] : [weeklyUpdateLine()].filter((l) => l !== undefined)),
     ];
     try {
       await sendTelegram(lines.join('\n'), undefined, chatOf(profile));
-      setSetting(profileKey('weekly', profile.id), today);
+      setSetting(profileKey('weekly', profile.id), monday);
     } catch (err) {
       log('[health] weekly:', err instanceof Error ? err.message : err);
     }
@@ -429,12 +451,13 @@ function pendingOff(): { from: number; to: number } | null {
 }
 
 /**
- * At startup: was Job Radar off for long, since its last health check? The stretch is kept until it is told
- * (joined to one not told yet), and now counts as alive.
+ * At startup, or when the computer wakes up: was Job Radar off for long, since its last health check? The stretch is kept
+ * until it is told (joined to one not told yet), and now counts as alive.
  */
 export function noteStart(now = Date.now()): void {
-  startedAt = now;
   const alive = Date.parse(getSetting(ALIVE_KEY) ?? '');
+  startedAt = now;
+  aliveBefore = Number.isFinite(alive) ? alive : now;
   if (Number.isFinite(alive) && now - alive > OFF_TELL_MS) {
     setSetting(OFF_KEY, JSON.stringify({ from: pendingOff()?.from ?? alive, to: now }));
   }
@@ -444,18 +467,23 @@ export function noteStart(now = Date.now()): void {
 /**
  * The time Job Radar was off, told once in the technical warnings chat and on each job seeker's channel: their
  * postings of those hours may be missing, and a day without messages would otherwise look like a quiet day.
- * Not told when Telegram isn't set up; tried again at the next check when it fails.
+ * Not told when Telegram isn't set up; tried again at the next check when no chat got it (Telegram unreachable), not when
+ * one refuses (the bot blocked): the others would hear it every time.
  */
 export async function tellOffPeriod(): Promise<void> {
   const off = pendingOff();
   if (!off) return;
   const chats = new Set([warnChat(), ...alertsOn().map(chatOf)].filter((c): c is string => Boolean(c)));
-  try {
-    for (const chatId of chats) await sendTelegram(offMessage(off.from, off.to), undefined, chatId);
-    setSetting(OFF_KEY, '');
-  } catch (err) {
-    log('[health] off period:', err instanceof Error ? err.message : err);
+  let failed = 0;
+  for (const chatId of chats) {
+    try {
+      await sendTelegram(offMessage(off.from, off.to), undefined, chatId);
+    } catch (err) {
+      failed++;
+      log('[health] off period:', err instanceof Error ? err.message : err);
+    }
   }
+  if (!failed || failed < chats.size) setSetting(OFF_KEY, '');
 }
 
 /**
@@ -476,7 +504,7 @@ export async function sendQuietDay(now = new Date()): Promise<void> {
     if (alertsSentSince(profile.id, localMidnight(now).toISOString()) > 0) continue;
     try {
       const read = jobsSince(new Date(now.getTime() - 24 * HOUR).toISOString());
-      await sendTelegram(quietDayMessage(read, profile.notify.minScore), undefined, chatOf(profile));
+      await sendTelegram(whose(profile) + (cloudStopped(profile.id) ?? quietDayMessage(read, profile.notify.minScore)), undefined, chatOf(profile));
       setSetting(key, today);
     } catch (err) {
       log('[health] quiet day:', err instanceof Error ? err.message : err);
@@ -486,14 +514,21 @@ export async function sendQuietDay(now = new Date()): Promise<void> {
 
 export function startHealth(): void {
   noteStart();
+  // (kept here: ALIVE_KEY can't be written on a full disk, and that isn't being asleep)
+  let last = Date.now();
   const tick = async () => {
+    const asleep = Date.now() - last > OFF_TELL_MS;
+    last = Date.now();
     try {
-      setSetting(ALIVE_KEY, new Date().toISOString());
+      // Asleep with the computer since the last check: as a start, so the time off is told and the sources get to search first
+      if (asleep) noteStart();
+      else setSetting(ALIVE_KEY, new Date().toISOString());
       await checkTelegram();
       await tellOffPeriod();
+      // Before the problems: it reads DeepSeek's credits, and a finished one is told here, not as a key that stopped
+      await tellAiSpend(warnChat(), listProfiles());
       await sendWarnings();
       tickNotifications(currentProblems(Date.now(), await aiSetup()), listProfiles());
-      await tellAiSpend(warnChat(), listProfiles());
       await tellStopped();
       await sendWeekly();
       await tellUpdate(warnChat());

@@ -71,10 +71,7 @@ export async function currentStatus(): Promise<Status> {
         health: sourceHealth(s, row, { running: isRunning(s.id), nextRunAt: next }),
       };
     }),
-    problems: [
-      ...currentProblems(Date.now(), setup).map(({ text, detail, action }) => ({ text, ...(detail && { detail }), ...(action && { action }) })),
-      ...cloud.flatMap((c) => (c.problem ? [{ text: `AI su internet di ${c.name}: ${c.problem}` }] : [])),
-    ],
+    problems: currentProblems(Date.now(), setup).map(({ text, detail, action }) => ({ text, ...(detail && { detail }), ...(action && { action }) })),
     backup: (({ lastAt, count }) => ({ lastAt, count }))(backupInfo()),
     lanUrls: lanUrls(),
     weakPassword: weakPassword(),

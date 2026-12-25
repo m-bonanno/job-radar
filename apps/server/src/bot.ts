@@ -15,13 +15,13 @@ import { log } from './log.ts';
 import { quietDayMessage, unscoredDigestMessage, type WhenAction } from './messages.ts';
 import { aiSetup } from './models.ts';
 import { forgetAnswered } from './notifications.ts';
-import { withoutAi } from './scorer.ts';
+import { cloudStopped, withoutAi } from './scorer.ts';
 import { ratingsChanged, userStateChanged } from './taste.ts';
 import { getProfile, listProfiles } from './profiles.ts';
-import { localDay, localHour } from './time.ts';
+import { dayPlus, localAt, localDay, localHour } from './time.ts';
 import { telegramChatId, telegramToken, telegramWarnChatId } from './settings.ts';
 import {
-  botCall, chatOf, digestMessage, editMessage, jobKeyboard, jobMessage, messageExists, sendTelegram, setKeyboard, telegramReady,
+  botCall, chatOf, digestMessage, editMessage, esc, jobKeyboard, jobMessage, messageExists, sendTelegram, setKeyboard, telegramReady,
   type ButtonAction, type Keyboard,
 } from './telegram.ts';
 import type { Profile } from './types.ts';
@@ -33,7 +33,11 @@ import type { Profile } from './types.ts';
 // read (telegramLink.ts): nothing else is read from Telegram.
 
 export const notifyKey = (profileId: string) => profileKey('notifyEnabledAt', profileId);
-const digestKey = (profileId: string) => profileKey('digestSentOn', profileId);
+export const digestKey = (profileId: string) => profileKey('digestSentOn', profileId);
+
+/** Whose a line is, in front of it on a chat that gets the messages of more than one person ('' on a person's own) */
+export const whose = (profile: Profile): string =>
+  (listProfiles().filter((p) => p.notify.telegram && chatOf(p) === chatOf(profile)).length > 1 ? `<b>${esc(profile.name)}</b> · ` : '');
 
 /**
  * Would this match go to Telegram now (on its own or in the next summary)? `noAi`: the profile has no AI at all
@@ -396,24 +400,30 @@ async function pollButtons(): Promise<never> {
 // ---- daily summary and reminders -----------------------------------------------------------
 
 
-/** The daily summary of one profile, once a day from its hour on; true when one was sent */
+/**
+ * The daily summary of one profile, once a day from its hour on; one missed with the computer off goes out when it is on
+ * again, until the next one's hour. True when one was sent
+ */
 export async function sendDigest(profile: Profile, now = new Date()): Promise<boolean> {
   const hour = profile.notify.digestHour;
   if (hour === undefined || !profile.notify.telegram || !telegramReady(profile)) return false;
   const today = localDay(now);
-  if (localHour(now) < hour || getSetting(digestKey(profile.id)) === today) return false;
+  const day = localHour(now) < hour ? dayPlus(today, -1) : today;
+  const last = getSetting(digestKey(profile.id));
   const enabledAt = getSetting(notifyKey(profile.id));
+  // Sent for that day, or for today (the hour was moved on since), or the alerts were still off that day
+  if (last === day || last === today || (enabledAt && localDay(new Date(enabledAt)) > day)) return false;
   const noAi = withoutAi([profile.id], await aiSetup()).length > 0;
   let jobs: Match[];
   let sent: Match[];
   let text: string;
   if (noAi) {
-    // No AI at all (#225): the postings of the last day that passed the profile's rules, the nearest first (with a
-    // home) or the newest, a few of them: unsorted by fit, a long list would be read by nobody
-    const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
+    // No AI at all (#225): the postings since the last summary's hour (a day at least) that passed the profile's rules, the
+    // nearest first (with a home) or the newest, a few of them: unsorted by fit, a long list would be read by nobody
+    const from = new Date(Math.min(now.getTime() - 86_400_000, localAt(last || day, hour).getTime())).toISOString();
     const near = homeCoords(profile) !== null;
     jobs = enabledAt
-      ? unscoredCandidates(profile.id, enabledAt > dayAgo ? enabledAt : dayAgo, near).filter((m) => alertWanted(m, profile, true)) : [];
+      ? unscoredCandidates(profile.id, enabledAt > from ? enabledAt : from, near).filter((m) => alertWanted(m, profile, true)) : [];
     sent = jobs.slice(0, DIGEST_NO_AI_MAX); // the others stay in «Da vedere», not marked as sent
     text = unscoredDigestMessage(jobs, profile, near);
   } else {
@@ -427,11 +437,13 @@ export async function sendDigest(profile: Profile, now = new Date()): Promise<bo
     for (const m of sent) markNotified(m.jobId, profile.id, id);
     broadcast('jobs', { profileId: profile.id });
   } else if (!getSetting(profileKey('stoppedTold', profile.id))) {
-    // Nothing new is said too: silence would look the same as a radar that stopped (unless it did, and was told)
+    // Nothing new is said too, on the day itself: silence would look the same as a radar that stopped (unless it did, and
+    // was told)
     const read = jobsSince(new Date(Date.now() - 86_400_000).toISOString());
-    await sendTelegram(quietDayMessage(read, profile.notify.minScore, noAi), undefined, chatOf(profile));
+    const line = cloudStopped(profile.id) ?? (day === today ? quietDayMessage(read, profile.notify.minScore, noAi) : undefined);
+    if (line) await sendTelegram(whose(profile) + line, undefined, chatOf(profile));
   }
-  setSetting(digestKey(profile.id), today);
+  setSetting(digestKey(profile.id), day);
   return jobs.length > 0;
 }
 

@@ -115,8 +115,8 @@ describe('alerts stopped, for the job seeker', () => {
   const now = Date.parse('2026-12-02T12:00:00Z');
   const ago = (h: number) => new Date(now - h * HOUR).toISOString();
   const on = (id: 'jooble' | 'freehire', enabled = true) => ({ id, enabled: () => enabled });
-  const rows = (freehire: string | null, jooble: string | null = null) => [
-    { source: 'freehire' as const, last_ok_at: freehire }, { source: 'jooble' as const, last_ok_at: jooble },
+  const rows = (freehire: string | null, jooble: string | null = null, lastRun = freehire) => [
+    { source: 'freehire' as const, last_ok_at: freehire, last_run_at: lastRun }, { source: 'jooble' as const, last_ok_at: jooble, last_run_at: jooble },
   ];
   const both = [on('freehire'), on('jooble')];
 
@@ -130,6 +130,14 @@ describe('alerts stopped, for the job seeker', () => {
   it('not right after a start (the computer was off: told apart), nor on an install that never worked', () => {
     assert.equal(stoppedSince(both, rows(ago(40)), null, now, now - HOUR), null);
     assert.equal(stoppedSince(both, rows(null), null, now, now - 5 * HOUR), null);
+  });
+
+  it('right after a start when they had stopped before the computer was off, once a search fails again', () => {
+    const told = (lastOk: number, before: number, lastRun: string) =>
+      stoppedSince(both, rows(ago(lastOk), null, lastRun), null, now, now - HOUR, null, now - before * HOUR);
+    assert.equal(told(60, 20, ago(21)), null, 'no search yet');
+    assert.equal(told(60, 20, ago(0.5)), now - 60 * HOUR);
+    assert.equal(told(40, 20, ago(0.5)), null, 'it had been 20 hours: the computer was off for the others');
   });
 
   it('when the AI has not answered for 2 hours', () => {
