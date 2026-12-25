@@ -22,9 +22,12 @@ import { Columns } from './Columns.tsx';
  * «Il tuo CV» (#264), in Profilo → Chi sei: the CV as fields, filled once by the profile's AI from the uploaded PDF
  * («Compila dal CV») or by hand, the sheet that follows each change beside them (under them on a phone), and «Stampa o
  * salva in PDF» (the browser's print window, on this computer). Saved on its own («Salva il CV»), apart from the
- * profile's «Salva»; `photo`: the profile's, for «Metti la foto»; `onDirty`: it has edits not saved yet, for Profilo's index
+ * profile's «Salva»; `photo`: the profile's, for «Metti la foto»; `onDirty`: it has edits not saved yet, for Profilo's index;
+ * `onRead`: the one just saved is what the AI reads (no uploaded CV has text)
  */
-export function CvBuilder({ profile, photo, onDirty }: { profile: Profile; photo: string | null; onDirty: (dirty: boolean) => void }) {
+export function CvBuilder({ profile, photo, onDirty, onRead }: {
+  profile: Profile; photo: string | null; onDirty: (dirty: boolean) => void; onRead: () => void;
+}) {
   const [saved, setSaved] = useState<CvDoc | null>();
   const [draft, setDraft] = useState<CvDoc | null>(null);
   const [asking, setAsking] = useState(false);
@@ -61,7 +64,8 @@ export function CvBuilder({ profile, photo, onDirty }: { profile: Profile; photo
 
   const fromCv = () => fill.run(async () => {
     const { doc } = await api.cvFromCv(profile.id);
-    setDraft(doc);
+    // Saved while the AI was reading: it is that one these fields replace
+    setDraft((d) => ({ ...doc, updatedAt: d?.updatedAt ?? doc.updatedAt }));
     return "Campi compilati dal CV: rileggili, correggi quello che serve e poi «Salva il CV».";
   });
 
@@ -190,8 +194,9 @@ export function CvBuilder({ profile, photo, onDirty }: { profile: Profile; photo
           <Row>
             <Button variant="primary" disabled={save.busy || !dirty}
               onClick={() => save.run(async () => {
-                const { doc } = await api.saveCvDoc(profile.id, draft);
+                const { doc, read } = await api.saveCvDoc(profile.id, draft);
                 madeFor.clear();
+                if (read) onRead();
                 setSaved(doc);
                 setDraft(doc);
                 return 'CV salvato.';
@@ -211,7 +216,7 @@ export function CvBuilder({ profile, photo, onDirty }: { profile: Profile; photo
           <StatusText msg={fill.msg} />
           <div ref={sheet} className="cv-print"><CvPreview doc={draft} photo={photo} /></div>
           <Hint>
-            «Stampa o salva in PDF» apre la finestra di stampa del browser: scegli «Salva come PDF» per avere il file. Il CV
+            «Stampa o salva in PDF» apre la finestra di stampa del browser: scegli «Salva come PDF» per avere il file, che
             resta su questo computer.
           </Hint>
         </Stack>

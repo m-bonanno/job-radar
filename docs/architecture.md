@@ -79,7 +79,7 @@ then:
 | Postings that closed | `startExpiryChecks` (`expiry.ts`) | Hourly, from 5 minutes after the start: freehire asked about at most 200 postings still in «Da vedere» or «Salvati», each at most once a day, ClicLavoro Veneto's pages read for at most 30 (when on), and Adzuna asked whether it still lists its postings in «Salvati» (at most 10 a day, with its keys); the closed ones and the ones past their last day to apply go to «Scaduti» |
 | What the ratings taught | `startLearning` (`taste.ts`) | After every rating, and hourly for one that failed or waited: the summary written again every N ratings; the inbox follows it (only the taste question again, never an alert) at most once a day, at once after the user's own change; rated postings turned into numbers by the comparing model (`embeddings.ts`) |
 
-At start it also applies the current rules to the jobs already found (`refilterMatches`, `requeueUnnamed`).
+At start it also applies the current rules to the jobs already found (`refilterMatches`, `requeueUnnamed`, `requeueMissing`).
 
 ### The AI's queue
 

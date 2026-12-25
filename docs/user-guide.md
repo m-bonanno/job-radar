@@ -98,7 +98,7 @@ One per person, in six parts. «Salva» saves them all together.
 - **Dove**: home, the town to search around, the zones, how you travel. If only the street was found, «Correggi il
   punto di casa» puts your home in the right spot.
 - **Chi sei**: the CV (PDF), a photo if you want one (from a file or from that CV), licences and certificates, and
-  «Il tuo CV», which makes a new one to print. At the bottom, «Elimina il profilo» ([what it deletes](privacy.md#retention-and-deletion)).
+  «Il tuo CV», which makes a new one to print and is what the AI reads when no uploaded CV has text. At the bottom, «Elimina il profilo» ([what it deletes](privacy.md#retention-and-deletion)).
 - **Avvisi**: what Telegram sends you, and when.
 - **AI e voti**: what the AI learned from your stars, which you can correct, and which AI to use. It is the one on
   this computer unless you choose Claude or DeepSeek, with a key and a monthly limit: first read [what they

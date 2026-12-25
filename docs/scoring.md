@@ -242,7 +242,7 @@ them from there.
 - write in Italian, short sentences, calling the person by first name or impersonally, never «la candidata».
 
 **The user message** holds the profile (area, reachable and not reachable places, age range and NASpI when given,
-hours, shifts, how they travel, languages, tracks, notes), the CV text (first 6000 characters), the company check
+hours, shifts, how they travel, languages, tracks, notes), the CV text (first 6000 characters; «Il tuo CV» when no uploaded PDF gives any), the company check
 and contact line, the work mode when known (remote, hybrid or on site: `workModeOf` in `workTags.ts`, the same
 as the card's tag), the distance (none for a fully remote job: it would be to the company's office), and the posting (title, company, place, contract, salary, description up to 5000
 characters). Text written by others is defused first (`quoted()`): lines that imitate the prompt's own sections or
@@ -319,9 +319,10 @@ After the answer, `applyRules`:
   that opens by speaking to it; ordinary talk of scores doesn't count): score at most 40, trust at most 10.
 - **A hard requirement missing** (#265, `missingBlocking` in `shared/requirements.ts`): the posting asks as a must
   (not «gradita») for a licence or qualification that takes more than a short course (patente C, CE, D, CQC, ADR,
-  OSS, ASA) and the profile's «Cosa hai» is filled in without it (a higher licence covers a lower one: CE covers C):
-  score at most 40 and a red flag first, «L'annuncio chiede patente C: nel profilo, in «Cosa hai», non c'è.». With
-  «Cosa hai» empty, no rule. The prompt also lists what was ticked and what wasn't (`hasLine`).
+  OSS, ASA; the last three where it asks for them, not where it names colleagues or goods: `isAsked`) and the
+  profile's «Cosa hai» is filled in without it (a higher one covers a lower: CE covers C, OSS covers ASA): score at
+  most 40 and a red flag first, «L'annuncio chiede patente C: nel profilo, in «Cosa hai», non c'è.». With «Cosa hai»
+  empty, no rule. The prompt also lists what was ticked and what wasn't (`hasLine`).
 - **Apprenticeship** at 30 or older without NASpI (`apprenticeshipProblem`): score at most 20 and a red flag saying
   why; when the birth year leaves it open (29 or 30), a warning instead. Without a birth year, no rule.
 - **Employer not named** by such a publisher: «Azienda non indicata», never «Affidabile», listed and sent with a

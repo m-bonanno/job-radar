@@ -20,10 +20,14 @@ const MAX_PICTURES = 3;
 
 type Pdf = Awaited<ReturnType<Awaited<ReturnType<typeof getResolvedPDFJS>>['getDocument']>['promise']>;
 
-/** One page's text, its lines kept */
+/** One page's text, its lines kept, then what was typed over it: the fields of a form, text added with a PDF program */
 async function pageText(pdf: Pdf, n: number) {
-  const content = await (await pdf.getPage(n)).getTextContent();
-  return content.items.map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : '')).join('');
+  const page = await pdf.getPage(n);
+  const content = await page.getTextContent();
+  const text = content.items.map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : '')).join('');
+  const typed = (await page.getAnnotations().catch(() => [])).flatMap((a) =>
+    (a.subtype === 'FreeText' ? a.contentsObj?.str : a.fieldType !== 'Btn' && a.fieldValue));
+  return [text, ...typed].filter(Boolean).join('\n').replace(/\r\n?/g, '\n');
 }
 
 async function textOf(pdf: Pdf): Promise<string> {

@@ -450,15 +450,18 @@ export function ProfileView(props: {
       <Section id="il-tuo-cv" title="Il tuo CV" action={<Button size="s" variant="secondary" onClick={() => go('career')}>Vedi la tua carriera</Button>}
         hint={"Il CV come campi da riempire, con due modelli da stampare o salvare in PDF. Puoi farlo compilare all'AI dal CV caricato e poi "
           + 'correggerlo. Si salva con «Salva il CV», a parte dal resto del profilo.'}>
-        <CvBuilder profile={profile} photo={photo} onDirty={setCvDirty} />
+        <CvBuilder profile={profile} photo={photo} onDirty={setCvDirty} onRead={() => {
+          // A new CV for the scores, and for «Primi passi» (useOnboarding)
+          setRescoreHint(true);
+          onSaved({ ...profile });
+        }} />
       </Section>
     ),
     'cosa-hai': (
       <Section id="cosa-hai" title="Cosa hai"
         hint={"Patenti, attestati e quando puoi lavorare: ogni annuncio dice se chiede qualcosa che hai o che non hai, e l'AI non deve indovinarlo "
           + 'dal CV. Se non spunti niente, le schede non lo segnano.'}>
-        <HasSettings profileId={profile.id} hasCv={profile.cvFiles.length > 0} has={draft.has}
-          onChange={(has) => set('has', has)} />
+        <HasSettings profileId={profile.id} has={draft.has} onChange={(has) => set('has', has)} />
       </Section>
     ),
     elimina: (
@@ -520,7 +523,7 @@ export function ProfileView(props: {
   };
 
   const rows = saveBarRows({
-    dirty, saved: Boolean(flash), askSendBest: sendBestHint && !noAi, askRescore: rescoreHint,
+    dirty, saved: Boolean(flash), askSendBest: sendBestHint && !noAi, askRescore: rescoreHint && !noAi,
     result: Boolean(rescoreNow.msg ?? sendBest.msg),
   });
   // One live region for the bar's news: a failed save, «Salvato», or what an answer to its questions did

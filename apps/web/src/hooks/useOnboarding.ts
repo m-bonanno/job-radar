@@ -35,14 +35,24 @@ export function useOnboarding(profile: Profile | undefined, status: Status | und
     };
   }, [status?.llm.healthy, status?.llm.setup, manage]);
 
-  if (!profile || !status || ai === undefined) return undefined;
+  // «Il tuo CV» counts too: the AI reads it when no file is uploaded. Asked again when the profile changes
+  const [written, setWritten] = useState<Record<string, boolean>>({});
+  const uploaded = Boolean(profile?.cvFiles.length);
+  useEffect(() => {
+    if (!profile || uploaded) return;
+    const answer = (yes: boolean) => setWritten((w) => ({ ...w, [profile.id]: yes }));
+    api.cvDoc(profile.id).then(({ doc }) => answer(doc !== null), () => answer(false));
+  }, [profile, uploaded]);
+
+  const cv = uploaded || (profile && written[profile.id]);
+  if (!profile || !status || ai === undefined || cv === undefined) return undefined;
   return onboardingSteps({
     ...ai,
     // Off on purpose: nothing to install
     model: ai.model || status.llm.setup === 'off',
     cloudAi: Boolean(cloud),
     source: status.sources.some((s) => s.enabled),
-    cv: profile.cvFiles.length > 0,
+    cv,
     home: Boolean(profile.home?.address),
     telegram: {
       token: status.telegram.token,

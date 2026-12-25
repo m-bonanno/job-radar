@@ -8,7 +8,7 @@ import {
   REQUIREMENT_GROUP_LABEL, TICKABLE, type Requirement, type RequirementGroup,
 } from '../../../../shared/requirements.ts';
 import { Check } from '../components/Check.tsx';
-import { Group, Hint, Row } from '../components/Section.tsx';
+import { Group, Row } from '../components/Section.tsx';
 import { Columns } from './Columns.tsx';
 
 const GROUPS = Object.keys(REQUIREMENT_GROUP_LABEL) as RequirementGroup[];
@@ -18,8 +18,8 @@ const GROUPS = Object.keys(REQUIREMENT_GROUP_LABEL) as RequirementGroup[];
  * l'hai». «Suggerisci dal CV» marks what the CVs name (fixed rules, no AI), for the person to tick: never ticked by
  * itself. Nothing ticked is «not said» (no card judges it), not «has nothing»
  */
-export function HasSettings(props: { profileId: string; hasCv: boolean; has?: Requirement[]; onChange: (has?: Requirement[]) => void }) {
-  const { profileId, hasCv, has, onChange } = props;
+export function HasSettings(props: { profileId: string; has?: Requirement[]; onChange: (has?: Requirement[]) => void }) {
+  const { profileId, has, onChange } = props;
   const [fromCv, setFromCv] = useState<Requirement[]>([]);
   const suggest = useAction();
   const ticked = has ?? [];
@@ -28,7 +28,7 @@ export function HasSettings(props: { profileId: string; hasCv: boolean; has?: Re
     const { found } = await api.hasFromCv(profileId);
     setFromCv(found);
     const fresh = found.filter((id) => !ticked.includes(id));
-    if (!found.length) return 'Nel CV non ci sono patenti o attestati che Job Radar sappia riconoscere.';
+    if (!found.length) return 'Nessuna patente o attestato riconosciuto. Job Radar legge il CV caricato o, se non ha testo, «Il tuo CV».';
     if (!fresh.length) return 'Quelli che il CV nomina sono già spuntati.';
     return `Il CV nomina ${fresh.length === 1 ? 'una cosa non spuntata' : `${fresh.length} cose non spuntate`} (segnate «dal CV»): spunta quelle che hai ancora.`;
   });
@@ -36,8 +36,7 @@ export function HasSettings(props: { profileId: string; hasCv: boolean; has?: Re
   return (
     <>
       <Row>
-        <Button variant="secondary" disabled={!hasCv || suggest.busy} onClick={() => void fromTheCv()}>Suggerisci dal CV</Button>
-        {!hasCv && <Hint>Carica un CV qui sopra per avere i suggerimenti.</Hint>}
+        <Button variant="secondary" disabled={suggest.busy} onClick={() => void fromTheCv()}>Suggerisci dal CV</Button>
         <StatusText msg={suggest.msg} />
       </Row>
       <Columns colMinWidth="15rem">

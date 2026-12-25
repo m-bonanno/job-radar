@@ -43,6 +43,22 @@ export function makePdf(pages: (string[] | 'drawing' | 'damaged')[]): Uint8Array
   return file(objs);
 }
 
+/** A one-page form, filled in: `labels` on the page, `answers` in its text fields, `note` typed over it with a PDF program */
+export function makeFormPdf(labels: string[], answers: string[], note: string): Uint8Array {
+  const at = (i: number) => `/Rect [220 ${700 - i * 20} 500 ${718 - i * 20}] /DA (/F1 12 Tf 0 g) /P 3 0 R`;
+  const ids = answers.map((_, i) => `${6 + i} 0 R`).join(' ');
+  return file([
+    '',
+    `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${ids}] /DR << /Font << /F1 5 0 R >> >> >> >>`,
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R /Annots [${ids} ${6 + answers.length} 0 R] >>`,
+    stream(`BT /F1 12 Tf 20 TL 72 704 Td ${labels.map((l) => `(${esc(l)}) Tj T*`).join(' ')} ET`),
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    ...answers.map((a, i) => `<< /Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (campo${i}) /V (${esc(a)}) ${at(i)} >>`),
+    `<< /Type /Annot /Subtype /FreeText /Contents (${esc(note)}) ${at(answers.length)} >>`,
+  ]);
+}
+
 /**
  * A one-page PDF as CV editors write them: a Type0 font (Identity-H, two bytes a character) with a ToUnicode map,
  * so any character works (’, €, «»). No font program: the text is read, not drawn.

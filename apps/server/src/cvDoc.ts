@@ -2,7 +2,8 @@ import { keepIds } from '../../../shared/career.ts';
 import { CV_LIMITS, cleanCv, cvInOrder, emptyCv } from '../../../shared/cv.ts';
 import type { CvDoc, CvForJob } from '../../../shared/types.ts';
 import type { JobRow } from './db.ts';
-import { cvText } from './profiles.ts';
+import { PlainError } from './plainError.ts';
+import { uploadedCvText } from './profiles.ts';
 import { askJson } from './scorer.ts';
 import { clip } from './text.ts';
 import type { Profile } from './types.ts';
@@ -62,12 +63,13 @@ const FILL_SCHEMA = {
  * saved, the person reads and corrects them first. The look (template, colour, photo, language) stays as it was
  */
 export async function cvDocFromCv(profile: Profile, current: CvDoc | null): Promise<CvDoc> {
-  const text = await cvText(profile);
-  if (!text.trim()) throw new Error('Il CV caricato non ha testo leggibile: compila i campi a mano.');
+  const text = await uploadedCvText(profile);
+  if (!text.trim()) throw new PlainError('Il CV caricato non ha testo leggibile: compila i campi a mano.');
   const out = await askJson<Record<string, unknown>>(FILL_SYSTEM, `CV:\n${clip(text, 9000)}`, 'cv_fields', FILL_SCHEMA, 3500, 0);
   const look = current ?? emptyCv();
   const doc = cleanCv({
     ...out, name: current?.name || profile.name, consent: look.consent, template: look.template, accent: look.accent, photo: look.photo, lang: look.lang,
+    updatedAt: look.updatedAt,
   });
   // The pay of «La mia carriera» is kept by the job's id
   return { ...doc, experiences: keepIds(doc.experiences, current?.experiences ?? []) };

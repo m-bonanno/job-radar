@@ -72,7 +72,7 @@ not a public API and may change in any release. The tables below are **generated
 | `DELETE /api/profiles/:id/taste` | — | — | `Taste` | «Ricomincia da zero»: the summary goes and the ratings given so far stop counting (their stars stay) |
 | `GET /api/profiles/:id/has-from-cv` | — | — | `{ found: Requirement[] }` | «Suggerisci dal CV» in «Cosa hai»: the licences and certificates the CVs name, read with fixed rules (no AI) |
 | `GET /api/profiles/:id/cv-doc` | — | — | `{ doc: CvDoc \| null }` | «Il tuo CV» (#264): the CV as fields, null until saved once |
-| `PUT /api/profiles/:id/cv-doc` | — | `CvDoc` | `{ doc: CvDoc }` | Saved as sent (checked and trimmed: shared/cv.ts cleanCv) |
+| `PUT /api/profiles/:id/cv-doc` | — | `CvDoc` | `{ doc: CvDoc; read: boolean }` | Saved as sent (checked and trimmed: shared/cv.ts cleanCv), unless it changed since it was read (updatedAt: 409). `read`: it is the one the AI reads, as no uploaded CV has text |
 | `POST /api/profiles/:id/cv-doc/from-cv` | — | — | `{ doc: CvDoc }` | «Compila dal CV»: the fields filled by the profile's AI from the uploaded CV, not saved (can take a minute) |
 | `GET /api/profiles/:id/career` | — | — | `{ career: Career; jobs: CvExperience[]; localAi: boolean }` | «La mia carriera» (#338): the pay as the person wrote it, and the jobs of «Il tuo CV», those hidden in it too |
 | `PUT /api/profiles/:id/career` | — | `Career` | `{ career: Career }` | Saved as sent, unless it changed since it was read (updatedAt: 409): a pay that doesn't fit is left out (shared/career.ts cleanCareer), and each has its job's name |

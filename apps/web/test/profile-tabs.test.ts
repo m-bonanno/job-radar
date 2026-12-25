@@ -70,7 +70,7 @@ describe('the index of Profilo', () => {
     assert.equal($('[data-tab]:not([hidden])').attr('data-tab'), 'cerca');
     assert.equal($('.manage-back').length, 0);
     // What is missing is told before opening anything
-    assert.match($('[data-subject="chi-sei"]').text(), /^Chi sei\s*Manca il CV$/);
+    assert.match($('[data-subject="chi-sei"]').text(), /^Chi sei\s*Nessun CV caricato$/);
   });
 
   it('comes first on a phone, then one part at a time with the way back; what is typed stays in the hidden ones', async () => {
@@ -98,7 +98,7 @@ describe('how each part is going', () => {
       avvisi: 'good: Su Telegram', ai: ": L'AI di questo computer",
     });
     assert.deepEqual(lines(profile({ exclude: { keywords: [] } })), {
-      cerca: 'good: 1 ricerca', escludi: ': Nessuna parola', dove: ": Manca l'indirizzo di casa", 'chi-sei': 'mid: Manca il CV',
+      cerca: 'good: 1 ricerca', escludi: ': Nessuna parola', dove: ": Manca l'indirizzo di casa", 'chi-sei': 'mid: Nessun CV caricato',
       avvisi: ': Spenti', ai: ": L'AI di questo computer",
     });
   });
@@ -127,7 +127,7 @@ describe('how each part is going', () => {
     const waiting = lines(profile(), { cloud: undefined, telegram: undefined });
     assert.equal(waiting.avvisi, null);
     assert.equal(waiting.ai, null);
-    assert.equal(waiting['chi-sei'], 'mid: Manca il CV');
+    assert.equal(waiting['chi-sei'], 'mid: Nessun CV caricato');
     const edited = lines(profile(), { edited: ['chi-sei', 'avvisi'] });
     assert.equal(edited['chi-sei'], 'mid: Modifiche non salvate');
     assert.equal(edited.avvisi, 'mid: Modifiche non salvate');

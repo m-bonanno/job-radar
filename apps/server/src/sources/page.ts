@@ -55,13 +55,14 @@ function place(loc: unknown): string | undefined {
 function salary(v: unknown): string | undefined {
   const s = v as Json | undefined;
   const value = s?.value as Json | number | undefined;
-  if (typeof value === 'number') return `${value} ${str(s?.currency) ?? '€'}`;
+  const currency = str(s?.currency)?.replace(/^EUR$/i, '€') ?? '€';
+  if (typeof value === 'number') return `${value} ${currency}`;
   if (!value) return undefined;
   const min = value.minValue ?? value.value;
   const max = value.maxValue;
   const unit = ({ HOUR: 'ora', DAY: 'giorno', WEEK: 'settimana', MONTH: 'mese', YEAR: 'anno' } as Record<string, string>)[String(value.unitText ?? '')];
   if (min === undefined) return undefined;
-  return `${min}${max !== undefined && max !== min ? ` - ${max}` : ''} €${unit ? `/${unit}` : ''}`;
+  return `${min}${max !== undefined && max !== min ? ` - ${max}` : ''} ${currency}${unit ? `/${unit}` : ''}`;
 }
 
 /** schema.org employment types, as a posting says them in Italian (other values are kept as written) */

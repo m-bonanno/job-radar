@@ -12,7 +12,7 @@ import { startHealth } from './health.ts';
 import { log, logError } from './log.ts';
 import { llmOrigin, llmServer, ollamaModels } from './llmServer.ts';
 import { startOwnAi } from './models.ts';
-import { pushActivity, refilterMatches, requeueUnnamed, runScorer, scorerState, startPolling, startPruning, wakeScorer } from './pipeline.ts';
+import { pushActivity, refilterMatches, requeueMissing, requeueUnnamed, runScorer, scorerState, startPolling, startPruning, wakeScorer } from './pipeline.ts';
 import { importProfileFiles } from './profileImport.ts';
 import { listProfiles } from './profiles.ts';
 import { llmIdle } from './scorer.ts';
@@ -98,6 +98,7 @@ startTransitFeeds(pushActivity);
 // The rules may have changed with this version: apply them to the jobs already found
 whenRoom(() => listProfiles().forEach((profile) => {
   refilterMatches(profile);
+  requeueMissing(profile);
   requeueUnnamed(profile);
 }));
 void runScorer();

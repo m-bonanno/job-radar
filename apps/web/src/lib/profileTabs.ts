@@ -104,7 +104,7 @@ export function profileIndex(saved: Profile, { edited, cloud, noAi, telegram }: 
     dove: home?.address && home.lat === undefined ? { tone: 'bad', text: 'Indirizzo di casa non trovato' }
       : saved.travel?.remoteOnly ? { tone: 'good', text: 'Solo da remoto' }
         : home?.address ? { tone: 'good', text: `${location.searchWhere}, entro ${location.radiusKm} km` } : { tone: '', text: "Manca l'indirizzo di casa" },
-    'chi-sei': cvFiles.length ? { tone: 'good', text: cvFiles.length === 1 ? 'CV caricato' : `${cvFiles.length} CV caricati` } : { tone: 'mid', text: 'Manca il CV' },
+    'chi-sei': cvFiles.length ? { tone: 'good', text: cvFiles.length === 1 ? 'CV caricato' : `${cvFiles.length} CV caricati` } : { tone: 'mid', text: 'Nessun CV caricato' },
     avvisi: telegram === undefined ? undefined
       : !notify.telegram ? { tone: '', text: 'Spenti' }
         : telegram ? { tone: 'good', text: 'Su Telegram' } : { tone: 'mid', text: 'Telegram non collegato' },

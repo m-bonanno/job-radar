@@ -20,7 +20,8 @@ import { cleanJpeg } from '../photo.ts';
 import { failure } from '../plainError.ts';
 import { notifyKey, pollForNewProfile, refilterMatches, restartRound, sources, triggerPoll, wakeScorer } from '../pipeline.ts';
 import {
-  addCv, createProfile, cvChars, cvPictures, cvText, deleteProfile, getProfile, listProfiles, moveTown, removeCv, saveProfile, validateProfile,
+  addCv, createProfile, cvChars, cvPictures, cvText, deleteProfile, getProfile, listProfiles, moveTown, removeCv, saveProfile, uploadedCvText,
+  validateProfile,
 } from '../profiles.ts';
 import { aiNotReady, aiReadyFor, withoutAi, withProfileLlm } from '../scorer.ts';
 import { relearnChanged, resetTasteByUser, saveTasteByUser, tasteInput, tasteView } from '../taste.ts';
@@ -192,9 +193,15 @@ export function profileRoutes(app: FastifyInstance): void {
   app.put<ServerRoute<'PUT /api/profiles/:id/cv-doc'>>('/api/profiles/:id/cv-doc', async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
-    const doc = { ...cleanCv(req.body), updatedAt: new Date().toISOString() };
+    const sent = cleanCv(req.body);
+    // The whole of it is saved: from a page opened before another one saved, what was added there would be lost
+    if (sent.updatedAt !== (cvDocOf(profile.id)?.updatedAt ?? '')) {
+      return reply.code(409).send({ error: 'Il CV è cambiato in un\'altra finestra o su un altro dispositivo. Copia quello che hai scritto qui, ricarica la pagina e riprova.' });
+    }
+    const doc = { ...sent, updatedAt: new Date().toISOString() };
     saveCvDoc(profile.id, doc);
-    return { doc };
+    // (saved, also when an uploaded one can't be opened)
+    return { doc, read: !(await uploadedCvText(profile).catch(() => 'not read')) };
   });
 
   // «Compila dal CV» / «Riprendi i testi dal CV originale»: the profile's AI reads the uploaded CV into the fields
@@ -215,7 +222,7 @@ export function profileRoutes(app: FastifyInstance): void {
   app.get<ServerRoute<'GET /api/profiles/:id/has-from-cv'>>('/api/profiles/:id/has-from-cv', async (req, reply) => {
     const profile = getProfile(req.params.id);
     if (!profile) return reply.code(404).send({ error: 'Profilo non trovato.' });
-    const found = requirementsOf(await cvText(profile)).map((a) => a.id);
+    const found = requirementsOf(await cvText(profile), true).map((a) => a.id);
     return { found: found.filter((id) => requirementInfo(id).group !== 'disponibilita') };
   });
 

@@ -17,7 +17,7 @@ export interface OnboardingState {
   ollamaOff?: 'install' | 'open';
   /** At least one job source is on */
   source: boolean;
-  /** The profile has a CV */
+  /** The profile has a CV, uploaded or written in «Il tuo CV» */
   cv: boolean;
   /** The profile has a home address */
   home: boolean;
@@ -123,7 +123,7 @@ export function onboardingSteps(s: OnboardingState, manage = true): Step[] {
   const steps: Record<StepId, Step> = {
     cv: {
       id: 'cv', done: s.cv, optional: false, tab: 'profile', section: 'curriculum', guide: true, text: 'Carica il CV',
-      hint: "L'AI lo legge per capire quanto ogni annuncio è adatto. È in Profilo → Chi sei.",
+      hint: "L'AI lo legge per capire quanto ogni annuncio è adatto. Se non ne hai uno, scrivilo in «Il tuo CV». È in Profilo → Chi sei.",
     },
     model: { id: 'model', optional: false, tab: 'settings', section: 'modello', guide: true, ...modelStep(s) },
     source: {

@@ -88,7 +88,10 @@ export function demoServer(recording: Recording, posting: string, now = Date.now
       answers['/api/profiles/demo/career'] = { ...recorded<object>('/api/profiles/demo/career'), career };
       return { career };
     },
-    'PUT /api/profiles/:id/cv-doc': ({ body }) => (answers['/api/profiles/demo/cv-doc'] = { doc: body }),
+    'PUT /api/profiles/:id/cv-doc': ({ body }) => {
+      answers['/api/profiles/demo/cv-doc'] = { doc: body };
+      return { doc: body, read: false };
+    },
     'POST /api/notifications/read': () => (answers['/api/notifications'] = {
       items: recorded<NotificationList>('/api/notifications').items.map((n) => ({ ...n, read: true })), unread: 0,
     }),
