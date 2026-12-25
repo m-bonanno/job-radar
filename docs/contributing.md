@@ -83,8 +83,9 @@ project's page](https://m-bonanno.github.io/job-radar/). The app shows the lates
 - The page alone: Actions → Project page → «Run workflow» on `main`.
 - If the run stops before the installers are attached, the release stays a draft, which only maintainers see: run the
   failed jobs again.
-- The installers are signed with the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets;
-  the public half is in `apps/desktop/src-tauri/tauri.conf.json`.
+- The installers are signed with the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets, in
+  the job that attaches them; the public half is in `apps/desktop/src-tauri/tauri.conf.json`. A file it can't sign
+  stops the job: the release stays a draft.
 - `main` takes only pull requests whose checks pass and that the maintainer approved (#146). The maintainer's own,
   which nobody else can approve, are merged with `gh pr merge <n> --squash --admin` once the checks pass.
 

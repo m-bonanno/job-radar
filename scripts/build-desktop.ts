@@ -2,14 +2,14 @@
 // resources, the Node that runs this script copied beside the app as its server's Node (it must be an official build of
 // Node 24.7 or later: setup-node in CI, or nodejs.org), llama.cpp's llama-server for its AI (downloaded once, checked),
 // then `tauri build` with the release's version. The installers
-// end up in apps/desktop/src-tauri/target/release/bundle. With the project's signing key (TAURI_SIGNING_PRIVATE_KEY and
-// its password, a release in CI) the packages that «Aggiorna ora» installs are made and signed too: each installer's
-// .sig, and the Mac's .app.tar.gz. Needs Rust and the Tauri CLI (npm ci --prefix apps/desktop); on Linux also the
-// libraries in docs/install.md.
+// end up in apps/desktop/src-tauri/target/release/bundle, with the Mac's .app.tar.gz that «Aggiorna ora» installs there.
+// A release's packages are signed by the job that attaches them (desktop.yml).
+// Needs Rust and the Tauri CLI (npm ci --prefix apps/desktop); on Linux also the libraries in docs/install.md.
 //   npm run build:desktop [-- <tauri build options, e.g. --bundles deb --debug>]
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { releaseVersion } from './release-version.ts';
 
@@ -123,10 +123,17 @@ const bundles = join(TAURI, 'target', process.argv.includes('--debug') ? 'debug'
 rmSync(bundles, { recursive: true, force: true });
 
 // The version comes from the release; the rest from tauri.conf.json
-const signed = Boolean(process.env.TAURI_SIGNING_PRIVATE_KEY);
-console.log(signed ? 'Signed for «Aggiorna ora»' : 'Not signed: no TAURI_SIGNING_PRIVATE_KEY, so no packages for «Aggiorna ora»');
-const settings = { version, ...(signed && { bundle: { createUpdaterArtifacts: true } }) };
-run(process.execPath, [cli, 'build', '--config', JSON.stringify(settings), ...process.argv.slice(2)], DESKTOP);
+const settings = { version, bundle: { createUpdaterArtifacts: true } };
+// Tauri makes what «Aggiorna ora» installs only with a key to sign it: one made now and thrown away, no app accepts it
+const keys = mkdtempSync(join(tmpdir(), 'job-radar-key-'));
+try {
+  run(process.execPath, [cli, 'signer', 'generate', '--ci', '--password', 'once', '--write-keys', join(keys, 'once.key')], DESKTOP);
+  run(process.execPath, [cli, 'build', '--config', JSON.stringify(settings), ...process.argv.slice(2)], DESKTOP, {
+    ...process.env, TAURI_SIGNING_PRIVATE_KEY: readFileSync(join(keys, 'once.key'), 'utf8'), TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'once',
+  });
+} finally {
+  rmSync(keys, { recursive: true, force: true });
+}
 
 if (existsSync(bundles)) {
   for (const kind of readdirSync(bundles)) {
