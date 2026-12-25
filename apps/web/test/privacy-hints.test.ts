@@ -26,12 +26,19 @@ describe('the privacy hints', () => {
     }
     assert.match(cvHint('anthropic'), /Il file resta su questo computer/);
     assert.match(cvHint('deepseek'), /DeepSeek \(l'AI di un'azienda cinese, su internet\)/);
-    assert.match(birthYearHint('deepseek'), /A DeepSeek va solo una fascia d'età/);
+    // The CV goes as it is written, and most have the date of birth: no promise that the year stays here
+    assert.match(birthYearHint('deepseek'), /A DeepSeek va solo una fascia d'età, non l'anno, a meno che sia scritto nel CV\.$/);
   });
 
   it('promise nothing about where while the choice is not known yet', () => {
     for (const hint of hints) assert.doesNotMatch(hint(undefined), /computer|Claude|internet/, hint.name);
     assert.equal(cvWhere(undefined), '');
+  });
+
+  it('say what the stars can do: a posting under 50 is folded away, one under the alerts\' minimum is not sent', () => {
+    for (const cloud of [false, 'anthropic', undefined] as const) {
+      assert.match(tasteHint(cloud), /può finire tra i «meno adatti» e non arrivare su Telegram\./);
+    }
   });
 
   it('in the guide: the CV step says where the CV goes, and a profile on the internet has nothing to download', () => {

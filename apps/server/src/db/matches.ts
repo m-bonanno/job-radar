@@ -9,7 +9,6 @@ import { db } from './connection.ts';
 import { forgetPlaceReports } from './placeReports.ts';
 import { forgetRatings } from './ratings.ts';
 import { forgetProfileRows } from './profiles.ts';
-import { profileKeys } from './settings.ts';
 import type { JobRow } from './jobs.ts';
 
 // A job for a profile (a match): its turn in the AI's queue, the score, the user's state, the application,
@@ -440,8 +439,10 @@ export function forgetProfile(target: DatabaseSync, profileId: string): void {
   forgetRatings(target, profileId);
   forgetPlaceReports(target, profileId);
   forgetProfileRows(target, profileId);
-  const setting = target.prepare('DELETE FROM settings WHERE key = ?');
-  for (const key of profileKeys(profileId)) setting.run(key);
+  // Every key that ends with its id: its marks (profileKey) and what its AI spent (aiSpend.ts)
+  target.prepare("DELETE FROM settings WHERE key LIKE '%:' || ?").run(profileId);
+  // The searches of the last runs have its words and towns in them (pipeline.ts): the next run starts over
+  target.prepare("DELETE FROM settings WHERE key LIKE 'poll:sent:%'").run();
 }
 
 /**

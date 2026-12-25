@@ -141,7 +141,7 @@ function Outcome({ ok, children, ...text }: { ok: boolean } & ComponentProps<typ
 }
 
 /**
- * The home address: saved alone, looked up once on OpenStreetMap, and whether it was found; or the home's coordinates,
+ * The home address: saved alone, looked up on OpenStreetMap, and whether it was found; or the home's coordinates,
  * the address then optional and nothing looked up (#286). What is typed and not saved is saved by the guide's «Avanti»
  * too (flush), so it isn't lost
  */

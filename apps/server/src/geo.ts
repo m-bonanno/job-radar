@@ -13,8 +13,8 @@ export { haversineKm };
 // User-Agent, results cached, and periodic background work kept to a few requests a minute. So what
 // the user asks for (the home address, a workplace typed by hand) goes at 1/s, everything done in the
 // background (towns of new postings, workplaces) at most one every 15 s. NOMINATIM_ENABLED=false turns
-// it off; NOMINATIM_URL points to another instance. Privacy: the home address is looked up once, when
-// it is set; its coordinates stay in the profile file and distances are computed here.
+// it off; NOMINATIM_URL points to another instance. Privacy: the home address is looked up when it is
+// set, and at each start until it is found; its coordinates stay here and distances are computed here.
 
 const PLACE_CACHE_DAYS = 90;
 const waitAny = throttle(1100);
@@ -121,7 +121,7 @@ async function findPlace(text: string, priority: MapPriority): Promise<Nominatim
   return towns.find((h) => h.category === 'place') ?? towns[0] ?? first;
 }
 
-/** The home address (asked for once, when it is set). Null when not found; throws when the service is down. */
+/** The home address (asked for by locateHome only). Null when not found; throws when the service is down. */
 export async function geocodeAddress(address: string): Promise<(Coords & { found: string; precision: HomePrecision }) | null> {
   const hit = await findPlace(address, 'user');
   const coords = coordsOf(hit);
@@ -193,11 +193,11 @@ export function describeDistance(d: Distance | null): string {
 // ---- the profile's home ----------------------------------------------------
 
 const HOME_NOT_FOUND = 'Indirizzo non trovato: controlla via e numero civico';
-export const MAPS_DOWN = 'Servizio mappe non raggiungibile: riprovo più tardi';
+export const MAPS_DOWN = osmEnabled() ? 'Servizio mappe non raggiungibile: riprovo più tardi' : 'Le mappe sono spente (NOMINATIM_ENABLED=false)';
 
 /**
  * Give the profile's home its coordinates: the ones already known for the same address,
- * else one lookup of the address (the only time it leaves this machine). Returns a warning
+ * else one lookup of the address (nothing else here sends it). Returns a warning
  * for the UI when the address can't be placed. The same address saved again (with other
  * changes, or by a change that saves at once) is not looked up again, placed or not: an
  * address the lookup couldn't place is tried again only at startup (`initDistances`).

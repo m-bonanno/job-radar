@@ -11,9 +11,9 @@ export type CloudChoice = CloudProvider | false | undefined;
 const named = (p: CloudProvider): string =>
   (p === 'deepseek' ? "DeepSeek (l'AI di un'azienda cinese, su internet)" : "Claude (l'AI di Anthropic, su internet)");
 
-/** The home address: looked up once on OpenStreetMap, then kept with its position in the profile (never sent to the AI) */
-export const HOME_HINT = "L'indirizzo viene cercato una volta sola su OpenStreetMap; indirizzo e posizione restano nel "
-  + 'profilo, su questo computer.';
+/** The home address: looked up on OpenStreetMap until it is found, then kept with its position in the profile (never sent to the AI) */
+export const HOME_HINT = "L'indirizzo viene cercato su OpenStreetMap una volta sola (se non lo trova, di nuovo a ogni avvio); "
+  + 'indirizzo e posizione restano nel profilo, su questo computer.';
 
 /** Where the CV goes, for the guide's CV step (empty while not known) */
 export function cvWhere(cloud: CloudChoice): string {
@@ -31,10 +31,10 @@ export function cvHint(cloud: CloudChoice): string {
   return cloud === false ? `${what} Resta solo su questo computer.` : what;
 }
 
-/** Profilo → «Anno di nascita»: the AI is told an age range, never the year */
+/** Profilo → «Anno di nascita»: the AI is told an age range, not the year; the CV, sent as it is, may say it */
 export function birthYearHint(cloud: CloudChoice): string {
   const what = "Serve per l'apprendistato: si può fare solo fino a 29 anni, a ogni età solo per chi prende la NASpI.";
-  if (cloud) return `${what} A ${PROVIDER[cloud].ai} va solo una fascia d'età, non l'anno.`;
+  if (cloud) return `${what} A ${PROVIDER[cloud].ai} va solo una fascia d'età, non l'anno, a meno che sia scritto nel CV.`;
   return cloud === false ? `${what} Resta su questo computer.` : what;
 }
 
@@ -48,8 +48,9 @@ export function notesHint(cloud: CloudChoice): string {
 /** Profilo → «Cosa l'AI ha imparato dai tuoi voti» */
 export function tasteHint(cloud: CloudChoice): string {
   const what = "Quando dai le stelle a un annuncio («Ti piace?») o premi «Non mi interessa», l'AI impara cosa ti piace e "
-    + 'cosa no, e alza o abbassa i punteggi di qualche punto. Non nasconde mai un annuncio.';
-  if (cloud) return `${what} Voti e riassunto restano su questo computer; per dare i punteggi vanno a ${PROVIDER[cloud].ai}, su internet.`;
+    + 'cosa no, e alza o abbassa i punteggi di qualche punto: un annuncio simile a quelli che non ti piacciono può finire '
+    + 'tra i «meno adatti» e non arrivare su Telegram.';
+  if (cloud) return `${what} Voti e riassunto sono salvati su questo computer; per dare i punteggi vanno anche a ${PROVIDER[cloud].ai}, su internet.`;
   return cloud === false ? `${what} Voti e riassunto restano su questo computer.` : what;
 }
 

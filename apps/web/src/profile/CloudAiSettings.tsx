@@ -164,7 +164,7 @@ export function CloudAiSettings({ profileId, name }: { profileId: string; name: 
                     per questo profilo <Strong>il CV di {name}, le note del profilo e gli annunci vengono mandati{' '}
                     {company.toCompany}</Strong>
                     {provider === 'deepseek' ? ", un'azienda cinese, che li elabora e li conserva " : ", l'azienda che fa Claude, che li elabora "}
-                    {company.servers}.
+                    {company.servers}. Del CV va il testo com&apos;è scritto: anche indirizzo, telefono e data di nascita, se ci sono.
                   </Words>
                   {provider === 'deepseek' && (
                     <Words>

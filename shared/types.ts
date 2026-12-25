@@ -100,8 +100,8 @@ export interface Profile {
   cvFiles: string[];
   notify: Notify;
   /**
-   * Home address, geocoded once by the server (OpenStreetMap). The coordinates stay in the
-   * profile file: distances to jobs are computed locally, never sent anywhere.
+   * Home address, geocoded by the server until it is found (OpenStreetMap). The coordinates stay in the
+   * profile: distances to jobs are computed locally.
    */
   home?: {
     /** As typed; the coordinates ("45.46420, 9.19000") when the person gave only those (`pinHome` in geo.ts) */

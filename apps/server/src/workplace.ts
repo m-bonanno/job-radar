@@ -587,7 +587,7 @@ export async function distancesFor(profileId: string, jobIds: readonly string[])
   }
 }
 
-/** At startup: a home address set by hand in the profile file gets its coordinates once; then distances are brought up to date */
+/** At startup: a home address with no coordinates yet is looked up; then distances are brought up to date */
 export async function initDistances(): Promise<void> {
   for (const { id } of listProfiles()) {
     // Read when its turn comes, and again once the map has answered: meanwhile people change and delete them

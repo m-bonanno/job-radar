@@ -129,6 +129,8 @@ export async function placesAround(town: string, radiusKm: number, lookups: bool
 
 async function lookup(town: string, radius: number, key: string): Promise<CachedAreas> {
   const empty = (note: string): CachedAreas => ({ town, districts: [], towns: [], note });
+  // The town's centre may still be kept from when the maps were on
+  if (!osmEnabled()) return empty('Le mappe sono spente (NOMINATIM_ENABLED=false): scrivi le zone a mano.');
   const centre = await placeCoords(town);
   if (!centre) return empty(`Non trovo "${town}" su OpenStreetMap.`);
   const at = `${centre.lat.toFixed(5)},${centre.lon.toFixed(5)}`;
