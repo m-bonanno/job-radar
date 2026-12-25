@@ -56,8 +56,11 @@ export interface ApiRoutes {
   'GET /api/profiles/:id/has-from-cv': { reply: { found: Requirement[] } };
   /** «Il tuo CV» (#264): the CV as fields, null until saved once */
   'GET /api/profiles/:id/cv-doc': { reply: { doc: CvDoc | null } };
-  /** Saved as sent (checked and trimmed: shared/cv.ts cleanCv) */
-  'PUT /api/profiles/:id/cv-doc': { body: CvDoc; reply: { doc: CvDoc } };
+  /**
+   * Saved as sent (checked and trimmed: shared/cv.ts cleanCv), unless it changed since it was read (updatedAt: 409).
+   * `read`: it is the one the AI reads, as no uploaded CV has text
+   */
+  'PUT /api/profiles/:id/cv-doc': { body: CvDoc; reply: { doc: CvDoc; read: boolean } };
   /** «Compila dal CV»: the fields filled by the profile's AI from the uploaded CV, not saved (can take a minute) */
   'POST /api/profiles/:id/cv-doc/from-cv': { reply: { doc: CvDoc } };
   /** «La mia carriera» (#338): the pay as the person wrote it, and the jobs of «Il tuo CV», those hidden in it too */

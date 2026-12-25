@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { config } from './config.ts';
-import { cvTextOf, db, dropCvTexts, forgetProfileRows, profileRow, profileRows, saveCvText, writeProfileRow, type ProfileRow } from './db.ts';
+import { cvDocOf, cvTextOf, db, dropCvTexts, forgetProfileRows, profileRow, profileRows, saveCvText, writeProfileRow, type ProfileRow } from './db.ts';
+import { cvDocText } from '../../../shared/cv.ts';
 import { REQUIREMENT_IDS, type Requirement } from '../../../shared/requirements.ts';
 import { CV_MAX_BYTES, DEFAULT_COMMUTE, maxBirthYear, parseHHMM, POSTING_LANGUAGES, PROFILE_LIMITS as LIMITS } from '../../../shared/rules.ts';
 import type { Commute, CvPicture, HomePrecision, PostingLanguage, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
@@ -506,8 +507,15 @@ export function moveTown(before: Profile['location'], after: Profile['location']
 
 // ---- CV text -------------------------------------------------------------------
 
-/** Plain text of the profile's CVs, as kept in the database (a CV not read yet is read now) */
+/** What the AI knows of the person's work: the uploaded CVs, or «Il tuo CV» (#264) when they give no text */
 export async function cvText(profile: Profile): Promise<string> {
+  const uploaded = await uploadedCvText(profile);
+  const written = uploaded ? null : cvDocOf(profile.id);
+  return written ? cvDocText(written) : uploaded;
+}
+
+/** Plain text of the profile's uploaded CVs, as kept in the database (a CV not read yet is read now) */
+export async function uploadedCvText(profile: Profile): Promise<string> {
   const parts: string[] = [];
   for (const file of profile.cvFiles) {
     const text = cvTextOf(profile.id, file) ?? (await readCvFile(profile.id, file));

@@ -1,4 +1,4 @@
-import { BENEFITS, CONTRACT_KINDS, LANGUAGE_LEVELS, LANGUAGES, normalizeLevel, WORK_MODES } from '../../../shared/pay.ts';
+import { BENEFITS, CONTRACT_KINDS, LANGUAGE_LEVELS, LANGUAGES, normalizeLevel, PAY_RANGE, WORK_MODES } from '../../../shared/pay.ts';
 import type { JobFacts, Language, LanguageLevel, LanguageNeed, PayAmount } from '../../../shared/types.ts';
 import type { JobRow } from './db.ts';
 import { askJson } from './scorer.ts';
@@ -242,8 +242,6 @@ function employerFacts(raw: Partial<JobFacts>, text: string, company?: string | 
       : null,
   };
 }
-
-const PAY_RANGE = { year: [3000, 200_000], month: [200, 15_000], day: [20, 1000], hour: [4, 200] } as const;
 
 function cleanPay(p: PayAmount | null | undefined): PayAmount | null {
   if (!p || !(p.period in PAY_RANGE)) return null;

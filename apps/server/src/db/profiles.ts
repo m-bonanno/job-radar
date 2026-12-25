@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { db } from './connection.ts';
 import { profileKeys } from './settings.ts';
+import { cleanCv } from '../../../../shared/cv.ts';
 import type { CvDoc } from '../../../../shared/types.ts';
 
 // The profiles (their JSON, validated by ../profiles.ts), the text read from their CVs and the CV as fields (#264). A
@@ -63,8 +64,8 @@ export function cvTextOf(profileId: string, file: string): string | undefined {
 /** «Il tuo CV» (#264): the CV as fields, none until saved once */
 export function cvDocOf(profileId: string): CvDoc | null {
   const row = db.prepare('SELECT doc FROM cv_docs WHERE profile_id = ?').get(profileId) as { doc: string } | undefined;
-  // One saved before there were photos has no `photo`
-  return row ? { photo: false, ...(JSON.parse(row.doc) as Omit<CvDoc, 'photo'> & Partial<CvDoc>) } : null;
+  // Every field, in the order a save answers them: the page compares the two as text
+  return row ? cleanCv(JSON.parse(row.doc)) : null;
 }
 
 export function saveCvDoc(profileId: string, doc: CvDoc): void {

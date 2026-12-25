@@ -35,6 +35,26 @@ describe('requirementsOf (#265)', () => {
     assert.deepEqual(ids('HACCP gradito. Obbligatorio HACCP.'), ['haccp']);
   });
 
+  it('counts OSS, ASA and ADR in the title or where they are asked, not for colleagues and goods; in a CV always', () => {
+    assert.deepEqual(ids('Infermiere/a\nLavorerai in équipe con medici, OSS e ASA.'), []);
+    assert.deepEqual(ids('Impiegato/a in una RSA\nPresenze di OSS e ASA, bolle di trasporto ADR.'), []);
+    assert.deepEqual(ids('Operatrice Socio Sanitaria'), ['oss']);
+    assert.deepEqual(ids('Assistenza in RSA\nRichiesto attestato OSS.'), ['oss']);
+    assert.deepEqual(ids('Autista\nPatente CE, CQC e ADR.'), ['patente-ce', 'cqc', 'adr']);
+    // Asked in plain words, as an item of a list, or in a title of more than one phrase
+    for (const text of ['Assistente\nCerchiamo OSS per una RSA', 'Assistente\nSi ricercano urgentemente OSS', 'Assistente\nRequisiti: OSS', 'Assistente\nFigura: OSS',
+      'Assistente\nRequisiti\n- turni\n- OSS', 'Rif. 123. OSS per RSA', 'RSA • OSS', 'Coop. sociale cerca OSS', 'Operatore/trice socio-sanitario/a', 'OSS con conoscenza dell\'inglese']) {
+      assert.ok(ids(text).includes('oss'), text);
+    }
+    for (const text of ['ADR obbligatorio', 'Attestato ADR', 'Requisiti\n- Patente CE\n- CQC\n- ADR']) assert.ok(ids(`Autista\n${text}`).includes('adr'), text);
+    // Named beside the same words: colleagues, goods, courses, the employer
+    for (const text of ['Infermiere/a\nRichiesta capacità di coordinare gli OSS', 'Impiegato/a\nRichiesta conoscenza della normativa ADR', 'Docente corsi OSS',
+      'Segretario/a\nEnte che organizza corsi OSS cerca segretario/a', 'Impiegato/a\nAzienda di trasporti ADR cerca impiegato/a']) {
+      assert.deepEqual(ids(text), [], text);
+    }
+    assert.deepEqual(requirementsOf('Alex Prova\nOSS in RSA dal 2019', true).map((a) => a.id), ['oss']);
+  });
+
   it('finds nothing in a posting that asks nothing of the kind, and in no text', () => {
     assert.deepEqual(ids('Segretario/a per studio dentistico, ottimo uso del pc, inglese buono.'), []);
     assert.deepEqual(requirementsOf(null), []);
@@ -46,6 +66,26 @@ describe('haveIt and missingBlocking (#265)', () => {
     assert.equal(haveIt('patente-c', ['patente-ce']), true);
     assert.equal(haveIt('patente-b', ['patente-d']), true);
     assert.equal(haveIt('patente-ce', ['patente-c']), false);
+  });
+
+  it('takes either of two named together, and what is only welcome in other words too', () => {
+    for (const has of ['oss', 'asa'] as const) assert.equal(missingBlocking('ASA/OSS per RSA', [has]), null, has);
+    assert.equal(missingBlocking('ASA/OSS per RSA', ['patente-b']), 'asa');
+    assert.equal(missingBlocking('Autista patente C/CE', ['patente-c']), null);
+    for (const text of ['Il possesso della patente C sarà valutato positivamente', 'Patente B, meglio se con patente C', 'La patente C è titolo di preferenza']) {
+      assert.equal(missingBlocking(text, ['patente-b']), null, text);
+    }
+    // ASA named elsewhere takes nothing from the OSS that is asked
+    for (const text of ['OSS per RSA\nGradita anche la qualifica ASA', 'Assistente\nSi richiede la qualifica OSS. La qualifica ASA non basta.']) {
+      assert.equal(missingBlocking(text, ['asa']), 'oss', text);
+    }
+  });
+
+  it('still asks for the licence beside words on the experience, or on who is preferred', () => {
+    for (const text of ['Richiesta patente C. Meglio se con esperienza.', 'Patente C e CQC (meglio se con esperienza)', 'Richiesta patente C. Esperienza non indispensabile.',
+      'Patente C (esperienza nel ruolo valutata positivamente)', 'Patente C con preferenza per chi abita in zona', 'Richiesta patente C. Gradita la disponibilità ai turni.']) {
+      assert.equal(missingBlocking(text, ['patente-b']), 'patente-c', text);
+    }
   });
 
   it('names the first must-have the profile lacks, only when the profile said what it has', () => {

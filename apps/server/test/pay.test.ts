@@ -29,6 +29,26 @@ describe('parsePay', () => {
     assert.equal(parsePay('1.300 €')?.period, 'month');
   });
 
+  it('reads cents after a dot, both ends of «20-25k», and not «14 mensilità» or «40 ore» as pay', () => {
+    const read = (text: string) => {
+      const p = parsePay(text);
+      return p && [Math.round(p.min * 100) / 100, Math.round(p.max * 100) / 100, p.period];
+    };
+    for (const [text, expected] of [
+      ['9.28 - 10.45 €/ora', [9.28, 10.45, 'hour']], ['9.5 €/ora', [9.5, 9.5, 'hour']], ['1300.00 €', [1300, 1300, 'month']],
+      ['RAL 20-25k', [20_000, 25_000, 'year']], ['30-35 mila euro', [30_000, 35_000, 'year']], ['25mila euro', [25_000, 25_000, 'year']],
+      ['1.300 € x 14 mensilità', [1300, 1300, 'month']], ['RAL 22.000-26.000 €, 14 mensilità', [22_000, 26_000, 'year']],
+      ['1.200 € netti al mese per 40 ore settimanali', [1200, 1200, 'month']], ['20 ore/settimana, 700 € al mese', [700, 700, 'month']],
+      ['400 €/settimana', [400, 400, 'week']], ['1.400 €/mese, settimana corta', [1400, 1400, 'month']],
+      ['700 € al mese, 4 ore al giorno', [700, 700, 'month']], ['€ 10 h', [10, 10, 'hour']], ['25.000 - 30k', [25_000, 30_000, 'year']],
+      ['1.500 € negozio in franchising', [1500, 1500, 'month']],
+      // Low, but a pay all the same: the card warns of it
+      ['3,50 €/ora', [3.5, 3.5, 'hour']], ['150 € al mese', [150, 150, 'month']],
+      // Another currency, and figures no pay has: nothing, rather than a wrong pay
+      ['60000 - 70000 CHF/anno', null], ['8 - 1500 € al mese', null],
+    ] as const) assert.deepEqual(read(text), expected, text);
+  });
+
   it('returns null without numbers', () => {
     assert.equal(parsePay('da definire'), null);
     assert.equal(parsePay(null), null);
@@ -50,6 +70,16 @@ describe('payView', () => {
     assert.match(v!.detail, /Su un anno, con 14 mensilità: circa 20\.300–32\.200 € lordi\.$/);
   });
 
+  it('shows a weekly pay as the posting writes it, with the year it comes to', () => {
+    const v = payView({ salary: '400 € lordi a settimana', facts: null, roles: ['Commesso/a'] });
+    assert.deepEqual([v?.label, v?.ral], ['400 €/settimana lordi', [20_800, 20_800]]);
+    assert.match(v!.detail, /^Indicato nell'annuncio: 400 € lordi a settimana\. Su un anno, con 52 settimane: circa 20\.800 € lordi\.$/);
+    assert.equal(v?.belowMinimum, undefined);
+    assert.match(belowMinimum({ salary: '250 € lordi a settimana', facts: null, roles: ['Commesso/a'] }) ?? '', /offre 250 € lordi a settimana, ma il minimo .* a settimana a tempo pieno/);
+    // 1.733 a month, 20.800 a year
+    assert.equal(writtenNetMonthly({ salary: '400 € netti a settimana', facts: null, roles: [] }), 1733);
+  });
+
   it('has no yearly figure for net pay', () => {
     assert.equal(payView({ salary: '1.500 € netti al mese', facts: null, roles: [] })?.ral, null);
   });
@@ -65,6 +95,17 @@ describe('payView', () => {
     const full = payView({ salary: null, facts: facts({ ccnl: 'CCNL Commercio', level: 4 }), roles: [] });
     assert.equal(part!.ral![0] * 2, full!.ral![0]);
     assert.match(payView({ salary: null, partTime: true, facts: null, roles: ['Commesso/a'] })!.label, /tempo pieno/);
+  });
+
+  it('gives no month and no year for a part-time without its hours, unless the posting writes them', () => {
+    const view = (salary: string | null, weeklyHours: number | null = null) =>
+      payView({ salary, partTime: true, facts: facts({ weeklyHours }), roles: ['Commesso/a'] })!;
+    for (const salary of [null, '9 €/ora', '70 €/giorno']) {
+      assert.deepEqual([view(salary).netMonthly, view(salary).ral], [null, null], String(salary));
+      assert.doesNotMatch(view(salary).detail, /40 ore/);
+      assert.ok(view(salary, 20).netMonthly![0] < 1000, `${salary}, 20 hours`);
+    }
+    for (const salary of ['800 €/mese', '12.000 €/anno']) assert.ok(view(salary).netMonthly, salary);
   });
 
   it("doesn't estimate without a known level, or under a contract without a table", () => {
@@ -184,6 +225,11 @@ describe('belowMinimum (#266)', () => {
       assert.equal(belowMinimum(job('500 € al mese', { ccnl: 'Commercio', contract })), undefined, contract);
     }
     for (const ccnl of ['CCNL Chimico', 'CCNL AGIDAE']) assert.equal(belowMinimum(job('500 € al mese', { ccnl }, ['Segretario/a'])), undefined, ccnl);
+    // A small firms' agreement isn't the big industry's: it has a minimum of its own
+    assert.match(belowMinimum(job('1.500 € lordi al mese', { ccnl: 'Metalmeccanico industria' }, [])) ?? '', /1\.785 €/);
+    for (const ccnl of ['Metalmeccanica Artigianato', 'Metalmeccanica Piccola Industria', 'Metalmeccanica Confapi', 'Metalmeccanici PMI', 'Pulizie artigianato']) {
+      assert.equal(belowMinimum(job('500 € lordi al mese', { ccnl }, [])), undefined, ccnl);
+    }
     assert.equal(belowMinimum(job(null, { ccnl: 'Commercio' })), undefined);
     // 1.400 against the lowest level's 1.420: within the margin
     assert.equal(belowMinimum(job('1.400 € lordi al mese', { ccnl: 'Commercio', level: '7' })), undefined);

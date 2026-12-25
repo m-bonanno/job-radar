@@ -120,7 +120,10 @@ const CCNL: CcnlTable[] = [
   },
 ];
 
-export const ccnlOf = (name: string | null | undefined) => (name ? CCNL.find((c) => c.match.test(name)) : undefined);
+/** The agreements of small firms («Metalmeccanica Artigianato», «… Piccola industria Confapi») have tables of their own, not here */
+const SMALL_FIRMS = /artigian|piccol|confapi|\bpmi\b/i;
+export const ccnlOf = (name: string | null | undefined) =>
+  (name && !SMALL_FIRMS.test(name) ? CCNL.find((c) => c.match.test(name)) : undefined);
 
 /** Words that name no contract by themselves: «CCNL del settore», «contratto nazionale vigente», the AI's «non specificato» */
 const GENERIC_CCNL = new Set(['ccnl', 'contratto', 'collettivo', 'nazionale', 'di', 'del', 'della', 'lavoro', 'categoria', 'settore',
@@ -160,21 +163,35 @@ const PERIOD_WORDS: [PayPeriod, RegExp][] = [
   ['year', /ann[uo]|annual|\bral\b/i],
 ];
 
-/** Euro amounts in a free-text salary ("1.200 - 1.600 €/mese", "12 €/ora", "RAL 25k") */
-export function parsePay(text: string | null | undefined): PayAmount | null {
-  if (!text) return null;
+/** The figures a pay can have, in euro: outside them it is a misread (turnover, a phone number, «ticket 8 €»…) */
+export const PAY_RANGE: Record<PayPeriod, readonly [number, number]> = {
+  year: [3000, 200_000], month: [200, 15_000], week: [50, 4000], day: [20, 1000], hour: [4, 200],
+};
+
+/** Euro amounts in a free-text salary ("1.200 - 1.600 €/mese", "9.50 €/ora", "RAL 20-25k"); null when it can't be told */
+export function parsePay(salary: string | null | undefined): PayAmount | null {
+  if (!salary || /\b(?:CHF|USD|GBP|franchi)\b|[$£]/i.test(salary)) return null;
+  const text = salary
+    // «14 mensilità», «40 ore settimanali», «4 ore al giorno»: figures that are no pay (but «€ 10 h» is one)
+    .replace(/(?<!(?:^|[^\d\s])\s*(?:€|euro)\s*|[\d.,])\b\d+(?:[.,]\d+)?\s*(?:mensilit\S*|(?:h|ore)\b(?:[^\d€]{0,8}(?:settiman|giorn)\S*)?)/gi, ' ')
+    // «20-25k»: both ends
+    .replace(/(?<![\d.])(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:-|–|\/|a)\s*(?=\d+(?:,\d+)?\s*(?:k|mila)\b)/gi, '$1k-');
   const values: number[] = [];
-  for (const m of text.matchAll(/(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,(\d{1,2}))?\s*(k\b)?/gi)) {
+  for (const m of text.matchAll(/(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[.,](\d{1,2})(?!\d))?\s*(k\b|mila\b)?/gi)) {
     let v = Number(m[1]!.replace(/[.\s]/g, '')) + (m[2] ? Number(`0.${m[2]}`) : 0);
     if (m[3]) v *= 1000;
     if (v > 0) values.push(v);
   }
   if (!values.length) return null;
+  // «400 € a settimana», not «1.400 €, settimana corta»
+  const weekly = /(?:\d|€|euro|lord\w*|nett\w*)\s*(?:\/|a|alla|la|per|ogni)?\s*settiman\w*(?!\w|\s+(?:cort|lung|lavorativ))/i.test(text);
   const min = Math.min(...values.slice(0, 2));
   const max = Math.max(...values.slice(0, 2));
-  const period = PERIOD_WORDS.find(([, re]) => re.test(text))?.[0]
+  const period = weekly ? 'week' : PERIOD_WORDS.find(([, re]) => re.test(text))?.[0]
     // No unit: guess from the size
     ?? (max >= 8000 ? 'year' : max >= 400 ? 'month' : max >= 40 ? 'day' : 'hour');
+  // One low pay is read: the card warns of it («sotto il minimo»). Low beside one much higher, it is something else
+  if ((min < PAY_RANGE[period][0] && max > 5 * min) || max > PAY_RANGE[period][1]) return null;
   const net = /nett/i.test(text) ? true : /lord|\bral\b/i.test(text) ? false : null;
   return { min, max, period, net };
 }
@@ -192,8 +209,8 @@ function range(min: number, max: number, fmt: (n: number) => string): string {
   return a === b ? a : `${a}–${b}`;
 }
 
-const PERIOD_UNIT: Record<PayPeriod, string> = { year: 'anno', month: 'mese', day: 'giorno', hour: 'ora' };
-const PER_PERIOD: Record<PayPeriod, string> = { year: "all'anno", month: 'al mese', day: 'al giorno', hour: "all'ora" };
+const PERIOD_UNIT: Record<PayPeriod, string> = { year: 'anno', month: 'mese', week: 'settimana', day: 'giorno', hour: 'ora' };
+const PER_PERIOD: Record<PayPeriod, string> = { year: "all'anno", month: 'al mese', week: 'a settimana', day: 'al giorno', hour: "all'ora" };
 
 // ---- Estimated take-home pay (netto in busta paga) ------------------------------------------------
 
@@ -278,7 +295,7 @@ export interface PayInput {
 /**
  * One number to sort jobs by pay: the middle of the yearly gross range the card shows (written or estimated from
  * the CCNL, so the order is the one the figures on the cards suggest); null when there is no yearly figure
- * (no pay, or net pay that can't be turned into a gross one)
+ * (no pay, net pay that can't be turned into a gross one, or a part-time without its hours)
  */
 export const payRank = (pay: Pick<PayView, 'ral'> | null): number | null => (pay?.ral ? (pay.ral[0] + pay.ral[1]) / 2 : null);
 
@@ -292,10 +309,14 @@ const hoursOf = (facts: JobFacts | null): number | null =>
 const isPartTime = (job: PayInput, hours: number | null): boolean => Boolean(job.partTime || (hours !== null && hours < FULL_TIME_HOURS)
   || /part[\s-]?time/i.test(`${job.contract ?? ''} ${job.title ?? ''}`));
 
+/** A part-time without its hours whose pay counts a full week (an estimate, a pay by the day or the hour): no yearly figure */
+const countsFullWeek = (job: PayInput, hours: number | null, pay: PayAmount | null): boolean =>
+  !hours && isPartTime(job, hours) && (!pay || pay.period === 'day' || pay.period === 'hour');
+
 /** How many times a year a pay comes, by what it is for */
 function timesAYear(payments: number, hours: number | null): Record<PayPeriod, number> {
   const weekly = hours ?? FULL_TIME_HOURS;
-  return { year: 1, month: payments, day: 5 * 52 * (weekly / FULL_TIME_HOURS), hour: weekly * 52 };
+  return { year: 1, month: payments, week: 52, day: 5 * 52 * (weekly / FULL_TIME_HOURS), hour: weekly * 52 };
 }
 
 /** Contracts the CCNL minimum doesn't apply to as it is: a traineeship's allowance, an apprentice's share, self-employment */
@@ -340,7 +361,8 @@ export function belowMinimum(job: PayInput): string | undefined {
 
   const share = pay.period === 'hour' ? 1 : (hours ?? FULL_TIME_HOURS) / FULL_TIME_HOURS;
   const perUnit: Record<PayPeriod, number> = {
-    year: monthly * table.payments * share, month: monthly * share, day: (monthly / DAYS_A_MONTH) * share, hour: monthly / HOURS_A_MONTH,
+    year: monthly * table.payments * share, month: monthly * share, week: monthly * share * 12 / 52,
+    day: (monthly / DAYS_A_MONTH) * share, hour: monthly / HOURS_A_MONTH,
   };
   const gross = perUnit[pay.period];
   const yearly = monthly * table.payments * share;
@@ -370,7 +392,8 @@ export function writtenNetMonthly(job: PayInput): number | null {
   const payments = ccnlOf(facts?.ccnl)?.payments ?? DEFAULT_PAYMENTS;
   const hours = hoursOf(facts) ?? FULL_TIME_HOURS;
   const monthly: Record<PayPeriod, number> = {
-    year: pay.max / payments, month: pay.max, day: pay.max * DAYS_A_MONTH * (hours / FULL_TIME_HOURS), hour: pay.max * hours * 52 / 12,
+    year: pay.max / payments, month: pay.max, week: pay.max * 52 / 12, day: pay.max * DAYS_A_MONTH * (hours / FULL_TIME_HOURS),
+    hour: pay.max * hours * 52 / 12,
   };
   if (pay.net !== false) return Math.round(monthly[pay.period]);
   const ral = pay.period === 'year' ? pay.max : pay.period === 'month' ? pay.max * payments : monthly[pay.period] * 12;
@@ -398,8 +421,9 @@ export function payView(job: PayInput): PayView | null {
 
   const apprentice = facts?.contract === 'apprendistato';
   const pay = writtenPay(job);
+  const unknown = countsFullWeek(job, hours, pay);
   if (pay) {
-    const view = withNet(postedPay(pay, payments, hours), payments, apprentice, pay.net === null && pay.period !== 'year');
+    const view = withNet(postedPay(pay, payments, hours, unknown), payments, apprentice, pay.net === null && pay.period !== 'year');
     const below = belowMinimum(job);
     return below ? { ...view, belowMinimum: below } : view;
   }
@@ -439,7 +463,7 @@ export function payView(job: PayInput): PayView | null {
       + `per il ${levelName(level)} (${why})${time}, ${table.payments} mensilità (tabelle da ${step.label}), `
       + `cioè circa ${euro(monthly * share)} € lordi al mese.`,
     estimated: true,
-    ral: [Math.round(ral), Math.round(ral)],
+    ral: unknown ? null : [Math.round(ral), Math.round(ral)],
   }, table.payments, apprentice, false);
 }
 
@@ -463,7 +487,7 @@ export function yearlyOffer(job: PayInput & { pay: PayView | null }): YearlyOffe
   const pay = writtenPay(job);
   const hours = hoursOf(job.facts);
   const partTime = isPartTime(job, hours);
-  if (!job.pay || (partTime && !hours && (!pay || pay.period === 'day' || pay.period === 'hour'))) return null;
+  if (!job.pay || countsFullWeek(job, hours, pay)) return null;
   const times = timesAYear(ccnlOf(job.facts?.ccnl)?.payments ?? DEFAULT_PAYMENTS, hours);
   const apprentice = job.facts?.contract === 'apprendistato';
   const net = pay?.net ? [pay.min, pay.max].map((n) => n * times[pay.period]) : job.pay.ral?.map((r) => netYearly(r, apprentice));
@@ -472,7 +496,7 @@ export function yearlyOffer(job: PayInput & { pay: PayView | null }): YearlyOffe
   return { net: net as [number, number], hours, partTime, unsaid, estimated: job.pay.estimated || unsaid };
 }
 
-function postedPay(pay: PayAmount, payments: number, hours: number | null): Omit<PayView, 'netMonthly' | 'netDetail'> {
+function postedPay(pay: PayAmount, payments: number, hours: number | null, hoursUnknown: boolean): Omit<PayView, 'netMonthly' | 'netDetail'> {
   const weekly = hours ?? FULL_TIME_HOURS;
   const perYear = timesAYear(payments, hours);
   const yearly: [number, number] = [Math.round(pay.min * perYear[pay.period]), Math.round(pay.max * perYear[pay.period])];
@@ -488,18 +512,20 @@ function postedPay(pay: PayAmount, payments: number, hours: number | null): Omit
   }
   const assumptions = {
     month: `${payments} mensilità`,
+    week: '52 settimane',
     day: `5 giorni a settimana${hours ? `, ${hours} ore` : ''}`,
     hour: `${weekly} ore a settimana`,
   }[pay.period];
   const asRal = pay.net === true
     ? ' Sono netti: la RAL (lorda) è più alta.'
+    : hoursUnknown ? ' È un part-time e l\'annuncio non dice di quante ore: il mese e l\'anno dipendono da quelle.'
     : ` Su un anno, con ${assumptions}: circa ${yearlyText(yearly, false)} € lordi`
       + `${pay.net === null ? ' (se le cifre sono lorde: l\'annuncio non dice se sono nette)' : ''}.`;
   return {
     label: `${range(pay.min, pay.max, euro)} €/${PERIOD_UNIT[pay.period]}${kind}`,
     detail: `Indicato nell'annuncio: ${range(pay.min, pay.max, euro)} €${kind} ${PER_PERIOD[pay.period]}.${asRal}`,
     estimated: false,
-    ral: pay.net === true ? null : yearly,
+    ral: pay.net === true || hoursUnknown ? null : yearly,
   };
 }
 

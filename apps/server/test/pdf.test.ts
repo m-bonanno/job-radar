@@ -9,7 +9,7 @@ import { describe, it } from 'node:test';
 const { pdfPictures, pdfText } = await import('../src/pdf.ts');
 const { cvTextFromFile } = await import('../src/profiles.ts');
 const { config } = await import('../src/config.ts');
-const { likeAPhoto, makeBusyPdf, makeInflatePdf, makePdf, makePicturePdf, makeUnicodePdf } = await import('./pdfs.ts');
+const { likeAPhoto, makeBusyPdf, makeFormPdf, makeInflatePdf, makePdf, makePicturePdf, makeUnicodePdf } = await import('./pdfs.ts');
 const { PDF_UNREADABLE } = await import('../src/pdf.ts');
 const { cvChars } = await import('../src/profiles.ts');
 const { cvTextOf } = await import('../src/db.ts');
@@ -45,6 +45,13 @@ describe('reading a PDF', () => {
     const text = await pdfText(makeUnicodePdf(['Esperienza nell’ufficio acquisti', 'Stipendio: 1.300 € al mese', '«Città»: Borgo Inventato']));
     assert.deepEqual(text.split('\n').map((l) => l.trim()).filter(Boolean), [
       'Esperienza nell’ufficio acquisti', 'Stipendio: 1.300 € al mese', '«Città»: Borgo Inventato',
+    ]);
+  });
+
+  it('reads what a person typed in a form\'s fields, or over the page', async () => {
+    const text = await pdfText(makeFormPdf(['Nome', 'Esperienze'], ['Alex Rossi', '2019 Autista\r2015 Magazziniere/a'], 'Patente C con CQC'));
+    assert.deepEqual(text.split('\n').map((l) => l.trim()).filter(Boolean), [
+      'Nome', 'Esperienze', 'Patente C con CQC', 'Alex Rossi', '2019 Autista', '2015 Magazziniere/a',
     ]);
   });
 

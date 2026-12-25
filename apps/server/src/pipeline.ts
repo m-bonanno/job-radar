@@ -1,5 +1,5 @@
 import {
-  CHOSEN_BY_USER, clearDeferredAlerts, clearNotifyError, companyPostings, createMatch, dailyBackup, deferredAlerts, publishesForOthers, deferAttempt,
+  CHOSEN_BY_USER, clearDeferredAlerts, clearNotifyError, companyPostings, createMatch, dailyBackup, deferredAlerts, publishesForOthers, deferAttempt, missingRuleMatches,
   hidesEmployers, unnamedRuleMatches,
   deferMatch, failedAlerts, getJob, getMatch, getSetting, markNotifyDeferred, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts,
   pendingCount, profilesWithDeferredAlerts, pruneOld, recordDetailsAttempt, matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch,
@@ -13,6 +13,7 @@ import { localDay, localTime } from './time.ts';
 import { describeDistance } from './geo.ts';
 import { clip, MAX_TEXT } from './text.ts';
 import { distancesFor, storedDistance } from './workplace.ts';
+import { missingBlocking } from '../../../shared/requirements.ts';
 import { COMPANY_WINDOW_DAYS, employerOf, HARVEST_POSTINGS, mayHideEmployer, SCORE_OK, TRUST_MIN, wantsRemote } from '../../../shared/rules.ts';
 import { checkCompany, completeCompany, type CompanyCheck } from './company.ts';
 import { harvesting, judgeJob } from './judge.ts';
@@ -192,6 +193,17 @@ export function requeueUnnamed(profile: Profile): number {
     wakeScorer();
   }
   return requeued;
+}
+
+/** Postings held down for a licence or a qualification that the rules no longer read in them, scored again once (at startup) */
+export function requeueMissing(profile: Profile): number {
+  const again = missingRuleMatches(profile.id).filter((job) => !missingBlocking(`${job.title}\n${job.description ?? ''}`, profile.has));
+  for (const job of again) requeueMatch(job.id, profile.id);
+  if (again.length) {
+    log(`[scorer] ${again.length} postings of ${profile.id} scored again: what they ask for is read differently now`);
+    wakeScorer();
+  }
+  return again.length;
 }
 
 // ---- background activity (the status icon in the header) ---------------------------------------

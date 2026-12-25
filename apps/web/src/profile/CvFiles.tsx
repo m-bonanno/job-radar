@@ -61,7 +61,7 @@ export function CvFiles(props: { profile: Profile; onChange: (p: Profile) => voi
   return (
     <Stack rowGap="m" ref={box}>
       {profile.cvFiles.length === 0 ? (
-        <Hint>Nessun CV. Senza CV l&apos;AI giudica solo dalle preferenze scritte nel profilo.</Hint>
+        <Hint>Nessun CV caricato: l&apos;AI legge «Il tuo CV», se lo scrivi nel Profilo, altrimenti solo le tue preferenze.</Hint>
       ) : (
         <Stack rowGap="s" hPadding={[0, 0]} render={<ul aria-label="CV caricati" />}>
           {profile.cvFiles.map((f) => {

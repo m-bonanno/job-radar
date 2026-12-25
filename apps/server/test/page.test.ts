@@ -38,6 +38,13 @@ describe('readJobPage', () => {
     });
   });
 
+  it('keeps the currency of a pay that is not in euro', () => {
+    const salary = (currency: string) => readJobPage(`<script type="application/ld+json">${JSON.stringify({
+      '@type': 'JobPosting', title: 'Segretario/a', baseSalary: { currency, value: { minValue: 60000, maxValue: 70000, unitText: 'YEAR' } },
+    })}</script>`).salary;
+    assert.deepEqual(['EUR', 'CHF'].map(salary), ['60000 - 70000 €/anno', '60000 - 70000 CHF/anno']);
+  });
+
   it('says the employment types in Italian, keeping the ones it does not know as written', () => {
     const page = (employmentType: unknown) => readJobPage(`<script type="application/ld+json">${JSON.stringify({
       '@type': 'JobPosting', title: 'Commesso/a', employmentType,

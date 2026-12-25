@@ -476,6 +476,14 @@ export function unnamedRuleMatches(
   ).all(profileId, trustMin, since, postings) as unknown as (JobRow & { anonymous: number; trust: number | null })[];
 }
 
+/** A profile's scored matches held down for a licence or a qualification it lacks (RULE_NOTES.missing in judge.ts), with their job */
+export function missingRuleMatches(profileId: string): JobRow[] {
+  return db.prepare(
+    `SELECT j.* FROM matches m JOIN jobs j ON j.id = m.job_id
+     WHERE m.profile_id = ? AND m.status = 'scored' AND m.red_flags LIKE '%in «Cosa hai», non c''è.%'`,
+  ).all(profileId) as unknown as JobRow[];
+}
+
 /** What a match added by hand is queued for: the rule filters don't apply to a job the user chose */
 export const CHOSEN_BY_USER = 'aggiunto a mano';
 

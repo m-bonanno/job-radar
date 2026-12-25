@@ -116,6 +116,19 @@ export function cleanCv(body: unknown): CvDoc {
   };
 }
 
+/** The CV as text, for the AI to read: without the contacts, which it doesn't need, and what isn't «Nel PDF» */
+export function cvDocText(doc: CvDoc): string {
+  const line = (...parts: string[]) => parts.filter(Boolean).join(', ');
+  const shown = <T extends { hidden?: boolean }>(items: T[]) => items.filter((x) => !x.hidden);
+  const dated = (e: CvExperience | CvSchool, what: string) => line([e.from, e.to].filter(Boolean).join(' – '), what, e.place);
+  return [
+    line(doc.headline, doc.town), doc.summary,
+    ...shown(doc.experiences).flatMap((e) => [dated(e, line(e.role, e.employer)), ...shown(e.points).map((p) => `- ${p.text}`)]),
+    ...shown(doc.education).map((e) => dated(e, line(e.title, e.school))),
+    line(...doc.languages.map((l) => `${l.name} ${l.level}`.trim())), ...shown(doc.certificates).map((c) => c.text), doc.availability,
+  ].filter(Boolean).join('\n');
+}
+
 /** What the AI answers for «CV per questo annuncio»: only an order, by id and by position */
 export interface CvOrder {
   experiences?: unknown;

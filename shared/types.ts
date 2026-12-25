@@ -669,7 +669,7 @@ export interface ArchivePage {
 
 // ---- Pay and posting details ------------------------------------------------------------------
 
-export type PayPeriod = 'year' | 'month' | 'day' | 'hour';
+export type PayPeriod = 'year' | 'month' | 'week' | 'day' | 'hour';
 
 /** Pay as written in a posting (euro); min = max when it is one figure */
 export interface PayAmount {
