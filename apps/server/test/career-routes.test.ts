@@ -137,7 +137,8 @@ describe('what is written, sent and logged', () => {
     seen.push(jobMessage(match, profile), matchesCsv([match], ['new']), JSON.stringify(match));
 
     assert.ok(asked.local >= 5 && asked.cloud >= 5, JSON.stringify(asked));
-    const all = seen.join('\n');
+    // Without the times: a second of 32.389 is no pay
+    const all = seen.join('\n').replace(/T\d\d:\d\d:\d\d\.\d{3}Z/g, '');
     assert.match(all, /Studio Prova/);
     assert.doesNotMatch(all, /43[.,\s]?217|2[.,\s]?389/);
   });

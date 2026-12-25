@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { load } from 'cheerio';
 import { arrivesText, digestMessage, jobKeyboard, jobMessage, quietDayMessage, unscoredDigestMessage } from '../src/messages.ts';
 import { DIGEST_NO_AI_MAX, followUpDue } from '../../../shared/rules.ts';
 import type { Match, Profile } from '../../../shared/types.ts';
@@ -173,7 +174,7 @@ describe('digestMessage', () => {
 
 describe('a summary of postings with the longest names', () => {
   // Telegram counts what is left once the tags are read, and refuses more than 4096 characters
-  const visible = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot);/g, '_').length;
+  const visible = (html: string) => load(html, null, false).root().text().length;
   const longest = Array.from({ length: 200 }, (_, i) => match({
     jobId: String(i), source: i % 2 ? 'adzuna' : 'cliclavoro', title: 't'.repeat(1000), employer: null, publisher: 'c'.repeat(1000),
     location: 'Milano, Lombardia, Italia; '.repeat(37), pay: pay(true), trust: 60, anonymous: true, distanceKm: 40,
