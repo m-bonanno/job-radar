@@ -18,7 +18,7 @@ const { siteTriedLately } = await import('../src/company.ts');
 
 const row = (r: Partial<Parameters<typeof needsLookup>[0]> = {}) => ({
   title: 'Segretario/a', location: 'Rho (MI)', company: 'Rossi srl', company_key: 'rossi|rho', work_lat: null,
-  posting_checked_at: '2026-12-01T10:00:00Z', company_checked_at: null, company_lookup_v: null, place_name: null, branch_checked_at: null,
+  posting_checked_at: '2026-12-01T10:00:00Z', posting_lat: null, company_lat: null, company_checked_at: null, company_lookup_v: null, place_name: null, branch_checked_at: null,
   branch_lookup_v: null, company_found: null, site_url: null, site_addresses: null, company_site_checked: null, ...r,
 });
 
@@ -44,6 +44,17 @@ describe('the background workplace loop', () => {
     assert.equal(needsLookup(row({ ...named, branch_checked_at: '2026-12-01T10:00:00Z', branch_lookup_v: LOOKUP_VERSION })), false);
     // A name made only of a kind of business: no branch to look for
     assert.equal(needsLookup(row({ ...named, company: 'Pizzeria Italia' })), false);
+  });
+
+  it('has nothing left once its employer, or the address it writes, places it', () => {
+    const checked = { company_checked_at: '2026-12-01T10:00:00Z', company_lookup_v: LOOKUP_VERSION, place_name: 'Santa Giulia' };
+    assert.equal(needsLookup(row({ ...checked, company_lat: 45.5, posting_checked_at: null })), false);
+    assert.equal(needsLookup(row({ ...checked, posting_lat: 45.5 })), false);
+    // The employer counts more than the address, so it is looked up all the same
+    assert.equal(needsLookup(row({ posting_lat: 45.5 })), true);
+    assert.equal(needsLookup(row({ ...checked, company_lookup_v: LOOKUP_VERSION - 1, company_lat: 45.5 })), true);
+    // The office an older release found for a staffing agency places nothing
+    assert.equal(needsLookup(row({ ...checked, company: 'Adecco Italia', company_lat: 45.5, posting_checked_at: null })), true);
   });
 
   it('never waits for an employer without a name, or a staffing agency, to be on the map', () => {

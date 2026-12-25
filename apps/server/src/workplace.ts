@@ -622,24 +622,28 @@ const tried = new Set<string>();
  */
 const triedKey = (profileId: string, jobId: string, ai: boolean) => `${profileId}|${jobId}|${ai ? 'ai' : 'no-ai'}`;
 
+/** Placed by its employer, which has one place on the map: resolveWorkplace goes no further (a staffing agency's office is no workplace) */
+const atEmployer = (row: Pick<WorkplaceRow, 'company' | 'company_lat'>): boolean =>
+  row.company !== null && row.company_lat !== null && !isStaffingAgency(row.company);
+
 /**
- * Is there anything left to look up for this workplace, as resolveWorkplace would? The posting's address once,
- * the employer on the map when it has a key and isn't a staffing agency, and its branch near the place the posting
- * names (each again when looked up the older way). Never for remote work, nor when the user typed the address. `ai`
- * false: the profile has no AI at all (#230), so the posting's address is not one (only the AI reads it), and an
- * employer without a key was never checked (scoring is what checks it otherwise): once.
+ * Is there anything left to look up for this workplace, as resolveWorkplace would, stopping where it stops? The
+ * employer on the map when it has a key and isn't a staffing agency, the posting's address once, and when neither places
+ * it, the address on the employer's website and its branch near the place the posting names (each again when looked up
+ * the older way). Never for remote work, nor when the user typed the address. `ai` false: the profile has no AI at all
+ * (#230), so the posting's address is not one (only the AI reads it), and an employer without a key was never checked
+ * (scoring is what checks it otherwise): once.
  */
 export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'company' | 'company_key' | 'work_lat' | 'posting_checked_at'
-  | 'company_checked_at' | 'company_lookup_v' | 'place_name' | 'branch_checked_at' | 'branch_lookup_v' | 'company_found' | 'site_url'
-  | 'site_addresses' | 'company_site_checked'>, ai = true): boolean {
+  | 'posting_lat' | 'company_checked_at' | 'company_lookup_v' | 'company_lat' | 'place_name' | 'branch_checked_at' | 'branch_lookup_v'
+  | 'company_found' | 'site_url' | 'site_addresses' | 'company_site_checked'>, ai = true): boolean {
   if (row.work_lat !== null || isRemote(row)) return false;
   const employer = row.company !== null && !isStaffingAgency(row.company);
-  const companyPending = employer && row.company_key !== null
-    && (row.company_checked_at === null || (row.company_lookup_v ?? 0) < LOOKUP_VERSION);
+  if (employer && (row.company_key === null ? !ai : row.company_checked_at === null || (row.company_lookup_v ?? 0) < LOOKUP_VERSION)) return true;
+  if (atEmployer(row) || row.posting_lat !== null) return false;
   const branchPending = employer && row.place_name !== null && branchSearchable(row.company!)
     && (row.branch_checked_at === null || (row.branch_lookup_v ?? 0) < LOOKUP_VERSION);
-  const unchecked = !ai && employer && row.company_key === null;
-  return (ai && row.posting_checked_at === null) || unchecked || companyPending || sitePending(row) || branchPending;
+  return (ai && row.posting_checked_at === null) || sitePending(row) || branchPending;
 }
 
 /**
@@ -672,8 +676,8 @@ export function tellChanged(profileId: string, jobIds: ReadonlySet<string>): voi
 const yieldToServer = () => new Promise<void>((done) => setImmediate(done));
 
 /**
- * The lookup a pass makes, at most one: the first row found that needs one. `again`: only for its employer, looked up the
- * older way; those wait for the others, for an update can mark hundreds at once
+ * The lookup a pass makes, at most one: the first row found that needs one. `again`: its employer was looked up the older
+ * way, and the posting itself was read; those wait for the others, for an update can mark hundreds at once
  */
 interface NextLookup {
   profile: Profile;
@@ -696,7 +700,8 @@ async function walk(profile: Profile, rows: WorkplaceRow[], ai: boolean, next: N
       // (it may have just stored the place the posting names)
       const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
       const pending = needsLookup(row, ai) && !tried.has(triedKey(profile.id, row.job_id, ai));
-      const again = !isStaffingAgency(row.company) && row.company_checked_at !== null && (row.company_lookup_v ?? 0) < LOOKUP_VERSION;
+      const unread = ai && row.posting_checked_at === null && !atEmployer(row);
+      const again = !unread && row.company_checked_at !== null && (row.company_lookup_v ?? 0) < LOOKUP_VERSION;
       if (pending && (!next || (next.again && !again))) next = { profile, row, ai, again };
       // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»). Without an AI too
       // while a lookup waits: those can be hundreds, one every 20 s, and the card has the town's bus time meanwhile
