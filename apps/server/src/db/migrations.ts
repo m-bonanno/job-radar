@@ -749,6 +749,82 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
       addColumn(db, 'matches', 'app_interview', 'TEXT');
     },
   },
+  {
+    version: 33,
+    name: 'chief towns moved from the middle of their province to the town',
+    up: (db) => {
+      // For these names the map gives the province first, and its middle was kept (for Trapani its municipality's, which is
+      // as far: findPlace in geo.ts). What stands on that point moves to the town, with no question to the map. Each row:
+      // the name (`_`: an apostrophe or a space), the point that was kept, the town's. The scores stay, and so do the
+      // addresses found in the postings: reading them again takes an AI call each
+      const towns: [name: string, lat: number, lon: number, townLat: number, townLon: number][] = [
+        ['alessandria', 44.835, 8.745, 44.913, 8.615], ['ancona', 43.480, 13.219, 43.617, 13.517],
+        ['arezzo', 43.517, 11.764, 43.463, 11.878], ['ascoli piceno', 42.883, 13.540, 42.851, 13.617],
+        ['asti', 44.826, 8.203, 44.901, 8.207], ['avellino', 40.997, 15.141, 40.914, 14.789],
+        ['belluno', 46.281, 12.079, 46.138, 12.218], ['benevento', 41.248, 14.706, 41.130, 14.782],
+        ['bergamo', 45.757, 9.754, 45.694, 9.670], ['biella', 45.567, 8.087, 45.566, 8.054],
+        ['bolzano', 46.656, 11.230, 46.498, 11.355], ['brescia', 45.780, 10.426, 45.540, 10.220],
+        ['brindisi', 40.636, 17.688, 40.638, 17.945], ['campobasso', 41.717, 14.826, 41.560, 14.660],
+        ['caserta', 41.204, 14.117, 41.072, 14.331], ['catanzaro', 38.830, 16.432, 38.908, 16.596],
+        ['chieti', 42.103, 14.416, 42.345, 14.166], ['como', 45.940, 9.149, 45.812, 9.083], ['cosenza', 39.597, 16.333, 39.310, 16.250],
+        ['cremona', 45.221, 10.037, 45.133, 10.025], ['crotone', 39.187, 16.878, 39.081, 17.127],
+        ['cuneo', 44.458, 7.558, 44.390, 7.548], ['fermo', 43.092, 13.639, 43.162, 13.718], ['ferrara', 44.767, 11.828, 44.837, 11.619],
+        ['foggia', 41.503, 15.453, 41.462, 15.543], ['frosinone', 41.629, 13.576, 41.641, 13.351],
+        ['grosseto', 42.775, 11.288, 42.760, 11.114], ['imperia', 43.958, 7.867, 43.886, 8.029],
+        ['isernia', 41.650, 14.208, 41.600, 14.238], ['l_aquila', 42.137, 13.610, 42.349, 13.398],
+        ['la spezia', 44.238, 9.691, 44.103, 9.822], ['latina', 41.460, 13.013, 41.467, 12.904],
+        ['lecce', 40.152, 18.226, 40.357, 18.172], ['lecco', 45.901, 9.412, 45.855, 9.390], ['livorno', 42.790, 10.340, 43.551, 10.309],
+        ['lodi', 45.261, 9.492, 45.314, 9.502], ['lucca', 44.018, 10.454, 43.843, 10.503], ['macerata', 43.153, 13.151, 43.301, 13.454],
+        ['mantova', 45.169, 10.671, 45.157, 10.792], ['matera', 40.448, 16.474, 40.667, 16.606],
+        ['modena', 44.538, 10.936, 44.646, 10.926], ['novara', 45.584, 8.546, 45.446, 8.620], ['nuoro', 40.264, 9.127, 40.321, 9.330],
+        ['oristano', 40.027, 8.680, 39.906, 8.592], ['padova', 45.391, 11.806, 45.408, 11.873],
+        ['parma', 44.695, 10.098, 44.802, 10.328], ['pavia', 45.037, 9.138, 45.186, 9.155], ['perugia', 43.107, 12.403, 43.112, 12.389],
+        ['pescara', 42.310, 13.958, 42.470, 14.206], ['piacenza', 44.848, 9.667, 45.053, 9.695],
+        ['pisa', 43.471, 10.680, 43.716, 10.402], ['pistoia', 43.974, 10.869, 43.934, 10.917],
+        ['potenza', 40.517, 15.822, 40.638, 15.802], ['prato', 43.936, 11.094, 43.881, 11.097],
+        ['ravenna', 44.364, 12.059, 44.416, 12.202], ['reggio emilia', 44.609, 10.594, 44.698, 10.630],
+        ['rieti', 42.415, 12.886, 42.403, 12.861], ['rimini', 43.947, 12.631, 44.059, 12.568],
+        ['rovigo', 44.978, 12.280, 45.070, 11.789], ['salerno', 40.419, 15.311, 40.680, 14.759],
+        ['savona', 44.233, 8.253, 44.308, 8.481], ['siena', 43.167, 11.468, 43.319, 11.332], ['sondrio', 46.323, 10.258, 46.171, 9.872],
+        ['taranto', 40.549, 17.081, 40.471, 17.243], ['teramo', 42.658, 13.698, 42.661, 13.698],
+        ['terni', 42.654, 12.440, 42.564, 12.641], ['trapani', 37.900, 12.712, 38.017, 12.516],
+        ['trento', 46.103, 11.130, 46.066, 11.126], ['treviso', 45.807, 12.206, 45.666, 12.246],
+        ['varese', 45.840, 8.754, 45.818, 8.826], ['vercelli', 45.555, 8.346, 45.325, 8.423],
+        ['verona', 45.442, 10.986, 45.438, 10.992], ['vibo valentia', 38.627, 16.099, 38.675, 16.099],
+        ['vicenza', 45.635, 11.406, 45.549, 11.548], ['viterbo', 42.493, 11.949, 42.417, 12.105],
+      ];
+      const stands = (lat: string, lon: string) => `abs(${lat} - ?2) < 0.01 AND abs(${lon} - ?3) < 0.01`;
+      const places = db.prepare(`UPDATE geo_places SET lat = ?4, lon = ?5 WHERE (key LIKE ?1 OR key LIKE ?1 || ' %') AND ${stands('lat', 'lon')}`);
+      // A home given as the town alone, else the jobs of its own town would now be that far from it. A damaged profile
+      // stays as it is: the app skips it
+      const homes = db.prepare(`UPDATE profiles SET data = json_set(data, '$.home.lat', ?4, '$.home.lon', ?5)
+        WHERE CASE WHEN json_valid(data) THEN json_extract(data, '$.home.found') LIKE ?1 || ', %' AND json_extract(data, '$.home.pinned') IS NOT 1
+          AND ${stands("json_extract(data, '$.home.lat')", "json_extract(data, '$.home.lon')")} END`);
+      // Looked for around that point, so looked up again when needed: the zones offered to a profile, the employers
+      const areas = db.prepare(`DELETE FROM area_places WHERE key LIKE 'v3|' || ?1 || '%'`);
+      const employers = db.prepare(`UPDATE companies SET lookup_v = 0, site_checked = NULL WHERE key LIKE '%|' || ?1`);
+      for (const town of towns) {
+        places.run(...town);
+        homes.run(...town);
+        areas.run(town[0]);
+        employers.run(town[0]);
+      }
+      // The map doesn't find these provinces by the words «Provincia di», and «Trapani, Provincia di Trapani» was a street
+      // in Turin: what is written so is looked up again, and what was looked for around it
+      const written = (text: string) => `' ' || ${text} || ' ' LIKE '% provincia d% ' || ?1 || ' %'`;
+      const lost = [
+        `DELETE FROM geo_places WHERE ${written('key')}`,
+        `DELETE FROM area_places WHERE ${written("replace(key, '|', ' ')")}`,
+        `UPDATE companies SET lookup_v = 0, site_checked = NULL WHERE key IN (
+          SELECT company_key FROM jobs WHERE ${written("replace(replace(replace(location, ',', ' '), '-', ' '), '''', ' ')")})`,
+      ].map((sql) => db.prepare(sql));
+      for (const province of [
+        'agrigento', 'aosta', 'aquila', 'bari', 'caltanissetta', 'catania', 'enna', 'firenze', 'genova', 'gorizia', 'messina',
+        'napoli', 'palermo', 'ragusa', 'reggio calabria', 'roma', 'sassari', 'siracusa', 'spezia', 'sud sardegna', 'trapani',
+        'trieste', 'udine', 'verbano cusio ossola',
+      ]) for (const statement of lost) statement.run(province);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

@@ -178,6 +178,69 @@ describe('updating an old database', () => {
     assert.equal(db.getMatch('freehire:v23-4', 'example')?.employer, 'Bar Tempi Moderni');
   });
 
+  it('moves what stood in the middle of a province to its chief town (step 33)', () => {
+    const path = resolve(scratch(), 'job-radar.db');
+    const before = db.openDatabase(path);
+    before.exec('PRAGMA user_version = 32');
+    const middle = { lat: 45.7795805, lon: 10.425873 };
+    const brescia = { lat: 45.54, lon: 10.22 };
+    const [abruzzo, aquila] = [{ lat: 42.1368853, lon: 13.610341 }, { lat: 42.349, lon: 13.398 }];
+    /** The point stored, and the one it becomes (none: it stays; null: looked up again) */
+    const places: Record<string, [{ lat: number; lon: number }, ({ lat: number; lon: number } | null)?]> = {
+      'brescia': [middle, brescia], 'brescia lombardia italia': [middle, brescia], 'l aquila abruzzo': [abruzzo, aquila],
+      'brescia bs': [{ lat: 45.5398022, lon: 10.2200214 }], 'bresciano': [middle], 'provincia di brescia': [middle],
+      'trapani provincia di trapani': [{ lat: 45.0733179, lon: 7.6418497 }, null], 'avezzano provincia dell aquila': [abruzzo, null],
+      'provincia di firenze toscana': [{ lat: 45.7538, lon: 11.7434 }, null], 'casto provincia di brescia': [{ lat: 45.7, lon: 10.32 }],
+      'provincia di modena emilia romagna': [{ lat: 44.54, lon: 10.94 }],
+    };
+    for (const [key, [{ lat, lon }]] of Object.entries(places)) {
+      before.prepare(`INSERT INTO geo_places (key, found, lat, lon, checked_at) VALUES (?, 1, ?, ?, '2026-12-20')`).run(key, lat, lon);
+    }
+    const homes = {
+      town: { address: 'brescia', ...middle, found: 'Brescia, Lombardia', precision: 'area' },
+      quoted: { address: "L'Aquila", ...abruzzo, found: "L'Aquila, Abruzzo", precision: 'area' },
+      // In a village there, and a point the person placed there
+      street: { address: 'via Roma 3, Casto', ...middle, found: '3, Via Roma, Casto, Brescia, Lombardia, 25070', precision: 'house' },
+      pinned: { address: 'Brescia', ...middle, found: 'Brescia, Lombardia', pinned: true },
+      right: { address: 'Brescia (BS)', lat: 45.5398022, lon: 10.2200214, found: 'Brescia, Lombardia, 25121-25136', precision: 'area' },
+    };
+    for (const [id, home] of Object.entries({ ...homes, none: undefined })) {
+      before.prepare(`INSERT INTO profiles (id, data, created_at, updated_at) VALUES (?, ?, '', '')`).run(id, JSON.stringify({ id, name: 'Prova', home }));
+    }
+    // A profile the app can't read, which it skips: it must not stop the start
+    before.exec(`INSERT INTO profiles (id, data, created_at, updated_at) VALUES ('damaged', '{"home":', '', '')`);
+    for (const key of ['v3|brescia|25', 'v3|brescia lombardia|10', 'v3|firenze provincia di firenze|25', 'v3|provincia di roma|10', 'v3|milano|25']) {
+      before.prepare(`INSERT INTO area_places (key, data, checked_at) VALUES (?, '{}', '2026-12-20')`).run(key);
+    }
+    for (const [key, location] of Object.entries({
+      'bar prova|brescia': 'Brescia', 'bar prova|milano': 'Milano', 'branch|bar prova|centro|brescia': 'Brescia', 'bar prova|casto': 'Casto, Provincia di Brescia',
+      'bar prova|avezzano': "Avezzano, Provincia dell'Aquila", 'bar prova|omegna': 'Omegna, Provincia del Verbano-Cusio-Ossola',
+      'bar prova|messina': 'Provincia di Messina, Sicilia',
+    })) {
+      before.prepare(`INSERT INTO companies (key, found, checked_at, lookup_v, site_checked) VALUES (?, 0, '2026-12-20', 5, '["Via Roma 3"]')`).run(key);
+      before.prepare(`INSERT INTO jobs (id, source, source_id, title, location, url, dedup_key, first_seen_at, company_key) VALUES (?1, 'adzuna', ?1, 'Barista', ?2, '', ?1, '2026-12-20', ?1)`)
+        .run(key, location);
+    }
+    before.close();
+
+    const upgraded = db.openDatabase(path);
+    const rows = (sql: string) => upgraded.prepare(sql).all().map((r) => ({ ...r }));
+    assert.deepEqual(rows('SELECT key, lat, lon FROM geo_places ORDER BY key'),
+      Object.entries(places).filter(([, [, is]]) => is !== null).map(([key, [was, is]]) => ({ key, ...(is ?? was) })).sort((a, b) => (a.key < b.key ? -1 : 1)));
+    const stored = rows(`SELECT data FROM profiles WHERE id != 'damaged'`).map((r) => JSON.parse(String(r.data)) as { id: string; name: string; home?: object });
+    assert.deepEqual(Object.fromEntries(stored.map((p) => [p.id, p.home])), {
+      ...homes, town: { ...homes.town, ...brescia }, quoted: { ...homes.quoted, ...aquila }, none: undefined,
+    });
+    assert.ok(stored.every((p) => p.name === 'Prova'));
+    // Looked for around the wrong point: again
+    assert.deepEqual(rows('SELECT key FROM area_places'), [{ key: 'v3|milano|25' }]);
+    assert.deepEqual(rows('SELECT key FROM companies WHERE lookup_v = 0 AND site_checked IS NULL ORDER BY key').map((r) => r.key),
+      ['bar prova|avezzano', 'bar prova|brescia', 'bar prova|messina', 'bar prova|omegna', 'branch|bar prova|centro|brescia']);
+    assert.deepEqual(rows(`SELECT key FROM companies WHERE lookup_v = 5 AND site_checked = '["Via Roma 3"]' ORDER BY key`).map((r) => r.key),
+      ['bar prova|casto', 'bar prova|milano']);
+    upgraded.close();
+  });
+
   it('ends with the same schema a new database gets', () => {
     assert.deepEqual(schemaOf(db.db), freshSchema());
   });

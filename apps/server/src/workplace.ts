@@ -206,8 +206,11 @@ export async function geocodeManual(written: string, row: Pick<WorkplaceRow, 'lo
       at, close, named,
       /** The job's own town, before others with the same beginning: «Busto» for a job in Busto Arsizio isn't Busto Garolfo */
       ofJob: close && namesTown(normalize(town).split(' '), parts(TOWN_PARTS), province, false),
-      /** In the job's town, with no other one typed. For «Brescia» or «Salerno» the map's point is their province's, up to 55 km away */
-      inTown: km <= 60 && isIn(normalize(town).split(' ')) && (named || !places.length),
+      /**
+       * In the job's town, with no other one typed. Ostia is 26 km from the point of Rome; for «Provincia di Livorno» that
+       * is the middle of the province, 85 km from the town
+       */
+      inTown: km <= (/^provincia di /i.test(row.location ?? '') ? 90 : 60) && isIn(normalize(town).split(' ')) && (named || !places.length),
       /** The job's town with its name cut short, not one far away: «Montecchio» for a job in Montecchio Maggiore */
       cutShort: !mentionsPlace(typed, town) && places.length > 0 && places.every((word) => mentionsPlace(town, word)),
     }];
