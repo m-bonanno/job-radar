@@ -3,7 +3,7 @@ import {
   hidesEmployers, unnamedRuleMatches,
   deferMatch, failedAlerts, getJob, getMatch, getSetting, markNotifyDeferred, markNotifyFailed, nextJobWithoutFacts, nextPendingMatch, saveFacts,
   pendingCount, profilesWithDeferredAlerts, pruneOld, recordDetailsAttempt, matchesForRefilter, queueSnapshot, recordSourceRun, requeueMatch,
-  saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, upsertJob,
+  firstCopy, onAnotherCard, saveFilter, requeueErrors, saveError, saveScore, saveScorerFilter, setDistance, setJobDescription, setSetting, sourceStatuses, upsertJob,
 } from './db.ts';
 import { addSample, parseSamples, queueView, reconcile, SOON_MS, type Round } from './progress.ts';
 import { companyRefreshProgress } from './companyRefresh.ts';
@@ -71,10 +71,15 @@ export async function pollSource(source: Source): Promise<void> {
   // The new postings of the profiles with no AI at all (#225), which nothing scores: their distance is worked out
   // after the run, in the background
   const unscored = new Map<string, string[]>();
+  // The searches sent before a limit stopped the last run (Adzuna's daily one): this run sends the others, which else
+  // would never go
+  const sentKey = `poll:sent:${source.id}`;
+  const sent = new Set(JSON.parse(getSetting(sentKey) ?? '[]') as string[]);
+  let stopped = false;
 
   try {
     const noAi = new Set(withoutAi(listProfiles().map((p) => p.id), await aiSetup()));
-    outer: for (const profile of listProfiles()) {
+    for (const profile of listProfiles()) {
       const tracks = [...profile.tracks].sort((a, b) => a.priority - b.priority);
       const queries = source.combineQueries
         ? tracks.map((t) => t.queries.map((q) => (q.includes(' ') ? `"${q}"` : q)).join(' OR '))
@@ -89,21 +94,27 @@ export async function pollSource(source: Source): Promise<void> {
           // The same search for two profiles (same words, place and radius) is sent once per run
           const key = JSON.stringify(remote
             ? [query.toLowerCase().trim(), 'remote', profile.location.remoteArea ?? 'it']
-            : [query.toLowerCase().trim(), profile.location.searchWhere.toLowerCase(), profile.location.radiusKm]);
+            : [query.toLowerCase().trim(), profile.location.searchWhere.toLowerCase(), profile.location.radiusKm, source.places?.(profile)]);
+          if (sent.has(key)) continue;
           let jobs = seen.get(key);
+          // After a limit no more is sent, but who shares a search already answered still gets its postings
+          if (!jobs && stopped) continue;
           if (!jobs) {
             jobs = remote ? await source.searchRemote!(query, profile) : await source.search(query, profile);
             seen.set(key, jobs);
             found += jobs.length;
             okSearches++;
+            if (!getProfile(profile.id)) break; // deleted while the site answered: nothing of it is written again
           }
           let created = 0;
           for (const raw of jobs) {
             const { row, isNew } = upsertJob(raw);
             if (isNew) fresh++;
-            // A duplicate counts for its twin: the twin may not have a match for this profile yet
-            const job = row.duplicate_of ? getJob(row.duplicate_of) : row;
-            if (!job) continue;
+            // A duplicate counts for its twin: the twin may not have a match for this profile yet. Not for one someone
+            // else added by hand, whose text (and the link it may lack) is theirs: the first copy a site gave, then
+            const twin = row.duplicate_of ? getJob(row.duplicate_of) : row;
+            const job = twin?.source === 'manual' && !getMatch(twin.id, profile.id) ? firstCopy(twin.id) : twin;
+            if (!job || onAnotherCard(job, profile.id, true)) continue;
             const filter = filterJob(job, profile);
             if (!createMatch(job.id, profile.id, query, filter)) continue;
             created++;
@@ -114,12 +125,13 @@ export async function pollSource(source: Source): Promise<void> {
           const message = err instanceof Error ? err.message : String(err);
           // A pause isn't about one query: show only the explanation
           errors.push(err instanceof SourcePausedError ? err.ui : `${query}: ${message}`);
-          // Rate limited or paused: stop this run instead of hammering the site
-          if (err instanceof SourcePausedError || /429|rate limited/.test(message)) break outer;
+          // Rate limited or paused: this run asks for nothing more instead of hammering the site
+          if (err instanceof SourcePausedError || /429|rate limited/.test(message)) stopped = true;
         }
       }
       tellGrown(profile.id);
     }
+    setSetting(sentKey, JSON.stringify(stopped ? [...sent, ...seen.keys()] : []));
   } finally {
     for (const profileId of [...grown]) tellGrown(profileId);
     running.delete(source.id);
@@ -363,7 +375,11 @@ export function reschedule(id: SourceId): void {
 
 export function startPolling(): void {
   sources.forEach((source, i) => {
-    const later = (ms: number) => timers.set(source.id, setTimeout(loop, ms));
+    // The clock is read again at least every 5 minutes: on Linux a timer stands still while the computer sleeps
+    const later = (ms: number) => {
+      const at = Date.now() + ms;
+      timers.set(source.id, setTimeout(() => void (Date.now() < at ? later(at - Date.now()) : loop()), Math.min(ms, 5 * 60_000)));
+    };
     const loop = async () => {
       // The source asked for a pause, the interval grew since this timer was set (Adzuna's slider), or a
       // search by hand ran meanwhile: wait for the rest instead of searching now

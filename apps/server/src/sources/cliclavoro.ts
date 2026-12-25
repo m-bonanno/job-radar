@@ -66,6 +66,7 @@ export const cliclavoro: Source = {
   pausedUntil: () => (cooldown.until > Date.now() ? cooldown.until : 0),
   backingOff: () => cooldown.lastMs > 0,
   minManualGapMinutes: 60,
+  places: provincesFor,
 
   async search(query, profile) {
     const jobs: RawJob[] = [];

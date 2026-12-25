@@ -29,13 +29,13 @@ sources (Jooble, freehire, Adzuna, ClicLavoro Veneto and LinkedIn APIs or pages,
 
 1. **Poll** (`pollSource` in `pipeline.ts`). Each source is searched on its own timer, for every profile and every
    search word (local searches around the profile's town, plus remote ones when the profile wants remote work).
-   The same search for two profiles is sent once per run. A source that asks to slow down (429, a pause it set)
-   stops the run.
+   The same search for two profiles is sent once per run. A source that asks to slow down (429, a pause it set) is
+   asked nothing more in that run: the next one sends the searches left out.
 2. **Store and deduplicate** (`db/jobs.ts`). A posting becomes a `jobs` row; a copy of one already stored (same
-   title, company and town however they are written, or the same opening text under another name) points to the
-   first with `duplicate_of`. Each profile gets a `matches` row for the job, `pending`. For a profile with no AI at
-   all, which nothing will score, the distance of its new postings is worked out after the run, in the background
-   (`distancesFor` in `workplace.ts`, #225).
+   title, company and town however they are written, for a staffing agency the same text too, or the same opening
+   text under another name) points to the first with `duplicate_of`. Each profile gets a `matches` row for the job,
+   `pending`. For a profile with no AI at all, which nothing will score, the distance of its new postings is worked out
+   after the run, in the background (`distancesFor` in `workplace.ts`, #225).
 3. **Filter** (`filters.ts`). The profile's rules: accepted and excluded places, words to avoid, the languages it
    leaves out (#260: `postingLanguage`, from the description's words), remote jobs abroad. A rejected match is `filtered`, with the rule and the word or place that decided it. Postings added by
    hand skip the filters. What the rules can tell from the title and place is decided before anything else.

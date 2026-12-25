@@ -16,6 +16,11 @@ globalThis.fetch = (async (url: unknown) => {
 
 const { buildApp } = await import('../src/app.ts');
 const { pollForNewProfile, pollSource } = await import('../src/pipeline.ts');
+const { db } = await import('../src/db.ts');
+const { deleteProfile, listProfiles, saveProfile } = await import('../src/profiles.ts');
+const { adzunaMinMinutes } = await import('../src/sources/adzuna.ts');
+const { freehire } = await import('../src/sources/freehire.ts');
+const { SourcePausedError } = await import('../src/sources/http.ts');
 const { sourceStatuses } = await import('../src/db/sources.ts');
 
 const app = await buildApp();
@@ -64,5 +69,75 @@ describe('the first search', () => {
     await pollSource(source);
     assert.ok(source.searched.includes('segreteria'));
     assert.ok(runOf('jooble')?.last_run_at);
+  });
+
+  it('is sent once for two profiles with the same words and town, but not where their places are asked for (freehire)', async () => {
+    const [first] = listProfiles();
+    const second = { ...first!, id: 'blu', name: 'Blu Prova', location: { ...first!.location, allowedPlaces: ['Rho', 'Pero'] } };
+    saveProfile(second);
+    const source = fakeSource();
+    await pollSource(source);
+    assert.deepEqual(source.searched, ['segreteria']);
+    await pollSource({ ...source, places: freehire.places });
+    assert.deepEqual(source.searched.slice(1), ['segreteria', 'segreteria']);
+    deleteProfile(second);
+  });
+
+  it('sends after a run stopped by a limit the searches that one left out, then all of them again', async () => {
+    const [profile] = listProfiles();
+    const searching = (id: string, queries: string[]) => ({ ...profile!, id, tracks: [{ ...profile!.tracks[0]!, queries }] });
+    saveProfile(searching(profile!.id, ['uno', 'due', 'tre']));
+    // Shares a search of the first: gets its postings though the limit comes before its turn
+    const second = searching('zoe', ['uno', 'quattro']);
+    saveProfile(second);
+    const source = fakeSource();
+    let left = 0;
+    const limited: Source = {
+      ...source,
+      search: async (query, p) => {
+        if (left-- <= 0) throw new SourcePausedError(0, 'daily limit');
+        await source.search(query, p);
+        return [{ source: 'jooble', sourceId: query, title: `Lavoro ${query}`, url: `https://example.com/${query}` }];
+      },
+    };
+    const run = (limit: number) => {
+      left = limit;
+      return pollSource(limited);
+    };
+    await run(2);
+    assert.deepEqual(source.searched, ['uno', 'due']);
+    assert.deepEqual(db.prepare(`SELECT job_id FROM matches WHERE profile_id = 'zoe'`).all().map((m) => m.job_id), ['jooble:uno']);
+    await run(3);
+    await run(1);
+    assert.deepEqual(source.searched.slice(2), ['tre', 'quattro', 'uno']);
+    deleteProfile(second);
+  });
+
+  it('asks Adzuna once a day at least, however many the searches', () => {
+    const [profile] = listProfiles();
+    const others = ['a', 'b', 'c', 'd'].map((id) => ({
+      ...profile!, id, tracks: [{ ...profile!.tracks[0]!, queries: Array.from({ length: 30 }, (_, i) => `ricerca ${id}${i}`) }],
+    }));
+    others.forEach(saveProfile);
+    assert.equal(adzunaMinMinutes(), 24 * 60);
+    others.forEach((p) => deleteProfile(p));
+  });
+
+  it('writes nothing for a profile deleted while the site answered', async () => {
+    const [profile] = listProfiles();
+    saveProfile({ ...profile!, id: 'gone', tracks: [{ ...profile!.tracks[0]!, queries: ['altro'] }] });
+    const matches = () => db.prepare(`SELECT count(*) AS n FROM matches WHERE profile_id = 'gone'`).get()!.n;
+    const source: Source = { ...fakeSource(), search: async () => [{ source: 'jooble', sourceId: 'x1', title: 'Segretario/a', url: 'https://example.com/x1' }] };
+    await pollSource(source);
+    assert.equal(matches(), 1);
+    db.prepare(`DELETE FROM matches WHERE profile_id = 'gone'`).run();
+    await pollSource({
+      ...source,
+      search: async (query, p) => {
+        if (p.id === 'gone') deleteProfile(p);
+        return source.search(query, p);
+      },
+    });
+    assert.equal(matches(), 0);
   });
 });

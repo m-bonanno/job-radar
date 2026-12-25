@@ -53,6 +53,20 @@ describe('filterJob', () => {
     assert.match(filterJob(job({ location: 'Bologna', description: 'Sede a Borgo Panigale' }), profile)!, /zona esclusa/);
   });
 
+  it('does not take a street, an everyday word or another accent for an excluded place', () => {
+    const p = { ...profile, location: { ...profile.location, blockedPlaces: ['Ferrara', 'Opera', 'Pero', 'Centro'] } };
+    const inTown = (description: string) => filterJob(job({ location: 'Bologna', description }), p);
+    for (const text of ['Sede: Viale Ferrara 12.', 'NEGOZIO IN C.SO FERRARA 3', "L'azienda opera nel settore edile.", 'Però non serve esperienza.', 'In un centro commerciale.']) {
+      assert.equal(inTown(text), null, text);
+    }
+    assert.match(inTown('Uffici in Viale Ferrara e a Ferrara.')!, /zona esclusa: Ferrara/);
+    assert.match(inTown('SEDE DI LAVORO: PERO (MI)')!, /zona esclusa: Pero/);
+    // The same in the place the source gives, where small letters are enough
+    const at = (location: string) => filterJob(job({ location }), p);
+    assert.equal(at('Viale Ferrara 12, Bologna'), null);
+    assert.match(at('ferrara')!, /zona esclusa: Ferrara/i);
+  });
+
   it('leaves a whole region or "Italia" to the AI', () => {
     assert.equal(filterJob(job({ location: 'Emilia-Romagna, Italia' }), profile), null);
     assert.equal(filterJob(job({ location: 'Umbria' }), profile), null);

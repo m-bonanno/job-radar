@@ -9,7 +9,7 @@ process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 const db = await import('../src/db.ts');
 const { sourceHealth, sourceProblem, stoppedSince, storageProblems } = await import('../src/health.ts');
-const { untilNextRun } = await import('../src/pipeline.ts');
+const { startPolling, untilNextRun } = await import('../src/pipeline.ts');
 
 const HOUR = 3_600_000;
 const row = (id: 'jooble' | 'freehire' | 'adzuna' | 'linkedin') => db.sourceStatuses().find((r) => r.source === id);
@@ -161,6 +161,13 @@ describe('source timers', () => {
     assert.ok(wait > 2 * HOUR && wait <= 2 * HOUR + 10_000, `waits ${wait} ms`);
     // A pause shorter than the interval doesn't shorten it
     assert.equal(untilNextRun(source(now + 60_000), new Date(now).toISOString(), now), HOUR);
+  });
+
+  it('look at the date again every 5 minutes at most: on Linux a timer stands still while the computer sleeps', (t) => {
+    db.recordSourceRun('jooble', { found: 0, fresh: 0, ok: true });
+    const set = t.mock.method(globalThis, 'setTimeout', () => 0);
+    startPolling();
+    assert.ok(Math.max(...set.mock.calls.map((c) => Number(c.arguments[1]))) <= 5 * 60_000);
   });
 });
 

@@ -27,6 +27,7 @@ export const freehire: Source = {
   id: 'freehire',
   enabled: freehireEnabled,
   pollMinutes: () => config.pollMinutes,
+  places: freehireCities,
 
   async search(query, profile) {
     await wait();

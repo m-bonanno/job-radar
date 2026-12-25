@@ -41,7 +41,8 @@ profile with no AI at all adds a posting from its link only, with the page's dat
   like the searches). A 429, a 5xx or no answer stops the run until the next hour; a refusal or an odd answer about
   one posting makes it wait a day while the others go on. A closed posting, or one whose `application_deadline` (in
   the search or that answer) is past, goes to «Scaduti». A 404 is not taken as closed, and a repost still open keeps
-  its posting open. That answer has the whole description: an open posting stored with only the preview (first
+  its posting open; one that comes after it closed is a new opening, unless it came through a site that only gathers
+  others' postings (below). That answer has the whole description: an open posting stored with only the preview (first
   seen before the agent search, 2 Dec 2026, and no longer in a week's search) takes the whole text from it and is
   scored again, once (`upsertJob`, as when a search brings the whole text). freehire's own `source` of each
   posting is kept (`jobs.via`, from the search and that daily answer): when it is a site that only gathers others' postings (`aggregatorOf` in `shared/sources.ts`: WhatJobs,
@@ -54,7 +55,8 @@ profile with no AI at all adds a posting from its link only, with the page's dat
   successful search. Every 4 hours (`JOOBLE_POLL_MINUTES`), each search covering the last 3 days.
 - **Adzuna** (`adzuna.ts`). Official API, optional: keys in Impostazioni or `.env`. Free limits: 25 calls a minute,
   250 a day, 2500 a month. The monthly one is the tightest (about 80 a day): the interval stretches with the number
-  of search words to stay within it, and a day's calls are counted in the database (they survive restarts). Its
+  of search words to stay within it, up to a day, and a day's calls are counted in the database (they survive
+  restarts); past them, the next run sends the searches left out. Its
   terms ask for a visible link to Adzuna wherever its postings appear: `SOURCES` drives it on cards, the footer and
   Telegram. Its links are click-counting too, never opened by the app. Whether it still lists a saved posting is
   asked through the API instead (#240, `expiry.ts`): once a day per posting in «Salvati», at most 10 calls a day
@@ -87,7 +89,8 @@ profile with no AI at all adds a posting from its link only, with the page's dat
   description is fetched for postings that only have a snippet; its pages are never read for a workplace address.
 - **Subito, Bakeca, Indeed** actively block automated clients (403, bot checks): never crawled.
 
-A search for the same words, place and radius is sent once per run even when two profiles share it. Impostazioni →
+A search for the same words, place and radius is sent once per run even when two profiles share it (on freehire and
+ClicLavoro Veneto the same towns or provinces too, since that is what they are asked for). Impostazioni →
 Fonti degli annunci shows each source's last run, its next search, how often it searches, and how many fitting postings
 it brought in the last 7 days; a source that finds nothing several runs in a row is reported in Stato (its format may
 have changed).

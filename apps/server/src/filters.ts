@@ -1,5 +1,5 @@
 import { postingLanguage } from './postingLanguage.ts';
-import { normalize, STREET } from './text.ts';
+import { namesPlace, normalize, STREET } from './text.ts';
 import type { Profile } from './types.ts';
 import type { FilterResult, PostingLanguage, RemoteArea } from '../../../shared/types.ts';
 
@@ -255,7 +255,8 @@ export function filterJob(job: FilterInput, profile: Profile): FilterResult | nu
   const blocked = (profile.location.blockedPlaces ?? []).filter((p) => normalize(p));
   const allowed = profile.location.allowedPlaces.filter((p) => normalize(p));
 
-  const blockedHere = blocked.find((p) => mentions(loc, normalize(p)));
+  // In capitals: a source may write the town in small letters, and only a street called like it is left out
+  const blockedHere = blocked.find((p) => mentions(loc, normalize(p)) && namesPlace(job.location!.toUpperCase(), p));
   if (blockedHere) return { kind: 'blocked-place', value: blockedHere };
 
   const isRemote = REMOTE.test(loc) || REMOTE.test(normalize(job.title));
@@ -271,7 +272,7 @@ export function filterJob(job: FilterInput, profile: Profile): FilterResult | nu
   if (allowedHere.length || remote) {
     // "Milano" alone says nothing about the district: look for an excluded one in the text
     const desc = normalize(job.description ?? '');
-    const blockedInText = blocked.find((p) => mentions(desc, normalize(p)));
+    const blockedInText = blocked.find((p) => mentions(desc, normalize(p)) && namesPlace(job.description!, p));
     // (not for a job that passed only because it is remote)
     const onlyTown = allowedHere.length > 0
       && allowedHere.every((p) => normalize(p) === normalize(profile.location.searchWhere));

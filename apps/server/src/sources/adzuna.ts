@@ -90,10 +90,13 @@ export function mapAdzunaJob(j: AdzunaJob): RawJob {
   };
 }
 
-/** The shortest interval that keeps all the searches within the daily budget, less the calls kept for the checks */
+/**
+ * The shortest interval that keeps all the searches within the daily budget, less the calls kept for the checks: a day at
+ * most, as each run goes on from where the limit stopped the last one (pipeline.ts)
+ */
 export function adzunaMinMinutes(): number {
   const queries = listProfiles().reduce((n, p) => n + p.tracks.reduce((m, t) => m + t.queries.length, 0), 0);
-  return Math.max(config.pollMinutes, Math.ceil((queries * 24 * 60) / (DAILY_BUDGET - checksKept())));
+  return Math.max(config.pollMinutes, Math.min(24 * 60, Math.ceil((queries * 24 * 60) / (DAILY_BUDGET - checksKept()))));
 }
 
 /** Whether Adzuna still lists a posting: 'unknown' when its answer concludes nothing */

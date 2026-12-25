@@ -23,12 +23,12 @@ const R = 'exp-c';
 
 /** A posting and its matches: `states` per profile (P's first), found `foundDaysAgo` days ago */
 function seed(slug: string, s: {
-  source?: 'freehire' | 'jooble' | 'cliclavoro'; title?: string; company?: string; applyBy?: string;
+  source?: 'freehire' | 'jooble' | 'cliclavoro'; title?: string; company?: string; applyBy?: string; via?: string;
   foundDaysAgo?: number; states?: [string, UserState][]; filtered?: boolean;
 } = {}) {
   const job = db.upsertJob({
     source: s.source ?? 'freehire', sourceId: slug, title: s.title ?? `Impiegato/a ${slug}`, company: s.company ?? `Ditta ${slug}`,
-    location: 'Borgonuovo (XX)', url: `https://example.com/${slug}`, applyBy: s.applyBy,
+    location: 'Borgonuovo (XX)', url: `https://example.com/${slug}`, applyBy: s.applyBy, via: s.via,
   }).row;
   db.db.prepare('UPDATE jobs SET first_seen_at = ? WHERE id = ?').run(iso(at - (s.foundDaysAgo ?? 2) * DAY), job.id);
   const listed = job.duplicate_of ?? job.id;
@@ -221,6 +221,23 @@ describe('postings no longer open', () => {
     await run(t + DAY + 3_600_000);
     assert.equal(asked.length, 1);
     assert.notEqual(asked[0], first);
+  });
+});
+
+describe('a posting published again after it closed', () => {
+  it("is a new opening on freehire, which lists only open ones; another site's copy stays with the closed one", async () => {
+    const same = { title: 'Cuoco/a', company: 'Trattoria Nord' };
+    const listed = seed('jooble-cuoco', { ...same, source: 'jooble', states: [[P, 'saved']] });
+    assert.equal(seed('cuoco', { ...same, states: [] }).duplicate_of, listed.id);
+    answers.clear();
+    answers.set('cuoco', { closed_at: iso(at) });
+    await run(at + 15 * DAY);
+    assert.equal(stateOf(listed.id), 'expired');
+    // So do the ones freehire took from a site that only gathers others' postings, and one whose own last day is past
+    for (const [slug, more] of [['jooble-cuoco-2', { source: 'jooble' }], ['cuoco-whatjobs', { via: 'whatjobs-it' }], ['cuoco-tardi', { applyBy: day(at - DAY) }]] as const) {
+      assert.equal(seed(slug, { ...same, ...more, states: [] }).duplicate_of, listed.id, slug);
+    }
+    assert.equal(seed('cuoco-2', { ...same, states: [] }).duplicate_of, null);
   });
 });
 
