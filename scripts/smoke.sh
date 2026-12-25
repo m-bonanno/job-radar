@@ -1,7 +1,7 @@
 #!/bin/sh
 # CI check of a Docker image: it starts on empty folders or, given the previous release's image, on the
 # folders that release filled (an update). Then /api/status answers with the image's own version, the
-# container's health check passes and, after an update, the database copy made before it is there.
+# container's health check passes, a web page is read and, after an update, the database copy made before it is there.
 #
 #   scripts/smoke.sh IMAGE VERSION [PREVIOUS_IMAGE]
 #   scripts/smoke.sh job-radar:smoke v0.0.0-smoke ghcr.io/m-bonanno/job-radar:latest
@@ -58,6 +58,10 @@ reported=$(printf '%s' "$out" | grep -o '"version":"[^"]*"' || true)
 [ "$reported" = "\"version\":\"$version\"" ] || { echo "Wrong version: $reported, expected $version" >&2; exit 1; }
 docker exec smoke node --disable-warning=ExperimentalWarning apps/server/src/healthcheck.ts \
   || { echo "The container's health check fails" >&2; exit 1; }
+# Web pages are read by a program of its own (pages.ts), which must start here too
+page=$(echo '{"want":"posting","input":"<p>Una prova</p>"}' \
+  | docker exec -i smoke node --disable-warning=ExperimentalWarning apps/server/src/pageReader.ts 25000) || true
+[ "$page" = '{"answer":"Una prova"}' ] || { echo "The page reader answers: $page" >&2; exit 1; }
 if [ -n "$previous" ]; then
   copy=$(ls "$dir/data/backups" 2>/dev/null | grep 'before-' || true)
   [ -n "$copy" ] || { echo "No copy of the database before the update" >&2; exit 1; }
