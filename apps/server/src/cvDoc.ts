@@ -4,12 +4,12 @@ import type { CvDoc, CvForJob } from '../../../shared/types.ts';
 import type { JobRow } from './db.ts';
 import { cvText } from './profiles.ts';
 import { askJson } from './scorer.ts';
+import { clip } from './text.ts';
 import type { Profile } from './types.ts';
 
 // «Il tuo CV» (#264): the fields filled by the profile's AI from the uploaded CV (the text goes only there, as for
 // scoring), and «CV per questo annuncio», where the AI only picks an order (shared/cv.ts applies it).
 
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 const FILL_SYSTEM = `You copy a CV into fields, in the language it is written in (usually Italian). Copy, never invent:
 every value must come from the CV text; leave a field empty ("") or a list empty when the CV doesn't say it.

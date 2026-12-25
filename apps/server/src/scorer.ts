@@ -11,6 +11,7 @@ import { llmHeaders, llmOrigin, llmServer, ollamaChoice, ollamaHas, ollamaModels
 import { aiOff, currentModel } from './models.ts';
 import { cvText } from './profiles.ts';
 import { talksToTheRater } from './rater.ts';
+import { clip } from './text.ts';
 import { localDay } from './time.ts';
 import type { Profile, RatedPosting, Score, TastePrompt } from './types.ts';
 import { workModeOf } from './workTags.ts';
@@ -97,7 +98,6 @@ function ageLine(profile: Profile): string {
 /** Worth retrying in a few minutes: network error, timeout, 5xx (e.g. 503 while the model reloads), bad output */
 export { LlmTransientError };
 
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 /** Stored with each score: which prompt produced it (bumped whenever the scoring prompt changes) */
 export const PROMPT_VERSION = 11;

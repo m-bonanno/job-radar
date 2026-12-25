@@ -2,6 +2,7 @@ import { BENEFITS, CONTRACT_KINDS, LANGUAGE_LEVELS, LANGUAGES, normalizeLevel, W
 import type { JobFacts, Language, LanguageLevel, LanguageNeed, PayAmount } from '../../../shared/types.ts';
 import type { JobRow } from './db.ts';
 import { askJson } from './scorer.ts';
+import { clip } from './text.ts';
 
 // Details stated in a posting (pay, CCNL, contract, hours, perks), read once per job by the
 // local LLM. Separate from scoring: they don't depend on the profile, and the score prompt stays as it is.
@@ -90,7 +91,6 @@ const SCHEMA = {
   ],
 };
 
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 /**
  * `others`: titles of other recent postings by the same company; `forOthers`: the company publishes
