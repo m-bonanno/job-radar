@@ -40,6 +40,37 @@ describe('database', () => {
     assert.equal(e.duplicate_of, null);
   });
 
+  it('keeps two openings of a staffing agency with one title apart by their texts, and still joins the copies of one', () => {
+    const title = 'Impiegato/a amministrativo/a';
+    const office = 'Adecco ricerca per studio legale una persona part time: agenda degli avvocati, protocollo, notifiche, fatturazione '
+      + 'attiva, archivio e centralino. Orario dalle 9 alle 13, dal lunedì al venerdì, contratto a tempo indeterminato e 14 mensilità.';
+    const factory = `Adecco seleziona per azienda metalmeccanica una persona full time. ${'Contabilità fornitori, bolle e fatture passive. '.repeat(9)}`;
+    // Jooble's few lines may come from the middle of the text
+    const lines = `...${office.slice(20)}`;
+    const first = db.upsertJob(raw(370, { source: 'jooble', company: 'Adecco', title, description: lines })).row;
+    assert.equal(db.upsertJob(raw(371, { company: 'Adecco Italia S.p.A.', title, description: factory, fullText: true })).row.duplicate_of, null);
+    assert.equal(db.getJob(first.id)!.description, lines);
+    assert.equal(db.upsertJob(raw(372, { company: 'Adecco Italia S.p.A.', title, description: office, fullText: true })).row.duplicate_of, first.id);
+  });
+
+  it("joins the few lines two sites give of an agency's posting: they may be two parts of one text", () => {
+    const posting = { company: 'Randstad', title: 'Contabile', location: 'Lodi' };
+    const first = db.upsertJob(raw(373, { ...posting, source: 'adzuna', description: 'Randstad cerca per uno studio. '.repeat(16) })).row;
+    assert.equal(db.upsertJob(raw(374, { ...posting, source: 'jooble', description: 'esperienza con le scritture di fine anno '.repeat(6) })).row.duplicate_of, first.id);
+  });
+
+  it('gives its own card to an opening of an agency that an older release took for a copy, when it is seen again', () => {
+    const [office, factory] = ['agenda degli avvocati, protocollo e notifiche', 'bolle, fatture passive e contabilità'].map((what, i) =>
+      raw(375 + i, { company: 'Adecco', title: 'Segretario/a', location: 'Lodi', fullText: true, description: `Cerchiamo una persona per ${what}. `.repeat(6) }));
+    const first = db.upsertJob(office!).row;
+    const second = db.upsertJob(factory!).row;
+    const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    db.db.prepare('UPDATE jobs SET duplicate_of = ?, first_seen_at = ? WHERE id = ?').run(first.id, week, second.id);
+    const again = db.upsertJob(factory!).row;
+    assert.equal(again.duplicate_of, null);
+    assert.ok(again.first_seen_at > week);
+  });
+
   it('puts a snoozed follow-up back in the reminders when its time comes', () => {
     const j = db.upsertJob(raw(200, { title: 'Candidatura', company: 'Verdi' })).row;
     db.createMatch(j.id, 'p', 'q', null);

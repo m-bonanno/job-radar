@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { VERSION } from './config.ts';
 import { syncButtons } from './bot.ts';
-import { chooseMatch, CHOSEN_BY_USER, createMatch, getJob, getMatch, setUserState, upsertJob, type MatchView } from './db.ts';
+import { chooseMatch, CHOSEN_BY_USER, createMatch, getJob, getMatch, onAnotherCard, ownerOf, setUserState, upsertJob, type MatchView } from './db.ts';
 import { broadcast } from './events.ts';
 import { log } from './log.ts';
 import { BlockedUrlError, readCapped, RefusedHostError, safeFetch } from './net.ts';
@@ -177,9 +177,14 @@ export async function addManualJob(profile: Profile, body: unknown, ai = true): 
     fields = read;
   }
 
+  // With sign-in at home the same link added by two people is two postings: each reads only what they pasted. One added
+  // before that keeps its card
+  const id = createHash('sha1').update(url || pasted).digest('hex').slice(0, 16);
+  const owner = ownerOf(profile.id);
   const raw: RawJob = {
     source: 'manual',
-    sourceId: createHash('sha1').update(url || pasted).digest('hex').slice(0, 16),
+    sourceId: !owner || getMatch(`manual:${id}`, profile.id) ? id
+      : createHash('sha256').update(`${owner}${url || pasted}`).digest('hex').slice(0, 16),
     title: fields.title,
     company: fields.company,
     location: fields.location,
@@ -197,6 +202,8 @@ export async function addManualJob(profile: Profile, body: unknown, ai = true): 
     notes.push(twinUpdated
       ? `Lo avevamo già trovato da un'altra fonte, ma solo in parte: ora ha il testo completo${ai ? " e l'AI lo valuta di nuovo" : ''}.`
       : 'Lo avevamo già trovato da un\'altra fonte: lo trovi nella lista.');
+  } else if (onAnotherCard(row, profile.id, false)) {
+    notes.push('Lo avevi già nella lista, trovato da un\'altra fonte: questo è a parte, con il testo che hai aggiunto tu.');
   }
   createMatch(job.id, profile.id, CHOSEN_BY_USER, null);
   // The user chose this job: the rule filters that discarded the source's copy don't apply

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { companyCore, dedupKey, mayHaveStreet, mentionsPlace, namedPlace, normalize, textKey, titleCore, townOf, withFields } from '../src/text.ts';
+import {
+  companyCore, dedupKey, mayBeSameText, mayHaveStreet, mentionsPlace, namedPlace, namesPlace, normalize, textKey, titleCore, townOf, withFields,
+} from '../src/text.ts';
 
 describe('withFields', () => {
   it('leaves the first half of the text to the description, however long the fields', () => {
@@ -84,10 +86,44 @@ describe('dedupKey', () => {
   });
 });
 
+describe('namesPlace', () => {
+  it('finds the place however it is written: in small letters where a place is meant, with an article, without its accent', () => {
+    for (const [place, text] of [
+      ['Monza', 'SEDE DI LAVORO: MONZA'], ['Monza', 'cerco barista per locale a monza centro'], ['Monza', 'negozio: monza (mb)'],
+      ['Monza', 'Colloqui in corso. Monza, zona stadio'], ['Monza', 'Selezioni in corso\nMonza'], ['Monza', 'Via Monza 3, Monza'],
+      ["L'Aquila", "Sede: l’Aquila"], ['San Donato', 'presso san Donato'], ['Cantu', 'Sede: Cantù'], ['Cantù', "CANTU'"],
+      ['San Dona di Piave', 'San Donà di Piave'], ['Fiera', 'zona fiera'], ['Pero', 'Negozio di Pero (MI)'],
+    ] as const) assert.ok(namesPlace(text, place), `${place}: ${text}`);
+  });
+
+  it('is not misled by a street, an everyday word or a word that only an accent tells apart', () => {
+    for (const [place, text] of [
+      ['Monza', 'in Viale Monza 120'], ['Monza', 'IN V.LE MONZA'], ['Lodi', 'P.zza Lodi'], ['Opera', "l'azienda opera nel settore"],
+      ['Centro', 'in un centro commerciale'], ['Pero', 'Però è gradita'], ['Pero', "PERO' È GRADITA"], ['Meta', 'a metà giornata'], ['', 'Rho'],
+    ] as const) assert.ok(!namesPlace(text, place), `${place}: ${text}`);
+  });
+});
+
+describe('mayBeSameText', () => {
+  const opening = 'Agenzia Prova, filiale di Rho, da vent\'anni accanto alle persone e alle aziende, ricerca per importante azienda cliente '
+    + 'del territorio, solida realtà del settore, una persona da inserire subito nel proprio gruppo di lavoro.';
+  const warehouse = `${opening} Rif. 1201: 2 posti in magazzino dal 12 gennaio, carico e scarico, inventario, patentino del muletto.`;
+
+  it('takes for one a repost with a few words changed, and part of the text', () => {
+    assert.ok(mayBeSameText(warehouse, warehouse.replace('1201', '1388').replace('2 posti', '3 posti').replace('12 gennaio', '19 gennaio')));
+    assert.ok(mayBeSameText(`...${warehouse.slice(150)}`, warehouse));
+    assert.ok(mayBeSameText(null, warehouse));
+  });
+
+  it('tells apart two openings that start with the same words', () => {
+    assert.ok(!mayBeSameText(warehouse, `${opening} Rif. 1202: 2 posti alla cassa di un supermercato, turni anche la domenica, contratto di tre mesi.`));
+  });
+});
+
 describe('namedPlace', () => {
   const places = [
     { name: 'Santa Giulia' }, { name: 'Ponte Lambro' }, { name: 'Lambro' }, { name: 'Bettola' }, { name: 'Cologno Monzese' },
-    { name: 'Niguarda' }, { name: 'Centro' }, { name: 'Lodi' },
+    { name: 'Niguarda' }, { name: 'Centro' }, { name: 'Lodi' }, { name: 'Opera' },
   ];
   const place = (title: string, text = '', own = 'Milano') => namedPlace(title, text, places, own)?.name ?? null;
   it('takes the district or village the title names', () => {
@@ -104,6 +140,8 @@ describe('namedPlace', () => {
     assert.equal(place('Commesso/a Cologno Monzese', '', 'Cologno Monzese'), null);
     assert.equal(place('Commesso/a', 'Sede di lavoro: Via Bettola 12.'), null);
     assert.equal(place('Commesso/a', 'Negozio in centro.'), null);
+    assert.equal(place('Commesso/a', "L'azienda opera nel settore alimentare."), null);
+    assert.equal(place('Commesso/a', 'Sede di lavoro: V.le Lodi 3.'), null);
   });
   it('prefers the title to the text', () => {
     assert.equal(place('Commesso/a Niguarda', 'Il gruppo ha negozi anche a Bettola e Ponte Lambro.'), 'Niguarda');

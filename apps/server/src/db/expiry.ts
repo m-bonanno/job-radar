@@ -3,7 +3,7 @@ import { db } from './connection.ts';
 
 // Whether a posting is still open (expiry.ts): the postings to ask freehire, ClicLavoro Veneto or Adzuna about, what
 // they answered, and the matches Job Radar moves to «Scaduti» by itself. Each copy of a posting keeps what its own
-// source said; the posting listed for them (the one the matches point to) is read through all of them:
+// source said; the posting listed for them (the one the matches point to, but see `waiting`) is read through all of them:
 // - closed when a copy says it closed and no copy from a source that is asked is still open (a repost still open
 //   keeps it open);
 // - its last day to apply: the latest any copy states;
@@ -20,21 +20,24 @@ const CHECKED = "('freehire', 'cliclavoro')";
  */
 const open = (m: string) => `${m}user_state IN ('new', 'saved') AND ${m}status <> 'filtered' AND ${m}reopened_at IS NULL`;
 
-/** The copies of the listed posting `j`: itself, and the postings that point to it */
-const copies = (j: string) => `FROM jobs c WHERE c.id = ${j}.id OR c.duplicate_of = ${j}.id`;
+/** The copies of the posting `j`: the listed one, and the postings that point to it (`j` is one of them) */
+const copies = (j: string) =>
+  `FROM jobs c WHERE (c.id = COALESCE(${j}.duplicate_of, ${j}.id) OR c.duplicate_of = COALESCE(${j}.duplicate_of, ${j}.id))`;
 /**
  * Whether the listed posting's source still lists it, read through its copies (SQL, for jobs as `j`): a JSON
  * OpenCheck from the copy still listed and last confirmed, else the one no longer found; null when none was asked
  */
 export const listedOpenCheck = (j = 'j') =>
   `(SELECT json_object('source', c.source, 'listedAt', c.open_listed_at, 'missingSince', c.open_missing_at)
-    FROM jobs c WHERE (c.id = ${j}.id OR c.duplicate_of = ${j}.id) AND (c.open_listed_at IS NOT NULL OR c.open_missing_at IS NOT NULL)
+    ${copies(j)} AND (c.open_listed_at IS NOT NULL OR c.open_missing_at IS NOT NULL)
     ORDER BY c.open_missing_at IS NULL DESC, c.open_listed_at DESC LIMIT 1)`;
 /** The listed posting's last day to apply, read through its copies (SQL, for jobs as `j`) */
 export const listedApplyBy = (j = 'j') => `(SELECT MAX(c.apply_by) ${copies(j)})`;
 /** When the listed posting closed, read through its copies (SQL, for jobs as `j`): null while one is open */
 export const listedClosedAt = (j = 'j') =>
   `(SELECT CASE WHEN COALESCE(SUM(c.source IN ${CHECKED} AND c.closed_at IS NULL), 0) = 0 THEN MAX(c.closed_at) END ${copies(j)})`;
+/** Whether the listed posting is no longer open: closed, or its last day to apply is before the day given (SQL, for jobs as `j`) */
+export const listedOver = (j = 'j') => `(${listedClosedAt(j)} IS NOT NULL OR ${listedApplyBy(j)} < ?)`;
 
 export interface PostingToCheck {
   /** The posting ("<source>:<id>") and its id at the source (freehire's slug, ClicLavoro Veneto's RIF, Adzuna's id) */
@@ -47,20 +50,26 @@ export interface PostingToCheck {
 }
 
 /**
- * A source's postings to ask about, at most `limit`: ones whose listed posting has a match the move would take, in
- * «Da vedere» or «Salvati» (only «Salvati» with `savedOnly`), found and last asked before `since` (once a day), not
- * closed. Never asked first.
+ * The openings with a match the move would take, by their listed posting, and a profile that has one (a saved one first).
+ * The match can be on a copy: next to a posting someone added by hand, the others have the first copy a site gave
+ */
+const waiting = (which: string) => `(
+  SELECT COALESCE(c.duplicate_of, c.id) AS listed,
+         COALESCE(MIN(CASE WHEN m.user_state = 'saved' THEN m.profile_id END), MIN(m.profile_id)) AS profileId
+  FROM matches m JOIN jobs c ON c.id = m.job_id WHERE ${open('m.')} AND ${which} GROUP BY listed)`;
+
+/**
+ * A source's postings to ask about, at most `limit`: ones whose opening has a match the move would take, in «Da vedere»
+ * or «Salvati» (only «Salvati» with `savedOnly`), found and last asked before `since` (once a day), not closed. Never
+ * asked first.
  */
 export function postingsToCheck(source: CheckedSource, since: string, at: number, limit: number, savedOnly = false): PostingToCheck[] {
-  const which = savedOnly ? "m.user_state = 'saved'" : "(m.user_state = 'saved' OR l.first_seen_at >= :cutoff)";
+  const which = savedOnly ? "m.user_state = 'saved'" : "(m.user_state = 'saved' OR c.first_seen_at >= :cutoff)";
   return db.prepare(
-    `SELECT j.id, j.source_id AS sourceId, j.title, j.company,
-            (SELECT m.profile_id FROM matches m WHERE m.job_id = l.id AND ${open('m.')} AND ${which}
-             ORDER BY m.user_state = 'saved' DESC, m.profile_id LIMIT 1) AS profileId
-     FROM jobs j JOIN jobs l ON l.id = COALESCE(j.duplicate_of, j.id)
+    `SELECT j.id, j.source_id AS sourceId, j.title, j.company, w.profileId
+     FROM jobs j JOIN ${waiting(which)} w ON w.listed = COALESCE(j.duplicate_of, j.id)
      WHERE j.source = :source AND j.closed_at IS NULL AND j.first_seen_at < :since
        AND (j.open_checked_at IS NULL OR j.open_checked_at < :since)
-       AND EXISTS (SELECT 1 FROM matches m WHERE m.job_id = l.id AND ${open('m.')} AND ${which})
      ORDER BY j.open_checked_at IS NOT NULL, j.open_checked_at, j.first_seen_at DESC
      LIMIT :limit`,
   ).all({ source, since, limit, ...(savedOnly ? {} : { cutoff: inboxCutoff(at) }) }) as unknown as PostingToCheck[];
@@ -69,9 +78,8 @@ export function postingsToCheck(source: CheckedSource, since: string, at: number
 /** How many of a source's postings are in «Salvati» and could be asked about (Adzuna keeps calls for them, #240) */
 export function savedToCheck(source: CheckedSource): number {
   return (db.prepare(
-    `SELECT COUNT(*) AS n FROM jobs j JOIN jobs l ON l.id = COALESCE(j.duplicate_of, j.id)
-     WHERE j.source = ? AND j.closed_at IS NULL
-       AND EXISTS (SELECT 1 FROM matches m WHERE m.job_id = l.id AND ${open('m.')} AND m.user_state = 'saved')`,
+    `SELECT COUNT(*) AS n FROM jobs j JOIN ${waiting("m.user_state = 'saved'")} w ON w.listed = COALESCE(j.duplicate_of, j.id)
+     WHERE j.source = ? AND j.closed_at IS NULL`,
   ).get(source) as { n: number }).n;
 }
 
@@ -96,8 +104,8 @@ export function saveOpenCheck(id: string, answer: { closedAt?: string; applyBy?:
 export function postingsToExpire(today: string): string[] {
   return (db.prepare(
     `SELECT j.id FROM jobs j
-     WHERE j.duplicate_of IS NULL AND EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id AND ${open('m.')})
-       AND (${listedClosedAt()} IS NOT NULL OR ${listedApplyBy()} < ?)`,
+     WHERE EXISTS (SELECT 1 FROM matches m WHERE m.job_id = j.id AND ${open('m.')})
+       AND ${listedOver()}`,
   ).all(today) as { id: string }[]).map((r) => r.id);
 }
 

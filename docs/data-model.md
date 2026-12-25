@@ -30,8 +30,10 @@ mounted). They are in the project folder, or all in `JOB_RADAR_HOME` when it is 
 
 - **Job** (`jobs`): one posting as a source gave it, shared by every profile. Its id is `<source>:<sourceId>`
   (`manual:…` for postings added by hand). A copy of a posting already stored (the same title, company and town
-  however the site writes them, or the same opening text under another name) is stored too but points to the first
-  one through `duplicate_of`, and gets no match of its own.
+  however the site writes them, for a staffing agency the same text too, or the same opening text under another name)
+  is stored too but points to the first one through `duplicate_of`, and gets no match of its own. A posting added by
+  hand can be a private message: next to it, the other profiles get the first copy a source gave, and with several
+  people at home (sign-in) it never joins one already found.
 - **Match** (`matches`): a job for one profile, keyed by both ids. It carries everything that depends on the
   person: the rule filters' verdict, the AI's score, trust and reasons, the user's state (`new`, `saved`,
   `applied`, `hidden`, `expired`), the application and its follow-up, the cover letter, the distance and bus time from home,
@@ -74,6 +76,7 @@ One row per key, value as text. The keys fall into a few families:
 | `jooble:cooldown`, `linkedin:cooldown`, `cliclavoro:cooldown` | A source's pause after it asked to slow down: survives restarts |
 | `health:<problem>`, `aliveAt`, `offPeriod`, `backup:lastError` | The health checks' memory: when each problem was last told, the last sign of life, the last time the computer was off, the last failed backup |
 | `scorer:samples`, `scorer:retriedOn` | How long the last scorings took, for the progress bar's estimate; the day failed scores were last tried again (`pipeline.ts`) |
+| `poll:sent:<source>` | The searches sent by the last runs, until one ends without being stopped by a limit, a JSON list: the next run sends the others (`pipeline.ts`) |
 | `llm:model`, `llm:model:ollama`, `llm:server` | The AI model chosen in Modello AI, one for llama-server and one for Ollama; the AI server last seen at `LLM_BASE_URL`, so Ollama still off after a restart is still Ollama, and the desktop app keeps it instead of its own AI (`models.ts`, `llmServer.ts`) |
 | `llm:speed`, `llm:off` | How long the last postings took with the model in use, and whether it goes on the processor alone (`speed.ts`); the AI turned off with «Vai avanti senza punteggi» (`models.ts`) |
 | `telegram:seenChats`, `roomAt` | The channels and groups the bot was added to, to pick one in Impostazioni; the last time a message, a question to an AI on the internet or the AI's queue was about to start (on a full disk this write fails, and none does) |
@@ -171,7 +174,7 @@ One row per posting found by a source or added by hand, shared by every profile 
 |---|---|---|
 | `id` | TEXT, primary key | `<source>:<source_id>` |
 | `source` | TEXT, not null | Where it came from: `jooble`, `freehire`, `adzuna`, `cliclavoro`, `linkedin`, `manual` (`SourceId`) |
-| `source_id` | TEXT, not null | The posting's id at its source (for `manual`, made from its link or text) |
+| `source_id` | TEXT, not null | The posting's id at its source (for `manual`, made from its link or text, and with sign-in at home from who added it) |
 | `title` | TEXT, not null | The posting's title |
 | `company` | TEXT | The company as the source names it (may be a recruiter or job site) |
 | `location` | TEXT | The place as the source writes it ("Rho (MI)", "Da remoto"), without stray separators: a lone comma is no place (#238) |

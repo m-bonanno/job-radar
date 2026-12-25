@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -7,6 +9,7 @@ import { after, describe, it } from 'node:test';
 // The database on a scratch folder, and no request ever leaves: fetch is replaced below
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
+const { config } = await import('../src/config.ts');
 const { askJson, LlmQueue, llmIdle, retryRequest, scoreJob, withLlm } = await import('../src/scorer.ts');
 import type { LlmRequest } from '../src/scorer.ts';
 import type { JobRow } from '../src/db.ts';
@@ -102,6 +105,27 @@ describe('the queue in front of the LLM', () => {
     await Promise.all([running, ...queued]);
     assert.deepEqual(bodies.map((b) => b.messages[1]!.content), ['background 1', 'user', 'scoring', 'background 2']);
     assert.equal(llmIdle(), true);
+  });
+});
+
+describe('a slow AI', () => {
+  it("has the time the app gives it, not only the 5 minutes of Node's own connections", async (t) => {
+    globalThis.fetch = realFetch;
+    const server = createServer((_req, res) => void setTimeout(() => res.end('{"choices":[{"message":{"content":"{\\"ok\\":true}"}}]}'), 1500));
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    // Node's connections, allowed a tenth of a second here instead of 5 minutes
+    await fetch('data:,');
+    const name = [2, 1].map((n) => Symbol.for(`undici.globalDispatcher.${n}`)).find((n) => Reflect.has(globalThis, n))!;
+    const own = Reflect.get(globalThis, name) as object;
+    Reflect.set(globalThis, name, new (own.constructor as new (limits: object) => object)({ headersTimeout: 100 }));
+    const { baseUrl } = config.llm;
+    config.llm.baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+    t.after(() => {
+      Reflect.set(globalThis, name, own);
+      config.llm.baseUrl = baseUrl;
+      server.close();
+    });
+    assert.deepEqual(await askJson('s', 'u', 'ok', {}), { ok: true });
   });
 });
 

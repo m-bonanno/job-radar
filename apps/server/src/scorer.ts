@@ -629,6 +629,18 @@ export const sendEveryRequestTo = (route: CloudRoute | undefined): void => {
 /** Without a graphics card a long answer takes minutes */
 export const LLM_TIMEOUT_MS = 600_000;
 
+/**
+ * Node's fetch gives up after 5 minutes without an answer, whatever the signal allows. A connection pool like its own
+ * without that limit leaves only the signal's. Node keeps its own under these names, once fetch was used: from Node 26
+ * the first is the one it uses, and under the second there is only a wrapper for older code
+ */
+type Pool = NonNullable<RequestInit['dispatcher']>;
+let patient: Pool | undefined;
+function patientPool(): Pool | undefined {
+  const [own] = [2, 1].map((n) => Reflect.get(globalThis, Symbol.for(`undici.globalDispatcher.${n}`)) as Pool | undefined).filter(Boolean);
+  return (patient ??= own && new (own.constructor as new (limits: object) => Pool)({ headersTimeout: 0, bodyTimeout: 0 }));
+}
+
 async function complete<T>(request: LlmRequest): Promise<T> {
   const call = llmCall.getStore();
   const cloud = call?.cloud ?? everyRequest;
@@ -645,6 +657,7 @@ async function complete<T>(request: LlmRequest): Promise<T> {
         headers: { 'Content-Type': 'application/json', ...llmHeaders() },
         // From now: the time spent waiting in the queue doesn't count
         signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+        dispatcher: patientPool(),
         // The cache mark is for the AI on the internet: the local server gets the request as before (Ollama's
         // request names its own fields)
         body: JSON.stringify(ollama ? ollamaRequest(request) : { ...request, cachePrefix: undefined }),

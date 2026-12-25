@@ -35,6 +35,8 @@ export interface Source {
   /** Send one OR-combined search per track instead of one per query (fewer requests) */
   combineQueries?: boolean;
   search(query: string, profile: Profile): Promise<RawJob[]>;
+  /** The places `search` asks for, for a source that doesn't ask by radius: two profiles share a search only with the same ones */
+  places?(profile: Profile): (string | number)[];
   /** Remote jobs in the profile's remote area (when it wants remote work); locations start "Da remoto" */
   searchRemote?(query: string, profile: Profile): Promise<RawJob[]>;
   /** Fetch the full description when search results only carry a snippet */

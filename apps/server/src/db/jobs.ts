@@ -1,11 +1,15 @@
-import { cleanPlace, isExcerptText, isPartTime } from '../../../../shared/rules.ts';
+import { cleanPlace, isAuthorizedAgency, isExcerptText, isPartTime } from '../../../../shared/rules.ts';
+import { aggregatorOf } from '../../../../shared/sources.ts';
 import type { JobFacts } from '../../../../shared/types.ts';
 import { log } from '../log.ts';
-import { clip, dedupKey, fewMarks, MAX_TEXT, normalize, textKey } from '../text.ts';
+import { clip, dedupKey, fewMarks, MAX_TEXT, mayBeSameText, normalize, textKey } from '../text.ts';
+import { localDay } from '../time.ts';
 import type { RawJob, SourceId } from '../types.ts';
 import { daysAgo, now } from './clock.ts';
 import { db } from './connection.ts';
+import { listedOver } from './expiry.ts';
 import { requeueMatch } from './matches.ts';
+import { peopleCount } from './users.ts';
 
 // The postings found by the sources, one row each; a duplicate (the same opening seen again, under the same name or
 // with the same text under another) points to its twin
@@ -44,6 +48,17 @@ export interface JobRow {
   via?: string | null;
 }
 
+type PostingText = Pick<JobRow, 'source' | 'description' | 'full_text'>;
+
+/**
+ * Whether two postings with one title and town are one opening. A staffing agency has many under one title, each for
+ * another client: there the texts must agree too, unless both are the few lines two sites give (maybe two parts of one)
+ */
+function sameOpening(company: string | null | undefined, a: PostingText, b: PostingText): boolean {
+  const lines = (t: PostingText) => t.full_text !== 1 && isExcerptText(t.source, (t.description ?? '').trim().length);
+  return !isAuthorizedAgency(company) || mayBeSameText(a.description, b.description) || (a.source !== b.source && lines(a) && lines(b));
+}
+
 /**
  * Insert a job if unseen. Returns the stored row and whether it was new. A job stored with only an
  * excerpt gets the whole text when the source now sends it (read again by the AI once, like a page read).
@@ -63,6 +78,12 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
   };
   const existing = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
   if (existing) {
+    // Older releases took every opening of an agency under one title for the same: one hidden so gets its own card now
+    const hiddenBy = existing.duplicate_of && getJob(existing.duplicate_of);
+    if (hiddenBy && !sameOpening(existing.company, existing, hiddenBy)) {
+      db.prepare('UPDATE jobs SET duplicate_of = NULL, first_seen_at = ? WHERE id = ?').run(now(), id);
+      Object.assign(existing, getJob(id));
+    }
     // A last day to apply stated now, or moved (each copy keeps its own: expiry.ts reads them together)
     if (job.applyBy && job.applyBy !== existing.apply_by) db.prepare('UPDATE jobs SET apply_by = ? WHERE id = ?').run(job.applyBy, id);
     if (job.via) setJobVia(id, job.via);
@@ -83,23 +104,28 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
   // Older twins don't count: a job reposted months later is a new opening.
   const key = dedupKey(id, job.title, job.company, job.location);
   const since = daysAgo(DEDUP_DAYS);
-  const columns = `id, full_text, length(trim(coalesce(description, ''))) AS len`;
   const opening = textKey(job.title, job.location, job.description);
-  const twin = (db
-    .prepare(`SELECT ${columns} FROM jobs WHERE dedup_key = ? AND duplicate_of IS NULL AND first_seen_at >= ? LIMIT 1`)
-    .get(key, since)
+  // freehire lists only open postings: one there again after it closed is a new opening. Not what it took from a site that
+  // only gathers others' postings, nor one whose own last day is past: those stay with the closed one, as other sites' copies
+  const today = localDay(new Date());
+  const open = job.source === 'freehire' && !aggregatorOf(job.via) && !(job.applyBy && job.applyBy < today);
+  const text = job.description?.trim() ?? '';
+  const mine: PostingText = { source: job.source as SourceId, description: text, full_text: job.fullText ? 1 : 0 };
+  const alike = (column: 'dedup_key' | 'text_key', value: string) => (db.prepare(
+    `SELECT id, source, description, full_text FROM jobs
+     WHERE ${column} = ? AND duplicate_of IS NULL AND first_seen_at >= ? AND (NOT ? OR ${listedOver('jobs')} IS NOT TRUE)`,
+  ).all(value, since, open ? 1 : 0, today) as unknown as (PostingText & { id: string })[]).find((j) => sameOpening(job.company, mine, j));
+  // With several people at home a posting added by hand stays on its own: what one of them pastes can be a private
+  // message, and the twin's text is everyone's
+  const twin = job.source === 'manual' && peopleCount() > 1 ? undefined
     // The same title, town and opening words under another name (a job board's copy of a company's posting, one
     // text spread under several names) or none: the same posting too
-    ?? (opening
-      ? db.prepare(`SELECT ${columns} FROM jobs WHERE text_key = ? AND duplicate_of IS NULL AND first_seen_at >= ? LIMIT 1`)
-        .get(opening, since)
-      : undefined)) as { id: string; full_text: number; len: number } | undefined;
+    : alike('dedup_key', key) ?? (opening ? alike('text_key', opening) : undefined);
   // The duplicate brings the whole text (a source that gives it, or a posting pasted by hand) and the twin
   // has only an excerpt (Jooble's snippet of the same Indeed or Subito posting): the twin, the one listed
   // and scored, takes the text and is judged again
-  const text = job.description?.trim() ?? '';
   const twinUpdated = Boolean(twin && (job.fullText || job.source === 'manual') && twin.full_text !== 1
-    && text.length >= Number(twin.len) + TWIN_TEXT_GAIN);
+    && text.length >= (twin.description ?? '').trim().length + TWIN_TEXT_GAIN);
   if (twin && twinUpdated) {
     const profiles = setFullText(twin.id, text);
     log(`[jobs] ${twin.id}: whole text from its twin ${id} (${text.length} characters), scored again for ${profiles.length} profile(s)`);
@@ -123,6 +149,24 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
 
 export function getJob(id: string): JobRow | undefined {
   return db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
+}
+
+/** The first copy a site gave of a posting added by hand: the card of the others at home, however many sites have it */
+export function firstCopy(id: string): JobRow | undefined {
+  return db.prepare('SELECT * FROM jobs WHERE duplicate_of = ? ORDER BY first_seen_at, rowid LIMIT 1').get(id) as JobRow | undefined;
+}
+
+/**
+ * Whether a profile has the same opening on another card too: one it added by hand (`byHand`), or one a site gave. With
+ * several people at home the two are kept apart (upsertJob)
+ */
+export function onAnotherCard(job: JobRow, profileId: string, byHand: boolean): boolean {
+  return (db.prepare(
+    `SELECT j.source, j.description, j.full_text FROM jobs j JOIN matches m ON m.job_id = j.id AND m.profile_id = ?
+     WHERE j.dedup_key = (SELECT dedup_key FROM jobs WHERE id = ?) AND j.id <> ? AND (j.source = 'manual') = ?
+       AND j.first_seen_at >= ? AND ${listedOver()} IS NOT TRUE`,
+  ).all(profileId, job.id, job.id, byHand ? 1 : 0, daysAgo(DEDUP_DAYS), localDay(new Date())) as unknown as PostingText[])
+    .some((j) => sameOpening(job.company, job, j));
 }
 
 /** Store the details read off a posting; null = extraction failed (not tried again) */

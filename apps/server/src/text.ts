@@ -54,8 +54,33 @@ export const COMMON_PLACE_WORDS = new Set([
   'centro', 'centro storico', 'stazione', 'porta', 'borgo', 'villa', 'colle', 'monte', 'piano', 'ponte', 'pila', 'olmo',
   'casa', 'chiesa', 'castello', 'mercato', 'fiera', 'periferia', 'collina', 'lago', 'mare', 'campagna', 'zona industriale',
 ]);
-/** Words before a name that make it a street ("Via Bettola"), not the place */
-const STREET_BEFORE = new Set(['via', 'v', 'viale', 'piazza', 'p', 'zza', 'piazzale', 'strada', 'str', 'corso', 'largo', 'vicolo']);
+/** Words before a name that make it a street ("Via Bettola", "V.le Monza"), not the place */
+const STREET_BEFORE = new Set([
+  'via', 'v', 'viale', 'v le', 'piazza', 'p', 'zza', 'p za', 'piazzale', 'p le', 'strada', 'str', 'corso', 'c so', 'largo', 'l go', 'vicolo',
+]);
+
+/** What comes before a place, even one written in small letters ("cerco barista a monza", "sede di lavoro: monza") */
+const PLACE_BEFORE = /(?:^|\P{L})(?:ad?|zona|(?:sede|luogo)(?: di lavoro)?(?: di| a)?)[^\p{L}\p{N}]*$/iu;
+
+/**
+ * Whether a text names a place: not a street called like it ("Viale Monza" is in Milano) nor an everyday word ("opera nel
+ * settore" is not Opera, "in un centro commerciale"). An accent more or less is the same name ("Cantu'" is Cantù), but
+ * for the two towns that are then another word ("però" is not Pero, "metà" is not Meta)
+ */
+export function namesPlace(text: string, place: string): boolean {
+  const words = normalize(place).split(' ');
+  const name = /^(?:pero|meta)$/.test(words.join(' ')) ? `${words[0]}(?!['’])`
+    : words.map((w) => w.replace(/./g, '$&\\p{M}?')).join('[^\\p{L}\\p{N}]+');
+  if (!words[0]) return false;
+  const nfd = text.normalize('NFD');
+  return [...nfd.matchAll(new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${name}(?![\\p{L}\\p{M}\\p{N}])`, 'giu'))].some((m) => {
+    const before = nfd.slice(Math.max(0, m.index - 30), m.index);
+    const last = normalize(before).split(' ');
+    // A line or a sentence that ends there is no street («Colloqui in corso. Monza»)
+    if (!/(?:\p{L}{4}[.:;!?]|\n)\s*$/u.test(before) && [last.at(-1)!, last.slice(-2).join(' ')].some((w) => STREET_BEFORE.has(w))) return false;
+    return m[0] !== m[0].toLowerCase() || PLACE_BEFORE.test(before) || /^\s*\(\p{L}{2}\)/u.test(nfd.slice(m.index + m[0].length));
+  });
+}
 
 /** A district, village or town with its position (OpenStreetMap: areas.ts) */
 export interface PlacePoint {
@@ -67,8 +92,7 @@ export interface PlacePoint {
 /**
  * The one place of `places` (districts and villages of the area) a posting names: in the title, else in the text.
  * Null when it names none or several (a list of towns says where candidates may live, not where the work is). Never
- * the job's own town, a name right after a street word ("Via Bettola" is a street), or a name inside a longer one
- * that is named too ("Lambro" in "Ponte Lambro").
+ * the job's own town, or a name inside a longer one that is named too ("Lambro" in "Ponte Lambro").
  */
 export function namedPlace<P extends { name: string }>(title: string, text: string | null | undefined, places: P[], ownTown: string): P | null {
   const own = normalize(ownTown);
@@ -77,15 +101,8 @@ export function namedPlace<P extends { name: string }>(title: string, text: stri
     return n.length >= 4 && n !== own && !COMMON_PLACE_WORDS.has(n);
   });
   const named = (t: string): P[] => {
-    const words = normalize(t).split(' ');
-    const s = ` ${words.join(' ')} `;
-    const hits = candidates.filter((p) => {
-      const n = ` ${normalize(p.name)} `;
-      for (let i = s.indexOf(n); i !== -1; i = s.indexOf(n, i + 1)) {
-        if (!STREET_BEFORE.has(s.slice(0, i).trim().split(' ').at(-1) ?? '')) return true;
-      }
-      return false;
-    });
+    const s = ` ${normalize(t)} `;
+    const hits = candidates.filter((p) => s.includes(` ${normalize(p.name)} `) && namesPlace(t, p.name));
     const names = hits.map((p) => normalize(p.name));
     const kept = hits.filter((p, i) => !names.some((o, j) => j !== i && o !== names[i] && ` ${o} `.includes(` ${names[i]} `)));
     return kept.filter((p, i) => kept.findIndex((q) => normalize(q.name) === normalize(p.name)) === i);
@@ -144,4 +161,21 @@ export function textKey(title: string, location: string | null | undefined, desc
   const words = normalize(description ?? '').split(' ').filter(Boolean);
   if (words.length < TEXT_KEY_WORDS) return null;
   return `${normalize(title)}|${townOf(location)}|${words.slice(0, TEXT_KEY_WORDS).join(' ')}`;
+}
+
+/** Groups of three words two texts of one posting may differ by: three words changed (a date, a number…), three each */
+const OTHER_GROUPS = 9;
+
+/**
+ * Whether two texts can be one posting's: the shorter (a site's excerpt, a repost) is in the longer but for a few words,
+ * or one is missing
+ */
+export function mayBeSameText(a: string | null | undefined, b: string | null | undefined): boolean {
+  const groups = (text: string | null | undefined) => {
+    const words = normalize(text ?? '').split(' ');
+    return words.slice(2).map((w, i) => `${words[i]} ${words[i + 1]} ${w}`);
+  };
+  const [shorter, longer] = [groups(a), groups(b)].sort((x, y) => x.length - y.length) as [string[], string[]];
+  const known = new Set(longer);
+  return shorter.filter((g) => !known.has(g)).length <= OTHER_GROUPS;
 }
