@@ -3,7 +3,7 @@ import { fullTextFrom } from './fulltext.ts';
 import { wakeScorer } from './pipeline.ts';
 import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts';
 import { nearKey, placesAround, placesNear } from './areas.ts';
-import { branchSearchable, checkCompany, findBranch, LOOKUP_VERSION } from './company.ts';
+import { branchSearchable, checkCompany, findBranch, LOOKUP_VERSION, lookupDue } from './company.ts';
 import {
   getCompanyInfo, getJob, getMatch, getPlace, getWorkplaceRow, matchesForDistance, normalize, setBusMinutes, setCompanySite, setDistance,
   setFullText, setInterviewPoint, setJobPlace, setPostingAddress, storedInterview, unscoredWorkplaces, workplaceCandidates, type WorkplaceRow,
@@ -15,7 +15,7 @@ import {
 } from './geo.ts';
 import { log } from './log.ts';
 import { aiSetup } from './models.ts';
-import { askJson, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
+import { askJson, isExcerpt, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
 import { readCapped, RefusedHostError, safeFetch } from './net.ts';
@@ -629,20 +629,23 @@ const atEmployer = (row: Pick<WorkplaceRow, 'company' | 'company_lat'>): boolean
 
 /**
  * Is there anything left to look up for this workplace, as resolveWorkplace would, stopping where it stops? The
- * employer on the map when it has a key and isn't a staffing agency, the posting's address once, and when neither places
- * it, the address on the employer's website and its branch near the place the posting names (each again when looked up
- * the older way). Never for remote work, nor when the user typed the address. `ai` false: the profile has no AI at all
- * (#230), so the posting's address is not one (only the AI reads it), and an employer without a key was never checked
- * (scoring is what checks it otherwise): once.
+ * employer on the map when it has a key and isn't a staffing agency (one that places it, again after a while), the
+ * posting's address once, and when neither places it, the address on the employer's website, else its branch near the
+ * place the posting names (each again when looked up the older way). An employer without a key was never checked when
+ * the posting has no score (scoring is what checks it otherwise): once. Never for remote work, nor when the user typed
+ * the address. `ai` false: no AI reads the posting's address here (#230), so it is not one to look up.
  */
-export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'company' | 'company_key' | 'work_lat' | 'posting_checked_at'
+export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'company' | 'company_key' | 'score' | 'work_lat' | 'posting_checked_at'
   | 'posting_lat' | 'company_checked_at' | 'company_lookup_v' | 'company_lat' | 'place_name' | 'branch_checked_at' | 'branch_lookup_v'
-  | 'company_found' | 'site_url' | 'site_addresses' | 'company_site_checked'>, ai = true): boolean {
+  | 'company_found' | 'site_url' | 'site_addresses' | 'company_site_checked' | 'company_site_lat'>, ai = true): boolean {
   if (row.work_lat !== null || isRemote(row)) return false;
+  if (atEmployer(row)) return lookupDue(row.company_checked_at, row.company_lookup_v);
   const employer = row.company !== null && !isStaffingAgency(row.company);
-  if (employer && (row.company_key === null ? !ai : row.company_checked_at === null || (row.company_lookup_v ?? 0) < LOOKUP_VERSION)) return true;
-  if (atEmployer(row) || row.posting_lat !== null) return false;
+  if (employer && (row.company_key === null ? row.score === null : row.company_checked_at === null || (row.company_lookup_v ?? 0) < LOOKUP_VERSION)) return true;
+  if (row.posting_lat !== null) return false;
+  // findBranch looks for none when the posting was published for another employer: the key is that one's
   const branchPending = employer && row.place_name !== null && branchSearchable(row.company!)
+    && !!row.company_key?.startsWith(`${normalize(row.company!)}|`) && !(row.company_found === 0 && row.company_site_lat !== null)
     && (row.branch_checked_at === null || (row.branch_lookup_v ?? 0) < LOOKUP_VERSION);
   return (ai && row.posting_checked_at === null) || sitePending(row) || branchPending;
 }
@@ -678,7 +681,7 @@ const yieldToServer = () => new Promise<void>((done) => setImmediate(done));
 
 /**
  * The lookup a pass makes, at most one: the first row found that needs one. `again`: its employer was looked up the older
- * way, and the posting itself was read; those wait for the others, for an update can mark hundreds at once
+ * way or long ago, and the posting itself was read; those wait for the others, for an update can mark hundreds at once
  */
 interface NextLookup {
   profile: Profile;
@@ -690,9 +693,11 @@ interface NextLookup {
 /**
  * The rows of one profile in a pass: distance and bus minutes from what is stored where nothing is left to look up
  * (or it was tried already, in the same mode); the row to look up is returned, among these and the one found before
- * (`next`)
+ * (`next`). `reads`: has the profile an AI for this posting's text?
  */
-async function walk(profile: Profile, rows: WorkplaceRow[], ai: boolean, next: NextLookup | undefined): Promise<NextLookup | undefined> {
+async function walk(
+  profile: Profile, rows: WorkplaceRow[], reads: (row: WorkplaceRow) => boolean, next: NextLookup | undefined,
+): Promise<NextLookup | undefined> {
   const changed = new Set<string>();
   const note = (jobId: string) => changed.add(jobId);
   try {
@@ -700,9 +705,10 @@ async function walk(profile: Profile, rows: WorkplaceRow[], ai: boolean, next: N
       const known = await resolveWorkplace(listed, profile, false);
       // (it may have just stored the place the posting names)
       const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
+      const ai = reads(row);
       const pending = needsLookup(row, ai) && !tried.has(triedKey(profile.id, row.job_id, ai));
       const unread = ai && row.posting_checked_at === null && !atEmployer(row);
-      const again = !unread && row.company_checked_at !== null && (row.company_lookup_v ?? 0) < LOOKUP_VERSION;
+      const again = !unread && row.company_checked_at !== null && lookupDue(row.company_checked_at, row.company_lookup_v);
       if (pending && (!next || (next.again && !again))) next = { profile, row, ai, again };
       // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»). Without an AI too
       // while a lookup waits: those can be hundreds, one every 20 s, and the card has the town's bus time meanwhile
@@ -724,14 +730,18 @@ async function walk(profile: Profile, rows: WorkplaceRow[], ai: boolean, next: N
  * those can be hundreds, each looked up once, and they never hold up the others.
  */
 export async function workplaceStep(profiles: Profile[]): Promise<void> {
-  const noAi = new Set(withoutAi(profiles.map((p) => p.id), await aiSetup()));
+  const setup = await aiSetup();
+  const noAi = new Set(withoutAi(profiles.map((p) => p.id), setup));
   const placed = profiles.filter((p) => homeCoords(p));
   let scored: NextLookup | undefined;
   for (const profile of placed) {
-    scored = await walk(profile, workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION), !noAi.has(profile.id), scored);
+    // Only the AI on this computer reads the texts here: with just one on the internet, a posting's page is opened to
+    // complete an excerpt, and the address in a whole text is left to who will read it
+    const reads = (row: WorkplaceRow) => !setup || (!noAi.has(profile.id) && isExcerpt(row));
+    scored = await walk(profile, workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION), reads, scored);
   }
   let unscored: NextLookup | undefined;
-  for (const profile of placed.filter((p) => noAi.has(p.id))) unscored = await walk(profile, unscoredWorkplaces(profile.id), false, unscored);
+  for (const profile of placed.filter((p) => noAi.has(p.id))) unscored = await walk(profile, unscoredWorkplaces(profile.id), () => false, unscored);
   const next = scored ?? unscored;
   // The districts of a job's town come first: one query serves every posting there
   if (await lookupJobTown()) return;

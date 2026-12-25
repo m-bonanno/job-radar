@@ -119,7 +119,8 @@ and the job's own URL go out; the home position never does ([Privacy](privacy.md
 The workplace loop (`startWorkplaces`) looks up one match every 20 s when the AI is not busy; background map
 lookups go at most one every 15 s (`geo.ts`). For a profile with no AI at all (`withoutAi`, #230) the posting's
 address (3.) isn't asked for, since only the AI reads it: `posting_checked_at` stays unset, and a lookup made
-without an AI doesn't count as tried once the profile has one, so an AI installed or chosen later still reads it. The
+without an AI doesn't count as tried once the profile has one, so an AI installed or chosen later still reads it. Nor,
+in this loop, for a profile with only an AI on the internet: its pages are opened just to complete an excerpt. The
 rest is the same: the employer on the map (checked once when no score did it yet: scoring is what gives the posting
 its `company_key` otherwise), the address on its website, the branch near the place the posting names, the town's centre. Every profile's scored
 matches come first, then those unscored postings: they can be hundreds, each looked up once, and never hold up the

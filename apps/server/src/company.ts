@@ -74,6 +74,9 @@ const NOT_A_BUSINESS = new Set(['highway', 'boundary', 'place', 'landuse', 'natu
  * different names for one place, #232)
  */
 export const LOOKUP_VERSION = 5;
+/** Is an employer, or a branch of it, to look up on the map: never done, done the older way, or more than CACHE_DAYS ago */
+export const lookupDue = (checkedAt: string | null | undefined, version: number | null | undefined): boolean =>
+  !checkedAt || (version ?? 0) < LOOKUP_VERSION || Date.now() - Date.parse(checkedAt) > CACHE_DAYS * 86_400_000;
 /** Hits with the same name further apart than this (km) are a chain's branches, not one place */
 const ONE_SITE_KM = 1;
 /** A business found by name alone must be this close to the job's town or district centre (km) */
@@ -196,8 +199,7 @@ export async function findBranch(job: JobRow, defaultTown: string, place: PlaceP
   const key = `branch|${normalize(employer)}|${normalize(place.name)}|${normalize(where)}`;
   setJobBranchKey(job.id, key);
   let cached = getCompany(key);
-  const stale = !cached || Date.now() - Date.parse(cached.checked_at) > CACHE_DAYS * 86_400_000 || cached.lookup_v < LOOKUP_VERSION;
-  if (stale && osmLookups && osmEnabled()) {
+  if (lookupDue(cached?.checked_at, cached?.lookup_v) && osmLookups && osmEnabled()) {
     try {
       const hit = pickBranch(employer, place, await nominatim(mapName(employer), 10, viewboxAround(place, BRANCH_KM), priority));
       saveCompany({
@@ -413,8 +415,7 @@ export async function checkCompany(job: JobRow, defaultTown: string, osmLookups 
   setJobCompanyKey(job.id, key);
 
   let cached = getCompany(key);
-  const stale = !cached || Date.now() - Date.parse(cached.checked_at) > CACHE_DAYS * 86_400_000 || cached.lookup_v < LOOKUP_VERSION;
-  if (stale && osmLookups && !remote && osmEnabled()) {
+  if (lookupDue(cached?.checked_at, cached?.lookup_v) && osmLookups && !remote && osmEnabled()) {
     try {
       const area = job.location ? await placeCoords(job.location, undefined, priority) : null;
       const found = await lookup(employer, where, area, priority);

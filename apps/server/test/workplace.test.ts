@@ -17,9 +17,9 @@ const db = await import('../src/db.ts');
 const { siteTriedLately } = await import('../src/company.ts');
 
 const row = (r: Partial<Parameters<typeof needsLookup>[0]> = {}) => ({
-  title: 'Segretario/a', location: 'Rho (MI)', company: 'Rossi srl', company_key: 'rossi|rho', work_lat: null,
+  title: 'Segretario/a', location: 'Rho (MI)', company: 'Rossi srl', company_key: 'rossi srl|rho', score: 80, work_lat: null,
   posting_checked_at: '2026-12-01T10:00:00Z', posting_lat: null, company_lat: null, company_checked_at: null, company_lookup_v: null, place_name: null, branch_checked_at: null,
-  branch_lookup_v: null, company_found: null, site_url: null, site_addresses: null, company_site_checked: null, ...r,
+  branch_lookup_v: null, company_found: null, site_url: null, site_addresses: null, company_site_checked: null, company_site_lat: null, ...r,
 });
 
 describe('the background workplace loop', () => {
@@ -47,7 +47,8 @@ describe('the background workplace loop', () => {
   });
 
   it('has nothing left once its employer, or the address it writes, places it', () => {
-    const checked = { company_checked_at: '2026-12-01T10:00:00Z', company_lookup_v: LOOKUP_VERSION, place_name: 'Santa Giulia' };
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const checked = { company_checked_at: daysAgo(29), company_lookup_v: LOOKUP_VERSION, place_name: 'Santa Giulia' };
     assert.equal(needsLookup(row({ ...checked, company_lat: 45.5, posting_checked_at: null })), false);
     assert.equal(needsLookup(row({ ...checked, posting_lat: 45.5 })), false);
     // The employer counts more than the address, so it is looked up all the same
@@ -55,6 +56,17 @@ describe('the background workplace loop', () => {
     assert.equal(needsLookup(row({ ...checked, company_lookup_v: LOOKUP_VERSION - 1, company_lat: 45.5 })), true);
     // The office an older release found for a staffing agency places nothing
     assert.equal(needsLookup(row({ ...checked, company: 'Adecco Italia', company_lat: 45.5, posting_checked_at: null })), true);
+    // The employer may have moved
+    assert.equal(needsLookup(row({ ...checked, company_checked_at: daysAgo(31), company_lat: 45.5 })), true);
+  });
+
+  it('looks for no branch once the website places the employer, nor for a posting published for another', () => {
+    const named = { company_checked_at: '2026-12-01T10:00:00Z', company_lookup_v: LOOKUP_VERSION, company_found: 0, place_name: 'Santa Giulia' };
+    assert.equal(needsLookup(row(named)), true);
+    assert.equal(needsLookup(row({ ...named, company_site_lat: 45.5 })), false);
+    // A chain's website names its head office
+    assert.equal(needsLookup(row({ ...named, company_site_lat: 45.5, company_found: 1 })), true);
+    assert.equal(needsLookup(row({ ...named, company: 'Portale Impieghi' })), false);
   });
 
   it('never waits for an employer without a name, or a staffing agency, to be on the map', () => {
