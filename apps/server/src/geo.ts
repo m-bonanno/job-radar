@@ -110,7 +110,7 @@ async function findPlace(text: string, priority: MapPriority): Promise<Nominatim
   const hits = await nominatim(text.replace(/,\s*provincia d(i|el)\s*/i, ', '), 10, undefined, priority);
   const first = hits[0];
   const named = text.replace(/^provincia d(i|el)\s*/i, '');
-  if (named !== text && (!first || first.place_rank! > 16)) return findPlace(named, priority);
+  if (named !== text && (!first || first.place_rank! > 12)) return findPlace(named, priority);
   // A village, a street or a building that comes first is what the text names
   const towns = first?.place_rank && first.place_rank <= 16 ? hits.filter((h) => h.place_rank === 16 && h.name === first.name) : [];
   return towns.find((h) => h.category === 'place') ?? towns[0] ?? first;

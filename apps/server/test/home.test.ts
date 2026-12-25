@@ -25,9 +25,9 @@ const MAP: Record<string, object[]> = {
   // With the words «Provincia di» it would be a street somewhere else
   'Pontelungo, Borgonuovo': [place('Pontelungo', 16, 43.6)],
   "Ripalta, l'Altavalle": [place('Ripalta', 16, 43.8)],
-  // A province the map has, one it takes for a shop, and one it doesn't find
+  // A province the map has, one it takes for a town with the region in its name, and one it doesn't find
   'Provincia di Collealto, Toscana': [place('Collealto', 12, 43.3)],
-  'Provincia di Valbruna, Toscana': [place('Valbruna Gelati', 30, 45.1, 'shop')],
+  'Provincia di Valbruna, Toscana': [place('Castello di Toscana', 16, 45.1)],
   'Valbruna, Toscana': [place('Valbruna', 12, 43.4), place('Valbruna', 16, 43.9)],
   'Provincia del Montefosco': [],
   'Montefosco': [place('Montefosco', 16, 44.2)],

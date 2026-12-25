@@ -809,7 +809,7 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
         areas.run(town[0]);
         employers.run(town[0]);
       }
-      // The map doesn't have these provinces by the words «Provincia di», and «Trapani, Provincia di Trapani» was a street
+      // The map doesn't find these provinces by the words «Provincia di», and «Trapani, Provincia di Trapani» was a street
       // in Turin: what is written so is looked up again, and what was looked for around it
       const written = (text: string) => `' ' || ${text} || ' ' LIKE '% provincia d% ' || ?1 || ' %'`;
       const lost = [
@@ -819,9 +819,9 @@ export const MIGRATIONS: { version: number; name: string; up: (db: DatabaseSync)
           SELECT company_key FROM jobs WHERE ${written("replace(replace(replace(location, ',', ' '), '-', ' '), '''', ' ')")})`,
       ].map((sql) => db.prepare(sql));
       for (const province of [
-        'agrigento', 'aosta', 'aquila', 'bari', 'caltanissetta', 'enna', 'firenze', 'genova', 'gorizia', 'messina', 'napoli',
-        'palermo', 'ragusa', 'reggio calabria', 'roma', 'sassari', 'siracusa', 'spezia', 'sud sardegna', 'trapani', 'trieste',
-        'udine', 'verbano cusio ossola',
+        'agrigento', 'aosta', 'aquila', 'bari', 'caltanissetta', 'catania', 'enna', 'firenze', 'genova', 'gorizia', 'messina',
+        'napoli', 'palermo', 'ragusa', 'reggio calabria', 'roma', 'sassari', 'siracusa', 'spezia', 'sud sardegna', 'trapani',
+        'trieste', 'udine', 'verbano cusio ossola',
       ]) for (const statement of lost) statement.run(province);
     },
   },
