@@ -76,7 +76,7 @@ One row per key, value as text. The keys fall into a few families:
 | `scorer:samples`, `scorer:retriedOn` | How long the last scorings took, for the progress bar's estimate; the day failed scores were last tried again (`pipeline.ts`) |
 | `llm:model`, `llm:model:ollama`, `llm:server` | The AI model chosen in Modello AI, one for llama-server and one for Ollama; the AI server last seen at `LLM_BASE_URL`, so Ollama still off after a restart is still Ollama, and the desktop app keeps it instead of its own AI (`models.ts`, `llmServer.ts`) |
 | `llm:speed`, `llm:off` | How long the last postings took with the model in use, and whether it goes on the processor alone (`speed.ts`); the AI turned off with «Vai avanti senza punteggi» (`models.ts`) |
-| `telegram:seenChats` | The channels and groups the bot was added to, to pick one in Impostazioni |
+| `telegram:seenChats`, `roomAt` | The channels and groups the bot was added to, to pick one in Impostazioni; the last time a message, a question to an AI on the internet or the AI's queue was about to start (on a full disk this write fails, and none does) |
 | `appVersion` | The version that last opened the database (a new one makes a copy first) |
 | `transit:feeds`, `transit:feeds:checkedAt` | Impostazioni → «Autobus» (`transit/feedImport.ts`): the chosen feeds (company, area, licence, the Mobility Database's address, and the ETag and date of the copy kept in `data/transit/feeds/`), and when they were last asked for |
 | `update:latest`, `update:checkedAt`, `update:next`, `update:error`, `update:since`, `update:told` | The update check (`updates.ts`): the newest release's number and date, the last check, the next one and why the last failed, since when this version has been behind, the last Monday a new version was told |
@@ -236,7 +236,7 @@ A job for one profile: its turn in the AI's queue, the verdict, what the user di
 | `retry_after` | TEXT | Not before this time: a match put aside (its source paused, the AI restarting) |
 | `telegram_message_id` | INTEGER | The Telegram message it was sent in (buttons and resending) |
 | `generation` | INTEGER, not null, default 0 | Bumped whenever the match is queued again: a score computed for an older generation is dropped |
-| `notify_error` | TEXT | Last failed Telegram alert: retried later instead of being lost |
+| `notify_error` | TEXT | Why the posting's Telegram alert hasn't left yet: its last failure, or «in partenza» from the score until it is sent or found not wanted. Tried again every 5 minutes instead of being lost |
 | `attempts` | INTEGER, not null, default 0 | Failed scoring attempts in a row (AI down, timeouts): `error` after a few |
 | `roles` | TEXT | JSON array: the 1-3 roles the posting hires for (`JOB_ROLES`) |
 | `distance_km` | REAL | Straight-line distance from the profile's home |

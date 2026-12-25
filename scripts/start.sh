@@ -25,25 +25,26 @@ docker info >/dev/null 2>&1 || fail "Docker non risponde, o questo utente non pu
 # .env: copied from the example the first time, readable only by this user
 [ -f .env ] || cp .env.example .env
 chmod 600 .env
-# The value of a setting in .env (the last line wins, as for Docker Compose), without quotes
-value() { sed -n "s/^$1=//p" .env | tail -n 1 | tr -d "\"'\r"; }
-# Add NAME=value at the end of .env, on a line of its own
-append() {
-  [ -z "$(tail -c 1 .env)" ] || echo >> .env
-  printf '%s=%s\n' "$1" "$2" >> .env
+# The value of a setting in .env, as for Docker Compose: the last line wins, without its quotes or the comment after it
+value() {
+  sed -n "s/^$1=[[:space:]]*//p" .env | tail -n 1 | tr -d '\r' |
+    sed -e 's/^"\([^"]*\)".*/\1/;t' -e "s/^'\([^']*\)'.*/\1/;t" -e 's/[[:space:]]#.*//;s/[[:space:]]*$//'
+}
+# .env without the lines like $1, then $2=$3. It stays as it was when the disk is full: the last write, printf's, says so
+# (some greps don't); grep answers 1 when no line is left
+write() {
+  { { grep -v "$1" .env || [ $? = 1 ]; } && printf '%s=%s\n' "$2" "$3"; } > .env.tmp ||
+    fail "Non riesco a scrivere il file .env: forse il disco è pieno. Libera spazio e riprova."
+  mv .env.tmp .env
 }
 # A setting already given a value is kept; an empty one ("NAME=", as in older copies of .env.example) is filled
 setting() {
   grep -q "^$1=." .env && return
-  grep -v "^$1=\$" .env > .env.tmp || true
-  mv .env.tmp .env
-  append "$1" "$2"
+  write "^$1=\$" "$1" "$2"
 }
 # A setting replaced by a new value
 replace() {
-  grep -v "^$1=" .env > .env.tmp || true
-  mv .env.tmp .env
-  append "$1" "$2"
+  write "^$1=" "$1" "$2"
 }
 # The containers run as this user (bash doesn't pass UID/GID to Docker Compose)
 setting UID "$(id -u)"

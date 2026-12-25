@@ -111,13 +111,18 @@ export function queueSnapshot(soonMs: number): QueueSnapshot {
 // Each returns false when the result was dropped.
 const SCORER_WHERE = `WHERE job_id = ? AND profile_id = ? AND status = 'pending' AND generation = ?`;
 
-/** The score, with its two parts: the fit and what the profile's ratings moved (judge.ts) */
-/** A score saved, with the prompt version and the model that gave it (unless the profile changed meanwhile) */
+/** In notify_error from the score until its alert leaves, fails or isn't wanted: closed meanwhile, the app still sends it */
+const LEAVING = 'in partenza';
+
+/**
+ * A score saved, with its two parts, the fit and what the profile's ratings moved (judge.ts), the prompt version and the
+ * model that gave it (unless the profile changed meanwhile)
+ */
 export function saveScore(m: PendingMatch, score: Score, promptVersion: number, model: string | null = null): boolean {
   const r = db.prepare(
     `UPDATE matches SET status = 'scored', score = ?, track = ?, reasons = ?, red_flags = ?,
             trust = ?, trust_notes = ?, anonymous = ?, roles = ?, error = NULL, retry_after = NULL, attempts = 0, scored_at = ?,
-            prompt_v = ?, model = ?, fit_score = ?, taste_shift = ?, taste_note = ?
+            prompt_v = ?, model = ?, fit_score = ?, taste_shift = ?, taste_note = ?, notify_error = '${LEAVING}'
      ${SCORER_WHERE}`,
   ).run(
     score.score, score.track, JSON.stringify(score.reasons), JSON.stringify(score.redFlags),
@@ -388,7 +393,7 @@ export function markNotifyFailed(jobId: string, profileId: string, error: string
   db.prepare('UPDATE matches SET notify_error = ? WHERE job_id = ? AND profile_id = ?').run(error, jobId, profileId);
 }
 
-/** Alerts that failed and haven't been sent since, oldest first */
+/** Alerts that failed, or that a closed app or a full disk held back, and haven't been sent since, oldest first */
 export function failedAlerts(profileId: string): string[] {
   return (db.prepare(
     `SELECT m.job_id FROM matches m JOIN jobs j ON j.id = m.job_id
@@ -400,7 +405,7 @@ export function failedAlerts(profileId: string): string[] {
 /** The latest alert that could not be sent, for the status page */
 export function lastNotifyError(): { error: string; jobId: string } | undefined {
   const r = db.prepare(
-    `SELECT notify_error AS error, job_id FROM matches WHERE notify_error IS NOT NULL AND notified_at IS NULL
+    `SELECT notify_error AS error, job_id FROM matches WHERE notify_error <> '${LEAVING}' AND notified_at IS NULL
      ORDER BY created_at DESC LIMIT 1`,
   ).get() as { error: string; job_id: string } | undefined;
   return r && { error: r.error, jobId: r.job_id };

@@ -297,6 +297,35 @@ describe('updating an old database', () => {
     assert.deepEqual(readdirSync(resolve(privateDir, 'profiles')), []);
   });
 
+  it('sends the alerts of a profile put back after it was deleted', async () => {
+    const { importProfileFiles } = await import('../src/profileImport.ts');
+    const { markAlerts } = await import('../src/bot.ts');
+    const { deleteProfile, listProfiles } = await import('../src/profiles.ts');
+    const named = (name: string) => listProfiles().find((p) => p.name === name)!;
+    const example = JSON.parse(readFileSync(new URL('../../../examples/profile.example.json', import.meta.url), 'utf8')) as { notify: object };
+    const files = resolve(process.env.PRIVATE_DIR!, 'profiles');
+    for (const [name, telegram] of [['back-on', true], ['back-off', false]] as const) {
+      writeFileSync(resolve(files, `${name}.json`), JSON.stringify({ ...example, id: name, name, notify: { ...example.notify, telegram } }));
+    }
+    await importProfileFiles();
+    for (const name of ['back-on', 'back-off']) {
+      const gone = named(name);
+      // As the guide says (docs/install.md): its file goes back in private/profiles, then a restart
+      const kept = deleteProfile(gone);
+      db.deleteProfileData(gone.id);
+      writeFileSync(resolve(files, `${gone.id}.json`), readFileSync(resolve(kept, 'profiles', `${gone.id}.json`)));
+    }
+    assert.equal(await importProfileFiles(), 2);
+    const since = (name: string) => db.getSetting(`notifyEnabledAt:${named(name).id}`);
+    markAlerts(); // at each start: one put back with an older release is in the database without it
+    assert.ok(Date.parse(since('back-on') ?? '') > Date.now() - 60_000);
+    assert.equal(since('back-off'), undefined);
+    db.setSetting(`notifyEnabledAt:${named('back-on').id}`, '2026-01-10T08:00:00.000Z');
+    markAlerts();
+    assert.equal(since('back-on'), '2026-01-10T08:00:00.000Z', 'the day they began stays');
+    for (const name of ['back-on', 'back-off']) deleteProfile(named(name));
+  });
+
   it('moves the home of such a file too, from the middle of its province to the town, and nothing of the others', async () => {
     const { importProfileFiles } = await import('../src/profileImport.ts');
     const { listProfiles } = await import('../src/profiles.ts');

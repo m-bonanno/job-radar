@@ -26,6 +26,7 @@ describe('what Telegram answered, in plain words', () => {
     assert.match(telegramPlain('Telegram: Forbidden: bot was kicked from the channel chat'), /non può scrivere lì/);
     assert.match(telegramPlain('fetch failed'), /connessione a internet/);
     assert.match(telegramPlain('Telegram: Too Many Requests: retry after 30'), /rallentare/);
+    assert.match(telegramPlain('database or disk is full'), /il disco è pieno/);
     assert.equal(telegramPlain('Telegram: something new'), 'Telegram non ha accettato il messaggio.');
   });
 });

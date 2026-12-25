@@ -57,3 +57,9 @@ export function pruneCounters(now = new Date()): number {
   }
   return removed;
 }
+
+/**
+ * Throws on a full disk: a small write before what could not be written down once done, and would be done again every
+ * 5 minutes (a Telegram message, a question to an AI on the internet, the judging of a posting)
+ */
+export const checkRoom = (): void => setSetting('roomAt', new Date().toISOString());

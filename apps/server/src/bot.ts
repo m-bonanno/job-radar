@@ -65,11 +65,17 @@ export function currentKeyboard(m: Match): Keyboard | undefined {
   return buttonsMessage(m.jobId, m.profileId) !== undefined ? keyboardFor(m) : undefined;
 }
 
+/** Messages that left but couldn't be remembered (the disk filled up meanwhile): the next try only does that */
+const unmarked = new Map<string, number>();
+
 /** Send one job to the channel with its buttons, and remember the message */
 export async function sendJobAlert(m: Match, profile: Profile): Promise<void> {
   const keyboard = keyboardFor(m);
-  const id = await sendTelegram(jobMessage(m, profile), keyboard, chatOf(profile));
+  const key = `${profile.id} ${m.jobId}`;
+  const id = unmarked.get(key) ?? await sendTelegram(jobMessage(m, profile), keyboard, chatOf(profile));
+  unmarked.set(key, id);
   markNotified(m.jobId, profile.id, id, keyboard !== undefined);
+  unmarked.delete(key);
 }
 
 // Sending jobs again (e.g. after the channel was cleaned up). The bot can't read the channel, so the best recent
@@ -452,9 +458,20 @@ export async function runSchedules(): Promise<void> {
   }
 }
 
+/**
+ * A profile with Telegram on but without the day its alerts began gets it: one put back after being deleted
+ * (profileImport.ts) lost it with its rows, and without it no alert would go (alertWanted)
+ */
+export function markAlerts(): void {
+  for (const { id, notify } of listProfiles()) {
+    if (notify.telegram && !getSetting(notifyKey(id))) setSetting(notifyKey(id), new Date().toISOString());
+  }
+}
+
 let started = false;
 export function startBot(): void {
   if (started) return;
+  markAlerts();
   started = true;
   void pollButtons();
   setInterval(() => void runSchedules(), 5 * 60_000);

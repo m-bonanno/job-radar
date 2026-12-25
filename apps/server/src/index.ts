@@ -3,12 +3,13 @@ import { listensOnNetwork, weakPassword } from './access.ts';
 import { buildApp } from './app.ts';
 import { startBot } from './bot.ts';
 import { config, PACKAGE, SELF_UPDATE, VERSION } from './config.ts';
+import { diskFull } from './db.ts';
 import { desktopSaid } from './desktop.ts';
 import { onEngineReady } from './engine.ts';
 import { broadcast } from './events.ts';
 import { startExpiryChecks } from './expiry.ts';
 import { startHealth } from './health.ts';
-import { log } from './log.ts';
+import { log, logError } from './log.ts';
 import { llmOrigin, llmServer, ollamaModels } from './llmServer.ts';
 import { startOwnAi } from './models.ts';
 import { pushActivity, refilterMatches, requeueUnnamed, runScorer, scorerState, startPolling, startPruning, wakeScorer } from './pipeline.ts';
@@ -69,19 +70,35 @@ if (!config.uiPassword && config.allowedHosts.length && !listensOnNetwork) {
   log('WARNING: ALLOWED_HOSTS is set but UI_PASSWORD is empty: requests through those names are refused until you set one in .env.');
 }
 
+// On a full disk nothing can be saved: what fails for that is tried again later, and the server stays up to say so
+// (health.ts). Anything else stops it, and it is started again
+process.on('unhandledRejection', (err) => {
+  if (!diskFull(err)) throw err;
+  logError('[background]', err);
+});
+/** What a start writes: on a full disk it is tried again later */
+const whenRoom = (start: () => void): void => {
+  try {
+    start();
+  } catch (err) {
+    if (!diskFull(err)) throw err;
+    logError('[start]', err);
+    setTimeout(whenRoom, 15 * 60_000, start);
+  }
+};
 startPolling();
 startPruning();
-startBot();
-startHealth();
+whenRoom(startBot);
+whenRoom(startHealth);
 startLearning();
 startWorkplaces(listProfiles, () => scorerState === 'scoring' || !llmIdle());
 startExpiryChecks();
 startUpdateChecks();
 startTransitFeeds(pushActivity);
 // The rules may have changed with this version: apply them to the jobs already found
-for (const profile of listProfiles()) {
+whenRoom(() => listProfiles().forEach((profile) => {
   refilterMatches(profile);
   requeueUnnamed(profile);
-}
+}));
 void runScorer();
 void initDistances();
