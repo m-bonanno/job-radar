@@ -168,9 +168,9 @@ export function TelegramSettings(props: {
               options={[[-1, 'Subito, un messaggio per annuncio'], ...DIGEST_HOURS.map((h) => [h, `Un riepilogo al giorno, alle ${h}:00`] as const)]}
               // Without an AI no posting gets a score, so none goes on its own: only the summary lists them
               description={noAi && notify.digestHour === undefined ? "Senza AI arriva solo il riepilogo del giorno: scegli l'ora qui sopra." : `${noAi
-                ? `Un solo messaggio con gli annunci nuovi delle ultime 24 ore che rispettano le regole del profilo: senza AI non hanno un punteggio, quindi al massimo ${DIGEST_NO_AI_MAX}, ${home ? 'i più vicini a casa' : 'i più recenti'} prima (anche quando non ce ne sono).`
+                ? `Un solo messaggio con gli annunci nuovi dall'ultimo riepilogo che rispettano le regole del profilo: senza AI non hanno un punteggio, quindi al massimo ${DIGEST_NO_AI_MAX}, ${home ? 'i più vicini a casa' : 'i più recenti'} prima (anche quando non ce ne sono, se a quell'ora Job Radar è acceso).`
                 : notify.digestHour !== undefined
-                  ? 'Un solo messaggio con gli annunci nuovi delle ultime 24 ore, i migliori prima (anche quando non ce ne sono).'
+                  ? "Un solo messaggio con gli annunci nuovi dall'ultimo riepilogo, i migliori prima (anche quando non ce ne sono, se a quell'ora Job Radar è acceso)."
                   : `Se fino alle ${QUIET_DAY_HOUR}:00 non è arrivato niente, un messaggio dice che il radar funziona.`} ${SILENCE_HINT}`} />
           </Columns>
           {/* What goes through Telegram's servers, said under the choice that decides it */}

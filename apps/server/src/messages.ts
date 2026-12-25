@@ -5,6 +5,7 @@ import { attributionOf } from '../../../shared/sources.ts';
 import type { Match } from '../../../shared/types.ts';
 import type { Profile, UserState } from './types.ts';
 import { freehireLink } from './sources/freehire-map.ts';
+import { clip } from './text.ts';
 import { localWhen } from './time.ts';
 
 // What Job Radar writes on Telegram (HTML) and the buttons under a job. No sending here (telegram.ts).
@@ -172,11 +173,13 @@ export function arrivesText(profile: Profile, name: string, noAi: boolean): stri
 
 /**
  * A day with nothing to send is told too: silence would look the same as a radar that stopped. Without an AI
- * (`noAi`, #225) there is no score to speak of: only the profile's rules
+ * (`noAi`, #225) there is no score to speak of: only the profile's rules. With no posting read either, it doesn't say
+ * that the radar works: nobody knows yet
  */
 export function quietDayMessage(readLastDay: number, minScore: number, noAi = false): string {
   const none = noAi ? 'nessun annuncio nuovo che rispetti le regole del profilo' : `nessun annuncio nuovo con punteggio da ${minScore} in su`;
-  return `📭 Oggi ${none}. Il radar funziona: ${readLastDay} annunci letti nelle ultime 24 ore.`;
+  const read = readLastDay === 1 ? '1 annuncio letto' : `${readLastDay} annunci letti`;
+  return `📭 Oggi ${none}. ${readLastDay ? `Il radar funziona: ${read}` : 'Nessun annuncio letto'} nelle ultime 24 ore.`;
 }
 
 /** Job Radar was off (the computer off or asleep) from `from` to `to` (ms): postings of that time may be missing */
@@ -196,10 +199,13 @@ export function stoppedMessage(ago: string, installerTold: boolean): string {
 /**
  * A summary's line under the title: who hires, through whom, and where («Rossi srl · Rho», «Azienda non indicata ·
  * tramite l'agenzia Adecco · Bergamo»), escaped; '' when it says neither. `asked`: the summary adds the reminder to ask
- * for the name (askEmployer), so «Azienda non indicata» isn't said here too; the summary without an AI never adds it
+ * for the name (askEmployer), so «Azienda non indicata» isn't said here too; the summary without an AI never adds it.
+ * Cut as the title is, to about 120 characters with room for both: a place can be a long list of towns, and Telegram
+ * refuses a summary over 4096 characters
  */
 function whoWhere(m: Match, asked: boolean): string {
-  return [companyText(m, asked && askEmployer(m) !== ''), m.location].filter(Boolean).map((x) => esc(x!)).join(' · ');
+  const [who, where] = [companyText(m, asked && askEmployer(m) !== ''), m.location ?? ''];
+  return esc([clip(who, Math.max(72, 117 - where.length)), clip(where, Math.max(45, 117 - who.length))].filter(Boolean).join(' · '));
 }
 
 /** "💶 netto circa 1.450 €/mese (stima)", '' without a monthly figure */

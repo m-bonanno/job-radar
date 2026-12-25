@@ -86,8 +86,9 @@ A profile has no AI at all when nothing is installed on this computer (`aiSetup(
 answered here, or there is no model to evaluate with) or the AI was turned off («Vai avanti senza punteggi» in
 Modello AI, until a model is chosen again), and it chose no AI on the internet (`withoutAi` in `scorer.ts`,
 #225). Its matches stay `pending`, as for an AI that is down: the scorer skips them, so they get no facts, score,
-reasons or trust, and no alert of their own: with a daily summary chosen, `sendDigest` (`bot.ts`) lists the ones of
-the last 24 hours once a day, the nearest or the newest first (`unscoredCandidates`, at most `DIGEST_NO_AI_MAX`).
+reasons or trust, and no alert of their own: with a daily summary chosen, `sendDigest` (`bot.ts`) lists once a day the
+ones found since the last summary's hour (24 hours at least), the nearest or the newest first (`unscoredCandidates`, at
+most `DIGEST_NO_AI_MAX`).
 Their distance from home, which scoring works out otherwise, is worked out after each search from what is stored
 (`distancesFor` in `workplace.ts`), and the background workplace loop places them and works out their bus time
 ([Transit](transit.md#where-the-work-is), #230). `GET /api/status` lists such profiles (`llm.noAi`, only one's own when signed in), and
@@ -127,8 +128,9 @@ sends it to the profile's company.
 - **Its own queue**, two requests at a time: it never takes the local server's slots.
 - **Failures** (`claudeError` in `claude.ts`): busy, overloaded, rate limited or offline, after the SDK's own two
   retries, pauses the profile's postings for 5 minutes. A key, credit, monthly spending limit or model error pauses
-  them for 30 minutes, with Profilo and Stato saying why, then one more try; a new key resumes at once (a new household
-  key, every profile that uses it). Neither pause
+  them for 30 minutes, with Profilo, Stato, the bell and the technical warnings chat saying why, then one more try; a new
+  key resumes at once (a new household key, every profile that uses it). Meanwhile, and at the monthly limit, the
+  person's evening line and summaries say it instead of «Il radar funziona» (`cloudStopped`). Neither pause
   spends a posting's tries. A request Anthropic refuses (400) pauses the profile the same way, since every posting
   would likely meet it, but spends that posting's try, so one Anthropic never takes ends in `error`. A refusal by the
   safety check marks that posting `error`, and the daily retry leaves it (asked again, Claude would refuse again).

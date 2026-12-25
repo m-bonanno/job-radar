@@ -86,7 +86,8 @@ let queue: Promise<unknown> = Promise.resolve();
 let lastSentAt = 0;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
-const htmlText = (html: string) => ({ text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+// A text cut in the middle of an emoji is made whole: Telegram refuses half of one
+const htmlText = (html: string) => ({ text: html.toWellFormed(), parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
 
 /**
  * Send an HTML message to a channel (`chatId`, else the one in Impostazioni), with buttons if given; returns its id.

@@ -6,12 +6,12 @@ import { broadcast } from './events.ts';
 import type { Problem } from './health.ts';
 import { log } from './log.ts';
 import { esc, sendTelegram } from './telegram.ts';
-import { isMonday, localDay, localHour } from './time.ts';
+import { localDay, localHour, mondayOf } from './time.ts';
 
 // Is there a newer Job Radar? (#58) Once a day the latest release is asked of GitHub: one request with the project's
 // User-Agent and nothing about the person (GitHub sees the computer's internet address, as for any page). Stato shows
-// the answer and how to update this copy: the desktop app updates itself with «Aggiorna ora» (#113, below). On
-// Mondays the technical warnings chat hears of a newer version (without one, the weekly summary gets a line), and a
+// the answer and how to update this copy: the desktop app updates itself with «Aggiorna ora» (#113, below). Once a
+// week the technical warnings chat hears of a newer version (without one, the weekly summary gets a line), and a
 // month without updating becomes a problem. UPDATE_CHECK=false turns it off.
 
 const HOUR = 3_600_000;
@@ -200,7 +200,7 @@ export function howText(how: UpdateStatus['how']): string {
   return `Come aggiornare: ${UPDATE_GUIDE_URL}`;
 }
 
-/** A newer version out for more than a month and not installed (Stato only: Mondays already tell it on Telegram) */
+/** A newer version out for more than a month and not installed (Stato only: Telegram already tells it every week) */
 export function updateProblem(now = Date.now()): Problem | undefined {
   const status = updateStatus();
   const since = readJson<{ current: string; at: string }>(KEY.since);
@@ -214,11 +214,13 @@ export function updateProblem(now = Date.now()): Problem | undefined {
 }
 
 /**
- * On Mondays from 9, a newer version is told once in the technical warnings chat (`chatId`, when one is set): whoever
- * installed Job Radar is the one who updates it. Releases come often, so once a week rather than for each.
+ * A newer version is told in the technical warnings chat (`chatId`, when one is set): whoever installed Job Radar is the
+ * one who updates it. Releases come often, so once a week rather than for each: on Monday, or the first day the computer
+ * is on, from 9.
  */
 export async function tellUpdate(chatId: string | undefined, now = new Date()): Promise<void> {
-  if (!chatId || !isMonday(now) || localHour(now) < 9 || getSetting(KEY.told) === localDay(now)) return;
+  const monday = mondayOf(localDay(now));
+  if (!chatId || localHour(now) < 9 || getSetting(KEY.told) === monday) return;
   const status = updateStatus();
   if (!status.enabled || !status.newer) return;
   const { version, url } = status.latest!;
@@ -228,7 +230,7 @@ export async function tellUpdate(chatId: string | undefined, now = new Date()): 
         + esc(howText(status.how)),
       undefined, chatId,
     );
-    setSetting(KEY.told, localDay(now));
+    setSetting(KEY.told, monday);
   } catch (err) {
     log('[updates] telling:', err instanceof Error ? err.message : err);
   }

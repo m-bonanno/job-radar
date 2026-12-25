@@ -125,7 +125,8 @@ manages Job Radar creates the bot first, in Impostazioni → Telegram.
   is fixed, or one summary a day.
 - «Messaggi essenziali», on at first, leaves out the distance from home and the AI's reasons
   ([why](privacy.md#telegram)).
-- Something arrives every day. A whole silent day means that Job Radar isn't running.
+- Something arrives every day. A whole silent day means that Job Radar isn't running, or that the computer was off in
+  the evening (or at the hour of the summary).
 - «Scollega», or /stop in the chat, ends it.
 
 ## Several people at home: «Chi sei?»

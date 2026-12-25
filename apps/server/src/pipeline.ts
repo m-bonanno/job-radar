@@ -439,6 +439,9 @@ async function scoreQueue(): Promise<never> {
     pushActivity();
     // The profiles whose AI can't answer now wait: the local one is down, or their key on the internet failed
     const localUp = await llmHealthy();
+    // Postings of the profiles that use the AI on this computer wait for it (one on the internet may go on meanwhile)
+    const waitsHere = !localUp && nextPendingMatch(listProfiles().filter((p) => usesCloud(p.id)).map((p) => p.id)) !== undefined;
+    downSince = waitsHere ? downSince ?? Date.now() : null;
     if (localUp && trialDue()) {
       scorerState = 'scoring';
       await tryModel();
@@ -446,24 +449,19 @@ async function scoreQueue(): Promise<never> {
     }
     const next = nextPendingMatch(profilesWaitingForAi(localUp));
     if (!next) {
-      // Postings of profiles that use the AI on this computer wait for it
-      const cloudProfiles = listProfiles().filter((p) => usesCloud(p.id)).map((p) => p.id);
-      if (!localUp && nextPendingMatch(cloudProfiles)) {
+      if (waitsHere) {
         if (scorerState !== 'llm-down') broadcast('status', {});
         scorerState = 'llm-down';
-        downSince ??= Date.now();
         await sleep(30_000);
         continue;
       }
       scorerState = 'idle';
-      downSince = null;
       // Nothing to score: read the details of older jobs that don't have them yet
       if (await backfillFacts()) continue;
       await sleep(pendingCount() > 0 ? 30_000 : 60_000);
       continue;
     }
     scorerState = 'scoring';
-    downSince = null;
     const { job, profileId } = next;
     const startedAt = Date.now();
     const model = currentModel();

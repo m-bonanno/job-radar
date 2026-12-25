@@ -17,9 +17,6 @@ export const localDay = (d: Date): string => parts(d).day;
 /** 0–23, in local time */
 export const localHour = (d: Date): number => parts(d).hour;
 
-/** Monday, in local time */
-export const isMonday = (d: Date): boolean => new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, weekday: 'short' }).format(d) === 'Mon';
-
 /** "14:05", in local time */
 export const localTime = (ms: number | Date): string =>
   new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE });
@@ -73,6 +70,8 @@ export function dayPlus(day: string, days: number): string {
   return iso(Date.UTC(y, m - 1, d + days));
 }
 export const nextDay = (day: string): string => dayPlus(day, 1);
+/** The Monday of a local day's week ("2026-12-06", a Sunday → "2026-11-30") */
+export const mondayOf = (day: string): string => dayPlus(day, -((new Date(day).getUTCDay() + 6) % 7));
 
 /** How far TIME_ZONE's wall clock is ahead of UTC at a moment, in ms (+1 h in Italian winter, +2 h in summer) */
 function zoneOffset(ms: number): number {

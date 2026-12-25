@@ -15,9 +15,10 @@ export function setSetting(key: string, value: string): void {
 }
 
 /**
- * Marks kept per profile, as "<name>:<profile id>": since when alerts are on, the day the daily summary, the
- * weekly summary and the quiet-day line were last sent, when the profile was told the radar stopped, and the
- * pending link to a private chat with the bot (the hash of its code and when it expires)
+ * Marks kept per profile, as "<name>:<profile id>": since when alerts are on, the day the last daily summary was for
+ * (one missed goes out the day after), the Monday of the last weekly one, the day of the last quiet-day line, when the
+ * profile was told the radar stopped, and the pending link to a private chat with the bot (the hash of its code and when
+ * it expires)
  */
 const PROFILE_SETTINGS = ['notifyEnabledAt', 'digestSentOn', 'weekly', 'quietDay', 'stoppedTold', 'telegramLink'] as const;
 export type ProfileSetting = (typeof PROFILE_SETTINGS)[number];

@@ -270,15 +270,17 @@ describe('telling it on Telegram', () => {
   // Monday 7 December 2026, 10:00 in Rome
   const monday = new Date('2026-12-07T09:00:00Z');
 
-  it('tells the technical warnings chat of a newer version once, on Mondays from 9', async () => {
+  it('tells the technical warnings chat of a newer version once a week, from Monday at 9 or the first day the computer is on', async () => {
     await found('v1.3.0');
     const before = sent.length;
-    await tellUpdate(INSTALLER, new Date('2026-12-08T09:00:00Z'));
     await tellUpdate(INSTALLER, new Date('2026-12-07T07:30:00Z'));
-    assert.equal(sent.length, before, 'not on Tuesday, not before 9');
+    await tellUpdate(INSTALLER, new Date('2026-12-01T01:45:00Z'));
+    assert.equal(sent.length, before, 'not before 9, on Monday or later');
+    await tellUpdate(INSTALLER, new Date('2026-12-01T09:00:00Z'));
     await tellUpdate(INSTALLER, monday);
     await tellUpdate(INSTALLER, new Date(monday.getTime() + HOUR));
-    assert.deepEqual(sent.slice(before).map((m) => m.chat), [INSTALLER], 'once that Monday');
+    await tellUpdate(INSTALLER, new Date('2026-12-08T09:00:00Z'));
+    assert.deepEqual(sent.slice(before).map((m) => m.chat), [INSTALLER, INSTALLER], 'on the Tuesday, then once from that Monday');
     assert.equal(sent.at(-1)!.text, '🆕 <b>È disponibile Job Radar 1.3.0</b> (quella installata è la 1.2.3).\n'
       + 'Cosa cambia: https://github.com/m-bonanno/job-radar/releases/tag/v1.3.0\n'
       + `Come aggiornare: ${GUIDE}`);

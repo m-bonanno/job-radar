@@ -15,9 +15,9 @@ const { appendFileSync } = require('node:fs');
 const say = (o) => appendFileSync(${JSON.stringify(seen)}, JSON.stringify(o) + '\\n');
 const args = process.argv.slice(2);
 if (args.includes('--list-devices')) { console.log('Available devices:\\n  Vulkan0: Prova (8188 MiB, 8000 MiB free)'); process.exit(); }
-say({ args, env: Object.keys(process.env), nice: require('node:os').getPriority(), cwd: process.cwd() });
+say({ args, env: Object.keys(process.env), cwd: process.cwd() });
 require('node:http').createServer((req, res) => {
-  say({ url: req.url });
+  say({ url: req.url, nice: require('node:os').getPriority() });
   if (req.url === '/die') process.exit(3);
   const open = req.url === '/health' || req.headers.authorization === 'Bearer ' + process.env.LLAMA_API_KEY;
   res.writeHead(open ? 200 : 401).end('{"data":[]}');
@@ -119,7 +119,8 @@ describe("Job Radar's own AI", () => {
     assert.ok(start!.env!.includes('LLAMA_API_KEY') && start!.env!.includes('PATH'));
     assert.deepEqual(start!.env!.filter((k) => /TOKEN|^JOB_RADAR/.test(k)), []);
     assert.equal(start!.cwd, config.dataDir);
-    assert.equal(start!.nice, 10);
+    // As it was at its last question: the server gives it just after the start
+    assert.equal(lines().filter((l) => l.url).at(-1)!.nice, 10);
     assert.equal(await get('/models', 'altra'), 401);
     assert.equal(await get('/models'), 200);
   });

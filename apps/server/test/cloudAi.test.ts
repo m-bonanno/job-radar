@@ -324,7 +324,7 @@ describe('«Quale AI usa» in Profilo', async () => {
     assert.equal(cloudReady(id, Date.now() + KEY_PAUSE_MS), true);
     // Stato says it too
     const status = (await local({ method: 'GET', url: '/api/status' })).json<{ problems: { text: string }[]; cloudAi: { name: string }[] }>();
-    assert.ok(status.problems.some((p) => p.text.startsWith('AI su internet di Alex Prova')));
+    assert.equal(status.problems.filter((p) => p.text.startsWith('AI su internet di Alex Prova')).length, 1);
     assert.ok(status.cloudAi.some((c) => c.name === 'Alex Prova'));
     // A new key forgets the problem
     fakeClaude();
@@ -367,6 +367,9 @@ describe('when the AI on the internet fails, or a fallback model answers', async
     // Its work waits without asking again, and says why
     await assert.rejects(ask(), CloudBusyError);
     assert.match(aiNotReady(id), /Anthropic non risponde/);
+    db.setProfileAiProblem(id, 'Il credito Anthropic è finito');
+    assert.match(aiNotReady(id), /non funziona ora: vedi «Quale AI usa»/, 'with a problem known, trying again would not help');
+    db.setProfileAiProblem(id, null);
     assert.equal(cloudReady(id, Date.now() + BUSY_PAUSE_MS), true);
     // An answer ends the wait
     fakeClaude();

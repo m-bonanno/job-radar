@@ -14,17 +14,25 @@ const { config } = await import('../src/config.ts');
 const { noteStart, sendQuietDay, tellOffPeriod } = await import('../src/health.ts');
 const { offMessage } = await import('../src/messages.ts');
 const { saveProfile, validateProfile } = await import('../src/profiles.ts');
+const { sendTelegram } = await import('../src/telegram.ts');
 
 const sent: { chat: string; text: string }[] = [];
+/** Chats whose person blocked the bot */
+const blocked = new Set<string>();
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
   assert.match(String(url), /^https:\/\/api\.telegram\.org\/bot/);
   const body = JSON.parse(String(init?.body)) as { chat_id: string; text: string };
+  if (blocked.has(body.chat_id)) return new Response(JSON.stringify({ ok: false, error_code: 403, description: 'Forbidden: bot was blocked by the user' }));
   sent.push({ chat: body.chat_id, text: body.text });
   return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } }), { headers: { 'Content-Type': 'application/json' } });
 }) as typeof fetch;
+// The messages' spacing (telegram.ts) isn't waited for
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = ((fn: () => void, ms?: number) => realTimeout(fn, Math.min(ms ?? 0, 1))) as typeof setTimeout;
 after(() => {
   globalThis.fetch = realFetch;
+  globalThis.setTimeout = realTimeout;
 });
 db.setSetting('secret:telegram.token', '123:fake');
 db.setSetting('secret:telegram.chatId', '-100123');
@@ -70,6 +78,30 @@ describe('the time Job Radar was off', () => {
     await tellOffPeriod();
     assert.equal(sent.length, 1, 'told once');
   });
+
+  it('is told once in each chat when one of them blocked the bot, and later when none could be reached', async () => {
+    for (const chat of ['900201', '900202']) profile(`own-${chat}`, { digestHour: 9, chatId: chat });
+    const chatsOf = (from: number) => sent.slice(from).map((m) => m.chat).sort();
+    const now = Date.now();
+    for (const [refuse, told] of [[['900201'], ['-100123', '900202']], [['-100123', '900201', '900202'], []]] as const) {
+      for (const chat of refuse) blocked.add(chat);
+      const from = sent.length;
+      db.setSetting('aliveAt', new Date(now - 7 * HOUR).toISOString());
+      noteStart(now);
+      await tellOffPeriod();
+      await tellOffPeriod();
+      assert.deepEqual(chatsOf(from), told);
+    }
+    blocked.clear();
+    const from = sent.length;
+    await tellOffPeriod();
+    assert.deepEqual(chatsOf(from), ['-100123', '900201', '900202']);
+  });
+});
+
+it('a text cut in the middle of an emoji still leaves whole', async () => {
+  await sendTelegram('Bar 😀'.slice(0, 5));
+  assert.equal(sent.at(-1)!.text, 'Bar \ufffd');
 });
 
 describe('a quiet day', () => {
@@ -93,7 +125,7 @@ describe('a quiet day', () => {
     assert.equal(sent.length, before, 'not before 20:00');
     await sendQuietDay(evening);
     assert.equal(sent.length, before + 1, 'only the profile with a message per job');
-    assert.match(sent.at(-1)!.text, /^📭 Oggi nessun annuncio nuovo con punteggio da \d+ in su\. Il radar funziona: 0 annunci/);
+    assert.match(sent.at(-1)!.text, /^<b>Alex<\/b> · 📭 Oggi nessun annuncio nuovo con punteggio da \d+ in su\. Nessun annuncio letto/);
     await sendQuietDay(new Date(evening.getTime() + HOUR));
     assert.equal(sent.length, before + 1, 'once a day');
   });

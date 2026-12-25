@@ -6,8 +6,10 @@ import { after, describe, it } from 'node:test';
 // test/setup.ts; Telegram is set up with a fake bot and fetch is replaced below: nothing is ever sent.
 process.env.TZ = 'Europe/Rome';
 const db = await import('../src/db.ts');
+const { sendDigest } = await import('../src/bot.ts');
 const { noteStart, sendQuietDay, sendWarnings, sendWeekly, tellOffPeriod, tellStopped } = await import('../src/health.ts');
-const { saveProfile, validateProfile } = await import('../src/profiles.ts');
+const { getProfile, saveProfile, validateProfile } = await import('../src/profiles.ts');
+const { seal } = await import('../src/secretBox.ts');
 const { updateSettings } = await import('../src/settings.ts');
 
 const sent: { chat: string; text: string }[] = [];
@@ -114,14 +116,15 @@ describe('alerts stopped', () => {
   });
 });
 
+/** The next Monday at 10:00, Italian time, from tomorrow on (Job Radar has been running for a while by then) */
+const monday = () => {
+  const d = new Date(Date.now() + 24 * HOUR);
+  d.setHours(10, 0, 0, 0);
+  while (new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Rome', weekday: 'short' }).format(d) !== 'Mon') d.setDate(d.getDate() + 1);
+  return d;
+};
+
 describe('the weekly summary', () => {
-  /** The next Monday at 10:00, Italian time, from tomorrow on (Job Radar has been running for a while by then) */
-  const monday = () => {
-    const d = new Date(Date.now() + 24 * HOUR);
-    d.setHours(10, 0, 0, 0);
-    while (new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Rome', weekday: 'short' }).format(d) !== 'Mon') d.setDate(d.getDate() + 1);
-    return d;
-  };
   const lastOk = (at: number) => db.db.prepare('UPDATE source_status SET last_ok_at = ?, last_run_at = ? WHERE source = ?')
     .run(new Date(at).toISOString(), new Date(at).toISOString(), 'freehire');
 
@@ -147,6 +150,22 @@ describe('the weekly summary', () => {
     assert.equal(sent.length, before + 2);
   });
 
+  it('goes out later in the week when the computer was off on Monday, once, not for whoever turned alerts on since', async () => {
+    const day = monday();
+    const wednesday = new Date(day.getTime() + 45 * HOUR);
+    lastOk(day.getTime() + 44 * HOUR);
+    const enabledAt = db.profileKey('notifyEnabledAt', 'anna');
+    const [was, before] = [db.getSetting(enabledAt), sent.length];
+    db.setSetting(enabledAt, new Date(day.getTime() + 24 * HOUR).toISOString());
+    for (const id of ['anna', 'bruno']) db.setSetting(db.profileKey('weekly', id), '');
+    await sendWeekly(new Date(day.getTime() - 2 * HOUR));
+    assert.equal(sent.length, before, 'before its hour on Monday');
+    await sendWeekly(wednesday);
+    await sendWeekly(new Date(wednesday.getTime() + 24 * HOUR));
+    assert.deepEqual(chats(before), [OWN_CHANNEL]);
+    db.setSetting(enabledAt, was ?? '');
+  });
+
   it('counts the applications to follow up, not for whoever turned the reminders off («Mai»)', async () => {
     profile('anna', { followUpDays: 0 });
     const { row } = db.upsertJob({ source: 'freehire', sourceId: 'w1', title: 'Segretario/a', url: 'https://example.com/w1' });
@@ -163,6 +182,57 @@ describe('the weekly summary', () => {
     const told = (chat: string) => since(before).find((m) => m.chat === chat)!.text;
     assert.match(told(OWN_CHANNEL), /\n⏰ Da sollecitare: 1\n/);
     assert.doesNotMatch(told(CHANNEL), /sollecitare/);
+  });
+});
+
+describe('a profile whose AI on the internet stopped', () => {
+  const CREDIT = 'Il credito Anthropic è finito: ricaricalo nella console di Anthropic';
+  /** The evening line, the daily summary and Monday's, as the profile with that AI gets them */
+  async function told(): Promise<string[]> {
+    const before = sent.length;
+    const evening = monday();
+    evening.setHours(21, 0, 0, 0);
+    // A posting read that day, for nobody here: the radar works
+    const { row } = db.upsertJob({ source: 'freehire', sourceId: 'read', title: 'Barista', url: 'https://example.com/read' });
+    db.db.prepare('UPDATE jobs SET first_seen_at = ? WHERE id = ?').run(evening.toISOString(), row.id);
+    for (const mark of ['quietDay', 'digestSentOn', 'weekly'] as const) db.setSetting(db.profileKey(mark, 'bruno'), '');
+    db.setSetting(db.profileKey('weekly', 'anna'), '');
+    await sendQuietDay(evening);
+    await sendWeekly(evening);
+    profile('bruno', { chatId: OWN_CHANNEL, digestHour: 9 });
+    await sendDigest(getProfile('bruno')!, evening);
+    profile('bruno', { chatId: OWN_CHANNEL });
+    return since(before).filter((m) => m.chat === OWN_CHANNEL).map((m) => m.text);
+  }
+
+  it('is a problem for the technical warnings chat, and its person never reads that the radar works', async () => {
+    db.saveProfileAi('bruno', 'anthropic', 'claude-haiku-5-5', { sealed: seal(`sk-ant-${'k'.repeat(32)}`), hint: '…kkkk' });
+    const well = await told();
+    assert.equal(well.length, 3);
+    for (const text of well) assert.match(text, /Il radar funziona/);
+
+    db.setProfileAiProblem('bruno', CREDIT);
+    const before = sent.length;
+    await sendWarnings();
+    assert.deepEqual(since(before).filter((m) => m.text.includes(CREDIT)).map((m) => m.chat), [INSTALLER]);
+    const stopped = await told();
+    assert.equal(stopped.length, 3);
+    for (const text of stopped) assert.match(text, /⚠️ L'AI su internet di questo profilo non funziona ora: in Job Radar, vedi Profilo → AI e voti → «Quale AI usa»\.$/);
+
+    // It works again, then stops for another reason on the same day: told again
+    db.setProfileAiProblem('bruno', null);
+    await sendWarnings();
+    db.setProfileAiProblem('bruno', 'La chiave Anthropic non è valida');
+    const again = sent.length;
+    await sendWarnings();
+    assert.equal(since(again).filter((m) => m.text.includes('La chiave Anthropic non è valida')).length, 1);
+
+    // The month's limit: the technical chat hears of it from aiSpend.ts, the person here
+    db.setProfileAiProblem('bruno', null);
+    db.setOwnLimit('bruno', 5);
+    db.addAiUsage('bruno', 'claude-haiku-5-5', { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, 5);
+    for (const text of await told()) assert.match(text, /ha raggiunto il limite di spesa del mese/);
+    db.clearProfileAi('bruno');
   });
 });
 

@@ -79,7 +79,7 @@ One row per key, value as text. The keys fall into a few families:
 | `telegram:seenChats`, `roomAt` | The channels and groups the bot was added to, to pick one in Impostazioni; the last time a message, a question to an AI on the internet or the AI's queue was about to start (on a full disk this write fails, and none does) |
 | `appVersion` | The version that last opened the database (a new one makes a copy first) |
 | `transit:feeds`, `transit:feeds:checkedAt` | Impostazioni → «Autobus» (`transit/feedImport.ts`): the chosen feeds (company, area, licence, the Mobility Database's address, and the ETag and date of the copy kept in `data/transit/feeds/`), and when they were last asked for |
-| `update:latest`, `update:checkedAt`, `update:next`, `update:error`, `update:since`, `update:told` | The update check (`updates.ts`): the newest release's number and date, the last check, the next one and why the last failed, since when this version has been behind, the last Monday a new version was told |
+| `update:latest`, `update:checkedAt`, `update:next`, `update:error`, `update:since`, `update:told` | The update check (`updates.ts`): the newest release's number and date, the last check, the next one and why the last failed, since when this version has been behind, the Monday of the last week a new version was told |
 
 ## Retention
 
