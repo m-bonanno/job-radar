@@ -258,9 +258,10 @@ dependencies only, at an exact version: they are proprietary, not MIT, so nothin
   the page, is a `Notice` (`components/Section.tsx`). What only a screen reader says is an `SROnly`. Words over a
   paragraph's letters take their weight from `Strong`: a bare `<b>` doesn't show in ViraUI's. What is rarely wanted is a
   `Disclosure` (`components/Folded.tsx`), with `hiddenUntilFound`: the browser's own search still finds and opens it.
-- **Fields**: a `Textfield` with its label and explanation, its unit at the end (`Unit`), an `Autocomplete` where names are
-  known (`profile/TermsPicker.tsx`), and `components/LongText.tsx` for a long text (ViraUI's `Textarea`, whose types don't
-  give the text typed).
+- **Fields**: a `Textfield` with its label and explanation, its unit at the end (`Unit`), `profile/NumberText.tsx` for a number
+  with limits (put right once the field is left, never while it is typed), an `Autocomplete` where names are known
+  (`profile/TermsPicker.tsx`), and `components/LongText.tsx` for a long text (ViraUI's `Textarea`, whose types don't give the
+  text typed).
 - **One of a few choices** in a row (`components/Segmented.tsx`) is a `ToggleGroup` in a frame: pressing the chosen one
   leaves it chosen.
 - **Explanations** (`components/Tip.tsx`) are a `Popover` on words with a dotted underline: under the pointer, at a tap and

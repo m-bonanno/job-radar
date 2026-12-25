@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  applicationTag, arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, firstChoices, foldPublishers, hiddenOf,
+  applicationTag, arrivedText, bucket, cardClock, cardCompany, dateOf, deferredUntil, emptyInbox, filterMatches, firstCards, firstChoices, foldPublishers, hiddenOf,
   hiddenToggles, hiddenWords, inboxCount, isGreat, listedWhole, listHeadline, order, placeOf, revealed, scoreErrorText, stagesText, statusTag, summarize, tabCounts,
   travelOf, trusted, unfoldPending, unnarrowed,
 } from '../src/lib/matches.ts';
@@ -481,6 +481,8 @@ describe('an application on its card (#313)', () => {
     assert.equal(applicationTag(applied({ remindAfter: '2026-12-24T09:00:00Z' }), 7, now)?.text, 'Inviata 9 giorni fa', 'put off');
     assert.equal(applicationTag(applied({ at: '2026-12-20T09:00:00Z' }), 7, now)?.text, 'Inviata oggi');
     assert.equal(applicationTag(applied({ at: '2026-12-19T09:00:00Z' }), 7, now)?.text, 'Inviata ieri');
+    const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
+    assert.equal(applicationTag(applied({ at: new Date(at(19, 18)).toISOString() }), 7, at(20, 9))?.text, 'Inviata ieri', 'less than a day before');
   });
 
   it('says what came of it, and nothing on a posting not applied for or put back', () => {
@@ -509,6 +511,18 @@ describe('foldPublishers', () => {
     // Opened in this visit, from its address or before they were folded: it keeps its place (#313)
     const kept = foldPublishers(list, new Set(), new Set(['a3']));
     assert.deepEqual(kept.map((i) => [i.m.jobId, i.more?.count]), [['a1', 1], ['named', undefined], ['a3', undefined]]);
+  });
+});
+
+describe('a long list', () => {
+  it('draws the first cards, and the postings opened in this visit wherever they are', () => {
+    const items = Array.from({ length: 120 }, (_, i) => ({ m: match({ jobId: `a${i}` }) }));
+    const drawn = (limit: number, ...kept: string[]) => {
+      const { cards, far } = firstCards(items, limit, new Set(kept));
+      return [cards.length, ...far.map(({ m }) => m.jobId)];
+    };
+    assert.deepEqual([drawn(50), drawn(100), drawn(150)], [[50], [100], [120]]);
+    assert.deepEqual([drawn(50, 'a110', 'a80', 'a3', 'elsewhere'), drawn(100, 'a110', 'a80')], [[50, 'a80', 'a110'], [100, 'a110']]);
   });
 });
 

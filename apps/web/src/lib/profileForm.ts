@@ -8,9 +8,33 @@ import {
 } from '../../../../shared/rules.ts';
 import type { ExcludePreset } from '../../../../shared/suggestions.ts';
 import type { Commute, PostingLanguage, Profile, Shift, Shifts, WeekdayPeriod } from '../../../../shared/types.ts';
+import { readAmount } from './career.ts';
 
 /** Said on a card whose changes are saved as they are made, not by «Salva» in the bar at the bottom */
 export const SAVES_NOW = 'Si salva subito, senza «Salva».';
+
+/**
+ * The form when the saved profile changes under it (a save just over, another page, Telegram): what was edited here stays,
+ * all the rest takes the new value, or «Salva» would put the old one back. A list (words, types of work) counts as one thing
+ */
+export function followSaved<T>(draft: T, before: T, now: T): T {
+  if (JSON.stringify(draft) === JSON.stringify(before)) return now;
+  if (![draft, before, now].every((v) => v instanceof Object && !Array.isArray(v))) return draft;
+  const both = { ...now, ...draft };
+  for (const key in both) both[key] = followSaved(draft[key], before[key], now[key]);
+  return both;
+}
+
+/**
+ * The whole number in what is typed («1.200», «1,200», «35,50»), brought inside its limits; undefined for an empty field or a 0
+ * they leave out, null when it isn't a number («1200 euro»: the one read before stays)
+ */
+export function readNumber(text: string, { min, max }: { min: number; max: number }): number | null | undefined {
+  if (!text.trim()) return undefined;
+  const n = readAmount(text.replace(/,(\d{3})\s*$/, '$1'));
+  if (n === null) return null;
+  return n === 0 && min > 0 ? undefined : Math.min(max, Math.max(min, Math.round(n)));
+}
 
 /** What keeps «Salva» from working (the server would refuse the profile), said in the bar with the part to fix it in */
 export function draftProblems(draft: Profile): string[] {

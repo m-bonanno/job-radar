@@ -91,6 +91,9 @@ describe('a link to a posting', () => {
       assert.equal(await code(async () => Response.json({ error: 'Non trovato.' }, { status: 404 })), 404);
       assert.equal(await code(async () => Response.json({}, { status: 503 })), 503);
       assert.equal(await code(() => Promise.reject(new TypeError('Failed to fetch'))), 'no answer');
+      const cut = new ReadableStream({ pull: (c) => c.error(new TypeError('network error')) });
+      assert.equal(await code(async () => new Response(cut)), 'no answer', 'cut half-way: not an empty answer');
+      assert.equal(await code(async () => new Response('<h1>Bad gateway</h1>', { status: 502 })), 502);
     } finally {
       globalThis.fetch = fetch;
     }

@@ -15,7 +15,7 @@ export const shortWhen = (i: When, now = Date.now()): string =>
   `${nearDay(i, now) ?? shortDate(i)} alle ${clockOf(i)}`;
 
 /** «oggi», «ieri», «8 giorni fa», counting the days as a calendar does */
-export function daysAgo(i: When, now = Date.now()): string {
+export function daysAgo(i: Parameters<typeof daysAway>[0], now = Date.now()): string {
   const days = -daysAway(i, now);
   return days <= 0 ? 'oggi' : days === 1 ? 'ieri' : `${days} giorni fa`;
 }

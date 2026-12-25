@@ -43,7 +43,7 @@ export function useLiveData() {
   // Only the latest matches request may write the list (no stale responses)
   const matchesSeq = useRef(0);
   const failed = useRef(false);
-  // When each match was last changed by the user here
+  // When each match was last changed, here or on the server: a list asked for before is older
   const touched = useRef(new Map<string, number>());
   // Postings opened in this visit (JobsView): kept in the list when the server files them in the archive
   const held = useRef<ReadonlySet<string>>(new Set());
@@ -177,6 +177,7 @@ export function useLiveData() {
     };
     onServerEvent(es, 'match', (m) => {
       if (!m || m.profileId !== profileRef.current) return;
+      touched.current.set(keyOf(m), Date.now());
       setMatches((list) => upsert(list, m));
       tell(m);
     });
@@ -185,9 +186,13 @@ export function useLiveData() {
       if (data.profileId && data.profileId !== profileRef.current) return;
       debounce('jobs', 800, () => void loadMatches());
     });
-    // A Telegram chat linked to a profile (or unlinked) from the phone: the profiles again, the form follows
+    // A profile saved from another page, or a Telegram chat linked to it: the profiles again, the form follows
     onServerEvent(es, 'profile', () => {
-      debounce('profiles', 300, () => void api.profiles().then(setProfiles).catch(() => undefined));
+      debounce('profiles', 300, () => void api.profiles().then((list) => {
+        // The one on screen was deleted elsewhere: another one opens, as on a new visit
+        if (profileRef.current && !list.some((p) => p.id === profileRef.current)) return load();
+        setProfiles(list);
+      }).catch(() => undefined));
     });
     onServerEvent(es, 'taste', (data) => {
       if (data.profileId === profileRef.current) debounce('taste', 500, () => setTasteVersion((v) => v + 1));

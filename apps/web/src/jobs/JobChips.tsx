@@ -69,7 +69,9 @@ function factsOf(m: Match, minNet?: number): Fact[] {
   const contract = f?.contract ? CONTRACT_LABEL[f.contract] : m.contract;
   if (contract) facts.push({ key: 'contract', label: 'Contratto', value: contract });
   if (f?.weeklyHours) {
-    facts.push({ key: 'hours', label: 'Orario', value: `${f.weeklyHours < 40 ? 'Part-time, ' : ''}${f.weeklyHours} h a settimana` });
+    // From 35 to 39 hours is a full week in many contracts (36 in public offices): part-time only if the posting says so
+    const partTime = f.weeklyHours < (m.partTime ? 40 : 35);
+    facts.push({ key: 'hours', label: 'Orario', value: `${partTime ? 'Part-time, ' : ''}${f.weeklyHours} h a settimana` });
   }
   if (m.workMode) facts.push({ key: 'mode', label: 'Dove', value: WORK_MODE_LABEL[m.workMode] });
   if (m.country) facts.push({ key: 'country', label: 'Paese', value: m.country });

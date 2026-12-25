@@ -138,7 +138,8 @@ export interface ApiRoutes {
   'POST /api/matches/:profileId/:jobId/interview': { reply: InterviewPrep };
   /** «Preparati al colloquio» sent to the profile's Telegram chat */
   'POST /api/matches/:profileId/:jobId/interview/telegram': { reply: { ok: true } };
-  'PUT /api/matches/:profileId/:jobId/application': { body: Pick<Application, 'at' | 'stage' | 'notes'>; reply: Match };
+  /** Only what changes: the rest stays as it is */
+  'PUT /api/matches/:profileId/:jobId/application': { body: Partial<Pick<Application, 'at' | 'stage' | 'notes'>>; reply: Match };
   /**
    * The next interview (#377): a saved posting becomes an application, and one that is past stays in the notes. `at` as
    * it was typed, in Job Radar's time zone («2026-12-09T10:00»); '' takes it away
@@ -338,7 +339,7 @@ export interface ServerEvents {
   status: { pending?: number };
   /** A profile's ratings or what the AI learned from them changed: «Cosa l'AI ha imparato dai tuoi voti» is loaded again */
   taste: { profileId: string };
-  /** A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again */
+  /** A profile was saved, from any page or from Telegram: the profiles are loaded again, and an open Profilo keeps only its own edits */
   profile: { profileId: string };
   /** How «Aggiorna ora» goes in the desktop app (the header's updates panel, and Stato → Aggiornamenti) */
   update: UpdateInstall;

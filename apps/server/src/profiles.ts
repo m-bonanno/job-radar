@@ -7,6 +7,8 @@ import { cvDocText } from '../../../shared/cv.ts';
 import { REQUIREMENT_IDS, type Requirement } from '../../../shared/requirements.ts';
 import { CV_MAX_BYTES, DEFAULT_COMMUTE, maxBirthYear, parseHHMM, POSTING_LANGUAGES, PROFILE_LIMITS as LIMITS } from '../../../shared/rules.ts';
 import type { Commute, CvPicture, HomePrecision, PostingLanguage, RemoteArea, Shift, Travel, TravelMode, WeekdayPeriod } from '../../../shared/types.ts';
+import { broadcast } from './events.ts';
+import { placeAlone } from './filters.ts';
 import type { Profile, Track } from './types.ts';
 import { logError } from './log.ts';
 import { PDF_UNREADABLE, pdfPictures, pdfText } from './pdf.ts';
@@ -43,11 +45,12 @@ export function getProfile(id: string): Profile | undefined {
   return row && parseRow(row);
 }
 
-/** Write the profile; the text kept for CVs it no longer lists goes */
+/** Write the profile and tell the open pages, which send it whole; the text kept for CVs it no longer lists goes */
 export function saveProfile(profile: Profile): void {
   if (!PROFILE_ID.test(profile.id)) throw new Error('invalid profile id');
   writeProfileRow(profile.id, JSON.stringify(profile));
   dropCvTexts(profile.id, profile.cvFiles);
+  broadcast('profile', { profileId: profile.id });
 }
 
 // ---- new profiles and CVs ------------------------------------------------------
@@ -276,6 +279,12 @@ function strList(v: unknown, field: string, limit: { items: number; length: numb
   return list;
 }
 
+/**
+ * The search town without its province, by name too («Rho, Milano», «Rho (Milano)»).
+ * shortcut: of two towns with one name (Castro, San Teodoro) the map takes the better known: ask which when someone needs it
+ */
+const townAlone = (typed: string): string => placeAlone(typed.split(/[,(]/)[0]!.trim()) || typed;
+
 function int(v: unknown, field: string, { min, max }: { min: number; max: number }): number {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) {
     throw new Invalid(`${field}: deve essere un numero intero da ${min} a ${max}`);
@@ -405,6 +414,9 @@ export function validateProfile(body: unknown, id: string): Profile | string {
     if (!Array.isArray(body.tracks) || body.tracks.length === 0 || body.tracks.length > LIMITS.tracks) {
       throw new Invalid(`tracks: da 1 a ${LIMITS.tracks} tipi di lavoro`);
     }
+    const town = str(loc.searchWhere, 'location.searchWhere', LIMITS.town);
+    const alone = townAlone(town);
+    const zones = strList(loc.allowedPlaces, 'location.allowedPlaces', LIMITS.places).map((p) => (p === town ? alone : placeAlone(p)));
     const tracks = body.tracks.map(track);
     if (new Set(tracks.map((t) => t.id)).size !== tracks.length) throw new Invalid('tracks: id ripetuti');
     if (!Array.isArray(body.cvFiles)) throw new Invalid('cvFiles: deve essere un elenco');
@@ -414,13 +426,12 @@ export function validateProfile(body: unknown, id: string): Profile | string {
       id,
       name: str(body.name, 'name', LIMITS.name),
       location: {
-        label: str(loc.label, 'location.label', LIMITS.areaLabel, { empty: true }),
-        searchWhere: str(loc.searchWhere, 'location.searchWhere', LIMITS.town),
+        label: str(loc.label, 'location.label', LIMITS.areaLabel, { empty: true }).replace(town, () => alone),
+        searchWhere: alone,
         radiusKm: int(loc.radiusKm, 'location.radiusKm', LIMITS.radiusKm),
-        allowedPlaces: strList(loc.allowedPlaces, 'location.allowedPlaces', LIMITS.places),
-        ...(loc.blockedPlaces !== undefined && {
-          blockedPlaces: strList(loc.blockedPlaces, 'location.blockedPlaces', LIMITS.places),
-        }),
+        allowedPlaces: [...new Set(zones)],
+        // As typed: «Milano» alone would leave out «Rho, Milano» too, and what only names it
+        ...(loc.blockedPlaces !== undefined && { blockedPlaces: strList(loc.blockedPlaces, 'location.blockedPlaces', LIMITS.places) }),
         ...(loc.vaguePlaces !== undefined && {
           vaguePlaces: strList(loc.vaguePlaces, 'location.vaguePlaces', LIMITS.vaguePlaces),
         }),
@@ -496,7 +507,7 @@ export function moveTown(before: Profile['location'], after: Profile['location']
     if (after.allowedPlaces.length < LIMITS.places.items) after.allowedPlaces = [...after.allowedPlaces, to];
     else after.allowedPlaces = after.allowedPlaces.map((p) => (is(p, from) ? to : p));
   }
-  if (after.blockedPlaces) after.blockedPlaces = after.blockedPlaces.filter((p) => !is(p, to));
+  if (after.blockedPlaces) after.blockedPlaces = after.blockedPlaces.filter((p) => !is(placeAlone(p), to));
   const label = after.label.trim();
   // The old town as a whole word only, any letter counting (accents too): «Zona rhodense» doesn't hold «Rho». Only
   // the first one is replaced, by the new town as typed (through a function, so a «$» in it is not a pattern)

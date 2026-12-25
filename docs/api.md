@@ -104,7 +104,7 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/matches/:profileId/:jobId/cv` | — | — | `CvForJob` | «CV per questo annuncio» (#264): the saved CV in the order the profile's AI picked for the posting, not saved |
 | `POST /api/matches/:profileId/:jobId/interview` | — | — | `InterviewPrep` | «Preparati al colloquio»: the likely questions, written by the profile's AI (can take a minute), kept with the job |
 | `POST /api/matches/:profileId/:jobId/interview/telegram` | — | — | `{ ok: true }` | «Preparati al colloquio» sent to the profile's Telegram chat |
-| `PUT /api/matches/:profileId/:jobId/application` | — | `Pick<Application, 'at' \| 'stage' \| 'notes'>` | `Match` | — |
+| `PUT /api/matches/:profileId/:jobId/application` | — | `Partial<Pick<Application, 'at' \| 'stage' \| 'notes'>>` | `Match` | Only what changes: the rest stays as it is |
 | `PUT /api/matches/:profileId/:jobId/application/interview` | — | `Pick<Interview, 'at' \| 'mode' \| 'where'>` | `Match` | The next interview (#377): a saved posting becomes an application, and one that is past stays in the notes. `at` as it was typed, in Job Radar's time zone («2026-12-09T10:00»); '' takes it away |
 | `POST /api/matches/:profileId/:jobId/follow-up` | — | `action: 'done' \| 'later' \| 'waiting'` | `Match` | Under the nudge to follow up an application: «Ho sollecitato» (done: the next nudge after the profile's follow-up days again) or «Ricordamelo tra 4 giorni» (later); after an interview, «Aspetto risposta» (waiting: a nudge after the follow-up days). Telegram's reminder waits as long. |
 | `PUT /api/matches/:profileId/:jobId/workplace` | — | `address: string` | `Match` | The workplace's address typed by the user ('' removes it) |
@@ -217,7 +217,7 @@ carry no names), and the stream closes once its session has ended.
 | `activity` | `Activity` | The background work, for the status icon in the header; also the first message on a new connection |
 | `status` | `{ pending?: number }` | Something «Stato» shows changed: the AI's queue size when given, else the status is loaded again |
 | `taste` | `{ profileId: string }` | A profile's ratings or what the AI learned from them changed: «Cosa l'AI ha imparato dai tuoi voti» is loaded again |
-| `profile` | `{ profileId: string }` | A profile changed outside Profilo (a Telegram chat linked to it or unlinked, from the chat): the profiles are loaded again |
+| `profile` | `{ profileId: string }` | A profile was saved, from any page or from Telegram: the profiles are loaded again, and an open Profilo keeps only its own edits |
 | `update` | `UpdateInstall` | How «Aggiorna ora» goes in the desktop app (the header's updates panel, and Stato → Aggiornamenti) |
 | `notifications` | `{ profileId?: string }` | The bell's list changed (#262), for a profile's people only, or for everyone without an id |
 

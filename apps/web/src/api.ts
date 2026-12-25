@@ -30,6 +30,8 @@ export class ApiFailure extends Error {
   }
 }
 
+const noAnswer = () => new Error('Job Radar non risponde: forse si sta riavviando o il computer è spento. Riprova tra poco.');
+
 /** One API call, by its key in ApiRoutes: path parameters filled in, query string and JSON body when it has them */
 async function call<K extends ApiRoute>(route: K, ...[req]: Args<K>): Promise<ApiReply<K>> {
   const { params, query, body } = (req ?? {}) as {
@@ -47,9 +49,13 @@ async function call<K extends ApiRoute>(route: K, ...[req]: Args<K>): Promise<Ap
     res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     // "Failed to fetch": the server is off, restarting, or the network is down
-    throw new Error('Job Radar non risponde: forse si sta riavviando o il computer è spento. Riprova tra poco.');
+    throw noAnswer();
   }
-  const answer = await res.json().catch(() => ({}));
+  const answer = await res.json().catch(() => {
+    // The connection fell half-way: a good answer taken for an empty one would leave the page blank
+    if (res.ok) throw noAnswer();
+    return {};
+  });
   if (!res.ok) {
     const error = answer as Partial<ApiError>;
     if (error.signIn) onSignInNeeded?.();

@@ -5,6 +5,7 @@ import { Check } from '../components/Check.tsx';
 import { Choice } from '../components/Choice.tsx';
 import { Group, Hint, Row, Unit } from '../components/Section.tsx';
 import { Columns } from './Columns.tsx';
+import { NumberText } from './NumberText.tsx';
 
 const MODES = Object.keys(TRAVEL_LABEL) as TravelMode[];
 
@@ -53,12 +54,8 @@ export function TravelSettings(props: {
           <Group label="Quanto ti costa il viaggio"
             description="Ogni annuncio dice quanto ti resta dello stipendio tolto il viaggio, e quante ore ci passi. Vuoto: una cifra media.">
             {transit && (
-              <Textfield type="number" min={LIMITS.busPass.min} max={LIMITS.busPass.max} step={1} fullWidth
-                label="Abbonamento del bus o del treno" endAddon={<Unit>€ al mese</Unit>} placeholder={String(TRIP_COST.busPass)}
-                value={travel?.busPass ?? ''} onChange={(e) => {
-                  const v = e.target.valueAsNumber;
-                  setCost('busPass', Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined);
-                }} />
+              <NumberText limits={LIMITS.busPass} label="Abbonamento del bus o del treno" endAddon={<Unit>€ al mese</Unit>}
+                placeholder={String(TRIP_COST.busPass)} value={travel?.busPass} onNumber={(euro) => setCost('busPass', euro)} />
             )}
             {car && (
               <Textfield type="number" min={0} max={LIMITS.carCents.max / 100} step={0.01} fullWidth
