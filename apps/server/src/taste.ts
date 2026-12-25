@@ -17,7 +17,7 @@ import { getProfile, listProfiles } from './profiles.ts';
 import { askJson, askTaste, LlmTransientError, ratedLine, summaryLines, withProfileLlm } from './scorer.ts';
 import type { Profile, RatedPosting, TastePrompt } from './types.ts';
 
-// What the local AI learns from a profile's ratings («Ti piace?», and postings hidden with «Non mi interessa»):
+// What a profile's AI learns from its ratings («Ti piace?», and postings hidden with «Non mi interessa»):
 // every `relearnEvery` new ratings it writes again a short summary of likes, dislikes and deal-breakers (the user
 // can correct it or start over in Profilo). Scoring a posting that fits, a short question apart from the fit asks
 // how much the summary and the rated postings most like it move it (tasteFor: most like it in what they say with the
@@ -101,7 +101,7 @@ export function tasteView(profileId: string): Taste {
 /**
  * The summary and the rated postings most like this job, for the taste question: by what they say when the comparing
  * model is there (embeddings.ts), else by roles, title and employer. Undefined when the profile has it off
- * («Aggiorna i punteggi» at 0).
+ * («Impara dai tuoi voti» on «Mai»).
  */
 export async function tasteFor(profile: Profile, job: JobRow): Promise<TastePrompt | undefined> {
   if (relearnEvery(profile) === 0) return undefined;
@@ -200,7 +200,7 @@ export function ownItems(saved: TasteSummary | null, current: TasteSummary | nul
 }
 
 /**
- * The summary asked of the local AI, from the ratings (newest first) and the summary so far; the user's own items
+ * The summary asked of the profile's AI, from the ratings (newest first) and the summary so far; the user's own items
  * (`own`) are kept as they are, first in each list (mergeOwn).
  */
 export async function writeSummary(

@@ -6,8 +6,8 @@ import { askJson } from './scorer.ts';
 import { clip } from './text.ts';
 import type { Profile } from './types.ts';
 
-// Cover letters written by the local LLM from the CV and the posting. The CV never leaves this
-// machine. Facts come from the CV only: the model is told not to invent experience or titles.
+// Cover letters written by the profile's AI from the CV and the posting. Facts come from the CV only: the model is told
+// not to invent experience or titles.
 
 
 const WORDS: Record<LetterStyle['length'], { email: string; message: string }> = {

@@ -2,14 +2,14 @@ import { balanceLine, limitLine, modelName, usageLine } from '../lib/cloudAi.ts'
 import { useEffect, useState } from 'react';
 import { Button, Grid, LinearProgress, Meter, SROnly, Stack, Text } from '@viraui/react';
 import { aiState, type ActivityLine } from '../../../../shared/activity.ts';
-import { api, type Activity, type Profile, type Recap, type Status, type StatusProblem } from '../api.ts';
+import { type Activity, type Profile, type Recap, type Status, type StatusProblem } from '../api.ts';
 import { NumbersTable } from '../components/NumbersTable.tsx';
 import { PageLink } from '../components/PageLink.tsx';
 import { Hint, Item, Notice, Section, Strong, Words } from '../components/Section.tsx';
 import { Loading, TechDetails } from '../components/Status.tsx';
 import { SUPPORT_LINKS } from '../lib/constants.ts';
 import { inAppWindow } from '../lib/desktopWindow.ts';
-import { clock, plural, restartDay, timeAgo, timeUntil } from '../lib/format.ts';
+import { clock, plural, restartDay, timeUntil } from '../lib/format.ts';
 import type { Go } from '../lib/sections.ts';
 import {
   aiLine, allGoodFacts, allPaused, broken, failingSources, named, nowLines, RESTORE_GUIDE_URL, RESTORE_STEPS, sourcesLine, speedLine,

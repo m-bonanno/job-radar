@@ -16,7 +16,7 @@ import type { CloudKeyFrom, CloudProvider, HouseholdAi, ProfileAi, ProfileAiChoi
  * fails the typecheck on the other. Every failure answers ApiError with a 4xx or 5xx code.
  */
 export interface ApiRoutes {
-  // Profiles (routes/profiles.ts)
+  // Profiles (routes/profiles.ts, career.ts, cloudAi.ts, telegram.ts)
   'GET /api/profiles': { reply: Profile[] };
   /** A new profile from the few things asked when creating it */
   'POST /api/profiles': { body: { name: string; town: string; queries: string[] }; reply: Profile };
@@ -129,7 +129,7 @@ export interface ApiRoutes {
   'PUT /api/matches/:profileId/:jobId/rating': { body: { stars: number | null; reasons: RatingReason[]; note: string }; reply: Match };
   /** The stars taken back (a hidden posting still counts as a weak low rating) */
   'DELETE /api/matches/:profileId/:jobId/rating': { reply: Match };
-  /** Written by the local AI (can take a minute) */
+  /** Written by the profile's AI (can take a minute) */
   'POST /api/matches/:profileId/:jobId/letter': { body: LetterStyle; reply: CoverLetter };
   'PUT /api/matches/:profileId/:jobId/letter': { body: Pick<CoverLetter, 'subject' | 'email' | 'message'>; reply: CoverLetter };
   /** «CV per questo annuncio» (#264): the saved CV in the order the profile's AI picked for the posting, not saved */
@@ -166,7 +166,7 @@ export interface ApiRoutes {
     reply: RouteResult;
   };
 
-  // Impostazioni (routes/settings.ts)
+  // Impostazioni (routes/settings.ts, transit.ts)
   'GET /api/settings': { reply: AppSettings };
   'PUT /api/settings': { body: SettingsUpdate; reply: AppSettings };
   'GET /api/companies/refresh': { reply: CompanyRefreshPlan };
@@ -204,8 +204,8 @@ export interface ApiRoutes {
     reply: { count: number; alreadyThere: number };
   };
 
-  // The bell in the header (#262; routes/notifications.ts): the newest first, the signed-in person's own (their
-  // profiles', and the updates and problems for whoever manages Job Radar)
+  // The bell in the header (#262; routes/notifications.ts)
+  /** The newest first, the signed-in person's own: their profiles', and the updates and problems for whoever manages Job Radar */
   'GET /api/notifications': { reply: NotificationList };
   /** Marked as read: these, or every one the person sees when `ids` is missing */
   'POST /api/notifications/read': { body: { ids?: number[] }; reply: NotificationList };

@@ -2,7 +2,7 @@
 // form takes, and where things are on the charts. The figures themselves are worked out in shared/career.ts.
 
 import {
-  atTodaysPrices, FULL_TIME, LAST_PRICES, money, monthName, monthOf, monthsText, PAY_LIMITS, pricesAt, readMonth, round, writeMonth, written, yearlyGross,
+  atTodaysPrices, FULL_TIME, LAST_PRICES, money, monthName, monthOf, monthsText, PAY_LIMITS, pricesAt, readMonth, round, writeMonth, written,
   type CareerJob, type Growth, type Month, type PayLine,
 } from '../../../../shared/career.ts';
 import { euro } from '../../../../shared/pay.ts';

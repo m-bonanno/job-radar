@@ -20,7 +20,6 @@
     --corner-shape: superellipse(1.8);
     --font-family-heading: 'Gabarito Variable', 'Geist Variable';
     --font-heading-weight: 700;
-    --fs-lg: 1.28rem; --fs-xl: 1.6rem;
     --control-border: light-dark(oklch(60% 0.055 297), var(--base-4));
     /* The folders: green fits, light blue may, grey little, pink is suspicious; dark ink on all of them */
     --card-green: oklch(87.5% 0.085 158); --card-blue: oklch(87% 0.06 238); --card-grey: oklch(88% 0.012 300); --card-pink: oklch(86% 0.075 12);

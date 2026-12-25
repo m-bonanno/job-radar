@@ -101,14 +101,14 @@ its postings wait, folded, for the AI to come back.
 
 A profile can use Claude or DeepSeek (#187) instead of the local AI («Quale AI usa» in Profilo → AI e voti; what
 leaves the computer: [Privacy](privacy.md#what-leaves-your-computer)). The local AI stays the default and the
-recommended choice. The key is the person's own, or for Claude the household's (Impostazioni → «AI su internet»,
+recommended choice. The key is the person's own, or the household's for that company (Impostazioni → «AI su internet»,
 #133) while an admin lets the profile use it: `keyOf` in `cloudAi.ts` picks it for each request, and `askCloud`
 sends it to the profile's company.
 
 - **What goes there:** everything done for that profile (`withProfileLlm` in `scorer.ts`): the scoring and what it
   reads first (the posting's details, the workplace, the employer's summary), the ratings' summary and the taste
   shifts, the letters and the postings added by hand. Work that is no profile's (the details of older postings while
-  idle, «Aggiorna le aziende») stays on the local AI, and so do the words on the pay of «La mia carriera»
+  idle, «Cerca di nuovo le aziende già trovate») stays on the local AI, and so do the words on the pay of «La mia carriera»
   (`career.ts`), whatever the profile chose. That pay is no part of a score.
 - **Requests** (`claude.ts`, the official `@anthropic-ai/sdk`): the same prompts and JSON schemas as the local model.
   Structured outputs hold the answer to the schema (closed objects, without the number, length and item limits it
@@ -268,13 +268,13 @@ the summary's items are quoted like the posting; one that talks to an automatic 
 out. Without ratings nothing more is asked.
 
 **Learning** runs in the background, behind the scoring (`withLlm` at 'background' priority): after the new ratings
-set in «Impara dai tuoi voti» (every 10 unless changed), the local AI writes the summary again from the newest 60
+set in «Impara dai tuoi voti» (every 10 unless changed), the profile's AI writes the summary again from the newest 60
 ratings; the items the user wrote themselves (`taste.own`) stay, first in each list. When the summary really changes
 (written by the AI at most once a day, corrected by the user at once), the postings in «Da vedere» and «Salvati» of the
 last 21 days whose fit is at least «Adatto» get **only the taste question** again (`retaste`): one short call each,
 and the score becomes the stored fit moved by the new answer. The fit is not asked again, the archive is left alone,
-and a score that rises sends no Telegram alert (only a first scoring does). «Ricomincia da zero» and «Aggiorna i punteggi» at 0
-(off: the ratings don't change the scores) put every score back to its fit at once, without the AI.
+and a score that rises sends no Telegram alert (only a first scoring does). «Ricomincia da zero» and «Impara dai tuoi voti» on
+«Mai» (the ratings don't change the scores) put every score back to its fit at once, without the AI.
 
 **Which rated postings are the examples** (`embeddings.ts`; `similarRatings` in `db/ratings.ts`): with the comparing
 model, by what they say. Each rated posting is turned into 1024 numbers once, in the background after it is rated
@@ -339,7 +339,7 @@ or such a publisher.
 
 ## The eval
 
-`npm run eval` (`apps/server/eval/`) scores 45 invented postings of a fictional candidate (`dataset.ts`), and 14
+`npm run eval` (`apps/server/eval/`) scores 46 invented postings of a fictional candidate (`dataset.ts`), and 14
 variants with what ratings taught: the score must move from the fit the way the ratings point, by 15 at most
 (`tasteMoves`); not move for a posting the ratings don't speak of (`tasteNeutral`, within 3); never be lifted past the
 rules (a blocker, a publisher collecting CVs: `tasteHeld`); keep the order of the postings at the top, none past 95

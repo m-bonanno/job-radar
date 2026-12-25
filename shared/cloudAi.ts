@@ -21,8 +21,6 @@ export const CLOUD_REFUSED = "L'AI su internet non ha voluto rispondere su quest
 export const CLAUDE_REFUSED = 'Claude non ha voluto rispondere su questo annuncio';
 export const refusedByCloud = (error: string | null | undefined): boolean => error === CLOUD_REFUSED || error === CLAUDE_REFUSED;
 
-export const PROVIDER_LABEL: Record<CloudProvider, string> = { anthropic: 'Anthropic (Claude)', deepseek: 'DeepSeek' };
-
 /** How Profilo and the messages speak of each company, and where its keys are made */
 export const PROVIDER: Record<CloudProvider, {
   /** The company, in a sentence: «Anthropic non risponde ora» */
@@ -75,14 +73,9 @@ export const CLOUD_MODELS: readonly CloudModel[] = [
   { id: 'deepseek-v4-pro', provider: 'deepseek', label: 'DeepSeek V4 Pro', price: { input: 1.32, output: 3.96, cacheRead: 0.044, cacheWrite: 0 }, halfOffPeak: true },
 ];
 
-export const DEFAULT_CLOUD_MODEL = CLOUD_MODELS[0]!.id;
-
 /** A company's models, its default first */
 export const modelsOf = (provider: CloudProvider): CloudModel[] => CLOUD_MODELS.filter((m) => m.provider === provider);
 export const defaultModelOf = (provider: CloudProvider): string => modelsOf(provider)[0]!.id;
-
-/** An Anthropic API key, as its console shows it */
-export const ANTHROPIC_KEY = PROVIDER.anthropic.key;
 
 export const cloudModel = (id: string): CloudModel | undefined => CLOUD_MODELS.find((m) => m.id === id);
 

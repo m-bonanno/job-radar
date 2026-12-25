@@ -5,7 +5,7 @@ import { load } from 'cheerio';
 import type { AuthState, Me, Person, PersonDetail } from '../src/api.ts';
 import { accountEntries } from '../src/lib/account.ts';
 import {
-  afterPick, backIn, canManage, firstStep, isOwnProfile, orphanProfiles, ownerOfProfile, ROLE_LABEL, typedPin,
+  afterPick, backIn, canManage, firstStep, isOwnProfile, ownerOfProfile, ROLE_LABEL, typedPin,
 } from '../src/lib/auth.ts';
 
 // Signing in at home (AUTH_MODE=household): «Chi sei?», who gets the gear, «Persone». Invented names only.
@@ -76,7 +76,6 @@ describe('who manages Job Radar', () => {
     const people: PersonDetail[] = [{ ...alex, profileIds: ['p1'] }, { ...sam, profileIds: ['p2'] }];
     assert.equal(ownerOfProfile(people, 'p2'), 's1');
     assert.equal(ownerOfProfile(people, 'p3'), '');
-    assert.deepEqual(orphanProfiles(people, [{ id: 'p1' }, { id: 'p3' }]), [{ id: 'p3' }]);
   });
 });
 

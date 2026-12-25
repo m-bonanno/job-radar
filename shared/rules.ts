@@ -257,7 +257,6 @@ export const ROLE_RENAMES: Record<string, string> = {
   'Educatrice': 'Educatore/trice',
   'Tecnica / specialista': 'Tecnico/a / specialista',
 };
-export type JobRole = (typeof JOB_ROLES)[number];
 
 /** Is this chat a private chat with the bot? Users' ids are positive numbers; groups' and channels' are negative, or @names */
 export const isPrivateChat = (chatId: string | undefined): boolean => /^\d{1,20}$/.test(chatId ?? '');
@@ -711,10 +710,8 @@ export function usesTransit(profile: Pick<import('./types.ts').Profile, 'travel'
   return usesTravel(profile, 'bus') || usesTravel(profile, 'train');
 }
 
-const plainPlace = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-
 /** Town of a job's location: its first part ("Rho (MI), Lombardia" -> "rho") */
-export const jobTown = (location: string | null | undefined) => plainPlace((location ?? '').split(/[,(]/)[0] ?? '');
+export const jobTown = (location: string | null | undefined) => plain((location ?? '').split(/[,(]/)[0] ?? '');
 
 /**
  * From this far, the centre of the candidate's own town is a trip of its own (a home in an outlying village of a
@@ -736,7 +733,7 @@ export function showDistance(
   if (m.distancePrecise || m.workArea) return true;
   const town = jobTown(m.location);
   if (!town) return false;
-  const own = [profile.location.searchWhere, ...(profile.home?.address ?? '').split(/[,\d]+/)].map(plainPlace).filter(Boolean);
+  const own = [profile.location.searchWhere, ...(profile.home?.address ?? '').split(/[,\d]+/)].map(plain).filter(Boolean);
   return !own.includes(town) || m.distanceKm >= OWN_TOWN_FAR_KM;
 }
 
@@ -887,9 +884,6 @@ export const maxBirthYear = (now = new Date()) => now.getFullYear() - PROFILE_LI
 export const CV_MAX_BYTES = PROFILE_LIMITS.cvMb * 1024 * 1024;
 /** A profile's photo (#337): the square JPEG the page draws and the server keeps, its side in points, and the file chosen, MB */
 export const PHOTO = { minSide: 64, maxSide: 512, maxBytes: 200 * 1024, fileMb: 15 } as const;
-/** Search radius around the profile's town, km (PROFILE_LIMITS.radiusKm, under its earlier names) */
-export const RADIUS_MIN = PROFILE_LIMITS.radiusKm.min;
-export const RADIUS_MAX = PROFILE_LIMITS.radiusKm.max;
 
 // Short Italian words that are not acronyms
 const SMALL_WORDS = new Set([

@@ -21,7 +21,6 @@
     --corner-shape: round;
     --font-family-heading: 'Roboto Flex Variable', Roboto, sans-serif; --font-family-body: 'Roboto Flex Variable', Roboto, sans-serif;
     --font-heading-weight: 600;
-    --fs-lg: 1.28rem; --fs-xl: 1.7rem;
     --control-border: light-dark(#6d7883, #87929d);
     --header-edge: transparent;
     --tonal: light-dark(#c3dcf4, #364764); --on-tonal: light-dark(#0f2f4a, #d5e3ff);

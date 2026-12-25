@@ -7,6 +7,8 @@ import { join } from 'node:path';
 
 process.env.NODE_ENV = 'test';
 const scratch = mkdtempSync(join(tmpdir(), 'job-radar-test-'));
+// What a test makes in the temporary folder goes with it too (on Linux and Mac)
+process.env.TMPDIR = scratch;
 process.env.DATA_DIR = join(scratch, 'data');
 process.env.PRIVATE_DIR = join(scratch, 'private');
 // The app's own folder too: the .env the desktop app's Impostazioni write (envFile.ts) is a scratch one, never the

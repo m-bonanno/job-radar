@@ -297,12 +297,6 @@ export function startTransitFeeds(progress: () => void): void {
   setInterval(tick, TICK_MS).unref();
 }
 
-/** For the tests: forget the catalogue read and the last import */
-export function resetTransitFeeds(): void {
-  catalog = null;
-  job = null;
-}
-
 /** For the tests: wait until the import in the background has finished */
 export async function transitIdle(): Promise<void> {
   while (busy) await new Promise((r) => setTimeout(r, 10));

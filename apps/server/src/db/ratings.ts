@@ -9,7 +9,7 @@ import { db } from './connection.ts';
 
 // «Ti piace?»: a profile's ratings of postings, each with what the posting was when rated (title, employer, town,
 // roles, pay, distance, the score it had), so a rating outlives the job the daily clean-up removes. A posting hidden
-// with «Non mi interessa» has a row too, without stars: a weak low rating. And what the local AI learned from them,
+// with «Non mi interessa» has a row too, without stars: a weak low rating. And what the profile's AI learned from them,
 // one taste row per profile (taste.ts writes it, the scorer reads it). Ratings given before a reset don't count.
 
 /** What a rating says: stars (null only for a hidden posting), the chips of «Perché?», a note */
