@@ -2,7 +2,7 @@ import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { config } from './config.ts';
 import { db, importedAs, importProfileRow, saveCvText } from './db.ts';
-import { MIGRATIONS } from './db/migrations.ts';
+import { homesToTowns } from './db/migrations.ts';
 import { log, logError } from './log.ts';
 import { cvTextFromFile, IMPORTED_DIR, move, newProfileId, PROFILE_ID, stamp, validateProfile } from './profiles.ts';
 import type { Profile } from './types.ts';
@@ -84,8 +84,8 @@ async function importOne(old: Profile): Promise<void> {
   db.exec('BEGIN');
   try {
     importProfileRow(legacy, id, JSON.stringify(profile));
-    // The home given as a chief town moves there from the middle of its province: when that step ran, this profile was a file
-    MIGRATIONS.find((step) => step.version === 33)!.up(db);
+    // Its home moves from the middle of a province to the chief town: when that step ran, this profile was a file
+    homesToTowns(db, id);
     for (const [file, text] of texts) saveCvText(id, file, text);
     db.exec('COMMIT');
   } catch (err) {
