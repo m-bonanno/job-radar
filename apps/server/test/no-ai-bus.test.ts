@@ -165,4 +165,28 @@ describe('the background loop for a profile with no AI', () => {
     await workplaceStep([profileOf('molti'), profileOf('valutati')]);
     assert.equal(many.filter((id) => db.getWorkplaceRow(id, 'molti')!.company_key !== null).length, 1);
   });
+
+  it('looks up again the employers an update has marked after the postings never looked up, of any profile', async () => {
+    profile('altri');
+    db.saveProfileAi('altri', 'anthropic', 'claude-haiku-5-5', 'household');
+    const known = (id: string, profileId: string, company: string) => {
+      const job = posting(id, profileId, company);
+      const key = `${db.normalize(company)}|borgonuovo`;
+      db.saveCompany({ key, found: 0, osm_name: null, osm_type: null, address: null, lat: null, lon: null }, 0);
+      db.setJobCompanyKey(job, key);
+      scored(job, profileId);
+      return job;
+    };
+    const marked = known('again-1', 'valutati', 'Ditta Segnata');
+    // A staffing agency's office is never looked up: this posting waits only to be read
+    const fresh = known('again-2', 'altri', 'Adecco Italia');
+    const lookedUp = (id: string, profileId: string) => db.getWorkplaceRow(id, profileId)!.posting_checked_at !== null;
+
+    const pass = () => workplaceStep([profileOf('molti'), profileOf('valutati'), profileOf('altri')]);
+    await pass();
+    assert.deepEqual([lookedUp(fresh, 'altri'), lookedUp(marked, 'valutati')], [true, false]);
+    // Still before the unscored postings of a profile with no AI
+    await pass();
+    assert.equal(lookedUp(marked, 'valutati'), true);
+  });
 });

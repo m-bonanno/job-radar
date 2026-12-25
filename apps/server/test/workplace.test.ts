@@ -3,13 +3,13 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import type { ServerResponse } from 'node:http';
-import { before, describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import type { Profile } from '../src/types.ts';
 
 // The database and the profiles on a scratch folder: never the real ones
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
-const { EACH_MAX, expiredTrips, lookupJobTown, needsLookup, placesFor, recomputeDistances, resolveWorkplace, sitePending, storedDistance, tellChanged, updateBusMinutes } = await import('../src/workplace.ts');
+const { EACH_MAX, expiredTrips, geocodeWork, lookupJobTown, needsLookup, placesFor, recomputeDistances, resolveWorkplace, sitePending, storedDistance, tellChanged, updateBusMinutes } = await import('../src/workplace.ts');
 const { nearKey } = await import('../src/areas.ts');
 const { addClient } = await import('../src/events.ts');
 const { branchSearchable, LOOKUP_VERSION, pickBranch, pickInTown } = await import('../src/company.ts');
@@ -269,6 +269,46 @@ describe("the workplace at the address on the employer's website (#110)", () => 
     db.setCompanySite('studio site-3|rho', '["Via Nessuna 1, 20017 Rho"]', 'Via Nessuna 1, 20017 Rho', null);
     const r = db.getWorkplaceRow(id, 'site')!;
     assert.deepEqual([r.company_site_address, r.company_site_lat, r.company_site_checked], [null, null, '["Via Nessuna 1, 20017 Rho"]']);
+  });
+});
+
+describe('an address written in a posting or on a website, for a job that names only its province', () => {
+  // Invented: the middle of the province of Borgonuovo, and Altroborgo in it, 80 km south
+  const middle = { lat: 46, lon: 9 };
+  const south = { lat: 46 - 80 / 111.2, lon: 9 };
+  let at = south;
+  let address: Record<string, string> = {};
+  const [realFetch, realTimeout] = [globalThis.fetch, globalThis.setTimeout];
+  before(() => {
+    globalThis.fetch = (async () => Response.json([{ lat: String(at.lat), lon: '9', display_name: '', address }])) as unknown as typeof fetch;
+    // Lookups wait for their turn, a second apart (geo.ts): not in here
+    globalThis.setTimeout = ((fn: () => void) => realTimeout(fn, 1)) as typeof setTimeout;
+  });
+  after(() => {
+    globalThis.fetch = realFetch;
+    globalThis.setTimeout = realTimeout;
+  });
+  const placed = (written: string, location: string) => geocodeWork(written, { location }, middle, 'user');
+
+  it('is taken anywhere there, in the town or the postcode it writes', async () => {
+    address = { town: 'Altroborgo', postcode: '25010', county: 'Borgonuovo e Valli' };
+    assert.deepEqual(await placed('Via Verdi 3, Altroborgo', 'Provincia di Borgonuovo, Lombardia'), south);
+    assert.deepEqual(await placed('Via Verdi 3, 25010', "Provincia dell'Alto Borgonuovo"), south);
+    // A street of the same name somewhere else in the province
+    assert.equal(await placed('Via Verdi 3, 20017 Rho', 'Provincia di Borgonuovo, Lombardia'), null);
+    assert.equal(await placed('Via Verdi 3', 'Provincia di Borgonuovo, Lombardia'), null);
+    // A job in the chief town itself is there
+    assert.equal(await placed('Via Verdi 3, Altroborgo', 'Borgonuovo, Lombardia'), null);
+  });
+
+  it('is not taken that far in another province, though Aosta has none on the map', async () => {
+    address = { town: 'Altroborgo', county: 'Reggio Emilia' };
+    assert.equal(await placed('Via Verdi 3, Altroborgo', 'Provincia di Borgonuovo, Lombardia'), null);
+    address = { village: 'Altroborgo' };
+    assert.deepEqual(await placed('Via Verdi 3, Altroborgo', "Provincia di Aosta, Valle d'Aosta"), south);
+    // Another town of that name, 200 km away
+    at = { lat: 46 - 200 / 111.2, lon: 9 };
+    assert.equal(await placed('Via Verdi 3, Altroborgo', "Provincia di Aosta, Valle d'Aosta"), null);
   });
 });
 

@@ -89,14 +89,15 @@ first (`unscoredWorkplaces`), at the same pace. «Più vicini prima» sorts by d
    in Todi, in the province of Perugia, which is not the workplace (#232). Offices named like the employer over 1 km
    apart («Gabetti Todi», «Gabetti Perugia Centro») are a network: no one place, so «circa … fino al centro»
    (`pickInTown` in `company.ts`). Changing this bumps `LOOKUP_VERSION`, so stored lookups are done again in the
-   background;
+   background, after those of the postings never looked up;
 3. **posting**: an address written in the posting (its text, and the original page unless it is LinkedIn), picked
    by the LLM but kept only when it appears word for word in the text;
 4. **site**: the address the employer's own website writes, for an employer the map doesn't know (#110). Its home
    page, read once already for «Azienda», is searched for a street address with house number, postcode and town
    (`siteAddresses` in `site.ts`, no AI: copied as written, the footer included), an operating site or shop before
    the legal seat. The first the map places within 25 km of the job's town is kept on the employer
-   (`companies.site_*`), and the map is asked again only when the website says otherwise (`site_checked`). Not for a
+   (`companies.site_*`), and the map is asked again only when the website says otherwise (`site_checked`). For a job
+   that names only its province, as with an address in the posting, it can be anywhere there, in the town it writes. Not for a
    chain the map knows (its site names the head office) nor a staffing agency. A website read before addresses were
    looked for is read again once for them;
 5. **branch**: the employer's shop on OpenStreetMap nearest the district or village of the area the posting names

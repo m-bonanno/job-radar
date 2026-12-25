@@ -101,6 +101,9 @@ export function precisionOf(hit: Pick<NominatimHit, 'place_rank' | 'addresstype'
   return rank >= 28 ? 'house' : rank >= 26 ? 'street' : 'area';
 }
 
+/** A place written as a whole province: «Provincia di Brescia», «Provincia dell'Aquila» */
+export const PROVINCE = /^provincia d(i|el)\s*/i;
+
 /**
  * The place a text names, on the map. The name of most chief towns, alone or with the region, finds the province first,
  * whose middle is up to 85 km away («Livorno»), and «Trapani» a municipality whose middle is 21: so it is the town of
@@ -111,7 +114,7 @@ export function precisionOf(hit: Pick<NominatimHit, 'place_rank' | 'addresstype'
 async function findPlace(text: string, priority: MapPriority): Promise<NominatimHit | undefined> {
   const hits = await nominatim(text.replace(/,\s*provincia d(i|el)\s*/i, ', '), 10, undefined, priority);
   const first = hits[0];
-  const named = text.replace(/^provincia d(i|el)\s*/i, '');
+  const named = text.replace(PROVINCE, '');
   if (named !== text && (!first || first.place_rank! > 12)) return findPlace(named, priority);
   // A village, a street or a building that comes first is what the text names
   const towns = first?.place_rank && first.place_rank <= 16 ? hits.filter((h) => h.place_rank === 16 && h.name === first.name) : [];
