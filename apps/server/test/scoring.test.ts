@@ -155,6 +155,17 @@ describe('one match through the scorer (processMatch)', () => {
     assert.deepEqual(judged, []);
   });
 
+  it('judges and keeps the first 20,000 characters of a description without end', async () => {
+    const m = queued({ source: 'linkedin', description: 'Segreteria.' });
+    const { deps } = fakes({
+      source: () => linkedin(async () => 'x'.repeat(100_000)),
+      judge: async (job) => ({ ...score, reasons: [String(job.description?.length)] }),
+    });
+    assert.equal(await processMatch(m, deps), 'done');
+    assert.equal(getMatch(m.job.id, 'p')?.reasons[0], '20000');
+    assert.equal(pending(m.job.id).job.description?.length, 20_000);
+  });
+
   it('puts a job back until its paused source can give the description, instead of judging the title', async () => {
     const m = queued({ source: 'linkedin', description: 'Segreteria.' });
     const until = Date.now() + 60 * 60_000;

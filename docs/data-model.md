@@ -175,7 +175,7 @@ One row per posting found by a source or added by hand, shared by every profile 
 | `title` | TEXT, not null | The posting's title |
 | `company` | TEXT | The company as the source names it (may be a recruiter or job site) |
 | `location` | TEXT | The place as the source writes it ("Rho (MI)", "Da remoto"), without stray separators: a lone comma is no place (#238) |
-| `description` | TEXT | The posting's text: the source's excerpt, or the whole text when the source or the posting's own page gave it |
+| `description` | TEXT | The posting's text, its first 20,000 characters (one stored by an older release can be longer): the source's excerpt, or the whole text when the source or the posting's own page gave it |
 | `url` | TEXT, not null | Link to the posting (freehire's and Adzuna's are click-counting redirects, never opened by the app) |
 | `posted_at` | TEXT | When the source says it was published, if it says |
 | `salary` | TEXT | Pay as the source gives it, if any |

@@ -156,13 +156,14 @@ of a profile whose AI can't answer now, and goes on with the others.
 | `workplace.ts` | Where the work is, for «Come arrivare», and the distance from home everywhere (scoring, restart, new home, a search for a profile with no AI) |
 | `placeReports.ts` | «Posizione sbagliata?» reports with what the app used, and Stato's numbers on distances ([Transit](transit.md#when-a-place-is-wrong)) |
 | `transit/` | Bus timetables (GTFS, PDF), stops and routing; the Mobility Database's catalogue (`feeds.ts`) and the chosen feeds' import and weekly check (`feedImport.ts`) ([Transit](transit.md)) |
-| `sources/` | `jooble.ts`, `freehire.ts` (+ `freehire-map.ts`), `adzuna.ts`, `cliclavoro.ts` (+ `cliclavoro-map.ts`), `linkedin.ts`, `page.ts` for links added by hand, `http.ts` ([Sources](sources.md)) |
+| `sources/` | `jooble.ts`, `freehire.ts` (+ `freehire-map.ts`), `adzuna.ts`, `cliclavoro.ts` (+ `cliclavoro-map.ts`), `linkedin.ts` (+ `linkedin-map.ts`), `page.ts` for links added by hand, `http.ts` ([Sources](sources.md)) |
 | `manual.ts` | Postings added by hand |
 | `expiry.ts` | Postings no longer open: freehire asked, ClicLavoro Veneto's pages read and Adzuna's saved postings searched once a day, the last day to apply, the move to «Scaduti» and its Telegram buttons |
 | `updates.ts` | Whether a newer Job Radar is out: GitHub's latest release once a day and on «Controlla adesso» (`checkNow`, at most once a minute), the «Aggiornamenti» panel with how to update this kind of install (`JOB_RADAR_PACKAGE`), the desktop app's «Aggiorna ora» (asked of its shell, which tells how it goes), a Monday line in the technical warnings chat (else in the weekly summary), a problem after a month behind |
 | `desktop.ts` | The desktop app's settings in Impostazioni (#163): whether it starts with the computer, as its shell says on the server's input, and the asks to change that or to quit, on the server's output; «Dal telefono» and «Più persone in casa», which write the `.env` (`envFile.ts`: only its lines change, values quoted to read back the same) and ask the shell to start the server again |
 | `fulltext.ts` | The posting's full text from its own page, when the source gave an excerpt |
-| `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting; `loadPage`: the HTML of any page from outside, refused when built to keep the server busy |
+| `net.ts` | `safeFetch`: public addresses only, checked again when connecting, for any URL taken from a posting; `loadPage`: a page's HTML inside the page reader, refused at once when it would take too long to search |
+| `pages.ts`, `pageReader.ts` | Every web page from outside (employers' sites, postings, the sources without an API, Brave's snippets), read in a process of its own without keys or database, stopped after 20 s or 512 MB: `test/bundle.test.ts` checks that the server itself reads none. An employer's site that couldn't be read isn't opened again until a restart, nor for 30 days once its lookup is stored |
 | `letter.ts` | Cover letters |
 | `averages.ts` | `npm run averages:update`: Eurostat's prices and average pay for Italy in `shared/averages.ts`, by hand |
 | `career.ts` | «Fatti raccontare la crescita dall'AI» (#338): the facts, in sentences worked out here, that an AI at home (`isHomeUrl` in `net.ts`) puts together; an answer with something else, or without the hours or the prices, is refused |
@@ -333,8 +334,8 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   units and `install.sh` are no longer maintained.
 - `scripts/`: `start.sh`, `update.sh`, `smoke.sh` (CI's Docker check), `try-windows.ts` (CI's check of the Windows installer), `screenshots.sh`, `check-safety.mjs`
   (pre-commit and CI), `docs.ts` (`npm run docs`), `bundle-server.ts` (`npm run bundle:server`: the server and its
-  packages in one file, `dist/server/job-radar.mjs`, with its PDF reader beside it in `pdf-worker.mjs` and the web
-  page in `dist/server/web`, for the installer of #113; `test/bundle.test.ts` starts it in an empty folder),
+  packages in one file, `dist/server/job-radar.mjs`, with its readers beside it (`pdf-worker.mjs`, `page-reader.mjs`)
+  and the web page in `dist/server/web`, for the installer of #113; `test/bundle.test.ts` starts it in an empty folder),
   `build-desktop.ts` (`npm run build:desktop`: the desktop app with that server, a copy of Node and llama.cpp) and
   `release-version.ts` (the release both write into what they build).
 - `apps/desktop/`: the desktop app (#113), not an npm workspace. `src-tauri/src/main.rs` is a Tauri shell whose

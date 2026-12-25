@@ -57,10 +57,11 @@ describe('siteAddresses (#110)', () => {
     const footer = 'Sede legale: Via Dante 3, 20121 Milano\nSede operativa: Viale dell\'Industria 21/B\n36100 Borgonuovo\nVia Dante 3, 20121 Milano';
     assert.deepEqual(siteAddresses(footer), ["Viale dell'Industria 21/B, 36100 Borgonuovo", 'Via Dante 3, 20121 Milano']);
   });
-  it('finds nothing without a house number, a postcode or a town', () => {
+  it('finds nothing without a house number, a postcode or a town, nor in what is too long to be one', () => {
     assert.deepEqual(siteAddresses('Scrivici via email: info@esempio.it'), []);
     assert.deepEqual(siteAddresses('Via Roma, Borgonuovo'), []);
     assert.deepEqual(siteAddresses('Via Roma 12, Borgonuovo'), []);
     assert.deepEqual(siteAddresses('Via Roma 12, 35100 - Tel 049 000000'), []);
+    assert.deepEqual(siteAddresses(`Via Roma 12${' ,'.repeat(100)} 35100 Borgonuovo`), []);
   });
 });

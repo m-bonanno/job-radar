@@ -1,7 +1,8 @@
 import { config } from '../config.ts';
 import type { RawJob, Source } from '../types.ts';
 import { getSetting, setSetting } from '../db.ts';
-import { loadPage } from '../net.ts';
+import { readCapped } from '../net.ts';
+import { readPage } from '../pages.ts';
 import { BROWSER_UA, HttpError, SourcePausedError, throttle } from './http.ts';
 import { linkedinEnabled } from '../settings.ts';
 import type { RemoteArea } from '../../../../shared/types.ts';
@@ -47,9 +48,6 @@ function succeeded(): void {
   saveCooldown();
 }
 
-// A login wall or bot check instead of the expected fragment
-const LOOKS_BLOCKED = /authwall|\/checkpoint\/|captcha|challenge-form|<form[^>]*login/i;
-
 async function get(url: string): Promise<string> {
   if (Date.now() < cooldown.until) throw new SourcePausedError(cooldown.until);
   await wait();
@@ -57,7 +55,7 @@ async function get(url: string): Promise<string> {
   if ([429, 999, 403].includes(res.status)) throw block(`HTTP ${res.status}`);
   if (res.redirected && !new URL(res.url).pathname.startsWith('/jobs-guest/')) throw block('login wall');
   if (!res.ok) throw new HttpError(res.status, url);
-  return res.text();
+  return readCapped(res, 3_000_000);
 }
 
 // Full-description fetches: at most DETAILS_PER_HOUR an hour
@@ -97,22 +95,11 @@ export const linkedin: Source = {
     while (detailsAt.length && Date.now() - detailsAt[0]! > 3_600_000) detailsAt.shift();
     if (detailsAt.length >= DETAILS_PER_HOUR) throw new SourcePausedError(detailsAt[0]! + 3_600_000, 'detail limit');
     detailsAt.push(Date.now());
-    const html = await get(`${POSTING}/${sourceId}`);
-    const $ = loadPage(html);
-    const description = $('.show-more-less-html__markup').text().replace(/\s+\n/g, '\n').trim();
-    if (!description && LOOKS_BLOCKED.test(html)) throw block('challenge page');
+    const { text, blocked } = await readPage('linkedinPosting', await get(`${POSTING}/${sourceId}`));
+    if (blocked) throw block('challenge page');
     // No succeeded() here: posting pages often still open while searches are refused, and resetting
     // the pause on them would keep retrying the search every 30 minutes instead of slowing down
-    const criteria = $('.description__job-criteria-item')
-      .map((_, el) => {
-        const name = $(el).find('.description__job-criteria-subheader').text().trim();
-        const value = $(el).find('.description__job-criteria-text').text().trim();
-        return name && value ? `${name}: ${value}` : '';
-      })
-      .get()
-      .filter(Boolean)
-      .join('\n');
-    return [description, criteria].filter(Boolean).join('\n\n') || undefined;
+    return text;
   },
 };
 
@@ -127,27 +114,9 @@ async function searchPage(query: string, where: string, radiusKm: number, start:
   });
   if (remote) params.set('f_WT', '2');
   else params.set('distance', String(Math.max(5, Math.round(radiusKm / 1.609)))); // miles
-  const html = await get(`${SEARCH}?${params}`);
-  const $ = loadPage(html);
-  if ($('div.base-card').length === 0 && LOOKS_BLOCKED.test(html)) throw block('challenge page');
+  const { jobs: found, shown, blocked } = await readPage('linkedinSearch', await get(`${SEARCH}?${params}`));
+  if (blocked) throw block('challenge page');
   succeeded();
-  let found = 0;
-  $('div.base-card').each((_, el) => {
-    found++;
-    const card = $(el);
-    const id = card.attr('data-entity-urn')?.split(':').pop();
-    const title = card.find('.base-search-card__title').text().trim();
-    const href = card.find('a.base-card__full-link').attr('href');
-    if (!id || !title || !href) return;
-    jobs.push({
-      source: 'linkedin',
-      sourceId: id,
-      title,
-      company: card.find('.base-search-card__subtitle').text().trim() || undefined,
-      location: card.find('.job-search-card__location').text().trim() || undefined,
-      url: href.split('?')[0]!,
-      postedAt: card.find('time').attr('datetime') || undefined,
-    });
-  });
-  return found;
+  jobs.push(...found);
+  return shown;
 }

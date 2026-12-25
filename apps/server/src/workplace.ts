@@ -17,7 +17,8 @@ import { aiSetup } from './models.ts';
 import { askJson, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
-import { loadPage, readCapped, RefusedHostError, safeFetch } from './net.ts';
+import { readCapped, RefusedHostError, safeFetch } from './net.ts';
+import { readPage } from './pages.ts';
 import { COMMON_PLACE_WORDS, mayHaveStreet, mentionsPlace, namedPlace, STREET, townOf, type PlacePoint } from './text.ts';
 import { listProfiles, saveProfile } from './profiles.ts';
 import { localDay } from './time.ts';
@@ -69,12 +70,7 @@ async function pageText(url: string): Promise<string> {
   }
   if (!res.ok) return '';
   if (!/html|text\/plain/.test(res.headers.get('content-type') ?? '')) return '';
-  const $ = loadPage(await readCapped(res, 3_000_000));
-  $('script, style, noscript, svg, nav, footer, header').remove();
-  // Paragraphs and list items stay on their own lines (the text may become the posting's description)
-  $('br').replaceWith('\n');
-  $('p, li, div, h1, h2, h3, h4, h5, tr, section, article').append('\n');
-  return $('body').text().replace(/[ \t\r\f\v]+/g, ' ').replace(/ *\n[\s]*/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return readPage('posting', await readCapped(res, 3_000_000));
 }
 
 

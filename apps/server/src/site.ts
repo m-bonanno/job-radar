@@ -112,7 +112,7 @@ export function siteAddresses(text: string): string[] {
     const town = townAfter(flat.slice(end, end + 60).split('\n')[0]!);
     if (!town) continue;
     const address = `${m[0]}${town}`.replace(/\s*\n\s*/g, ', ').replace(/\s+/g, ' ').trim();
-    if (found.some((f) => normalize(f.address) === normalize(address))) continue;
+    if (address.length > 160 || found.some((f) => normalize(f.address) === normalize(address))) continue;
     found.push({ address, rank: rank(flat.slice(Math.max(0, m.index - 60), m.index)), at: m.index });
   }
   return found.sort((a, b) => a.rank - b.rank || a.at - b.at).slice(0, 3).map((f) => f.address);

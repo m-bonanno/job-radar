@@ -59,9 +59,10 @@ const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>'
  */
 export function stripHtml(html: string | undefined): string | undefined {
   if (!html) return undefined;
-  return html
-    .replace(/<br\s*\/?>|<\/p>|<\/li>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+  const lines = html.replace(/<br\s*\/?>|<\/p>|<\/li>/gi, '\n');
+  // No tag ends after the last «>»
+  const end = lines.lastIndexOf('>') + 1;
+  return (lines.slice(0, end).replace(/<[^>]+>/g, '') + lines.slice(end))
     .replace(/&(nbsp|amp|lt|gt|quot|#39|#x27);/g, (_, name: string) => ENTITIES[name]!)
     .replace(/[ \t]+/g, ' ')
     .replace(/\n\s*\n+/g, '\n')

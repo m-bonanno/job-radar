@@ -19,8 +19,9 @@ You'll get an answer within a week; the fix comes out as a new version, with cre
 - **From other websites.** The server checks the name it was called by and where each change comes from, and a
   strict Content-Security-Policy lets the page load only this server's files.
 - **From the postings.** The pages they link are fetched only from public addresses, checked at every redirect and
-  on the connection itself, so a posting can't reach your home network. A page built to keep the server busy isn't
-  read.
+  on the connection itself, so a posting can't reach your home network. They are read in a process of their own, with
+  no keys and no database, stopped after 20 seconds or 512 MB: a page built to block or crash the server stops only
+  that.
 - **Keys** never go back to the browser. A profile's key for an AI on the internet is encrypted (AES-256-GCM) with
   a key file that isn't in the database or its copies.
 - **Updates.** The desktop app installs one only when you press «Aggiorna ora», and only if it is signed with the
@@ -28,7 +29,8 @@ You'll get an answer within a week; the fix comes out as a new version, with cre
 - **This repository.** CI refuses private folders, keys and tokens. Changes to workflows, dependencies, Docker and
   the access code are flagged for a line-by-line review.
 
-The details are in the comments of `access.ts`, `auth.ts`, `tenancy.ts` and `net.ts`, in `apps/server/src`.
+The details are in the comments of `access.ts`, `auth.ts`, `tenancy.ts`, `net.ts` and `pages.ts`, in
+`apps/server/src`.
 
 ## What it doesn't protect from
 

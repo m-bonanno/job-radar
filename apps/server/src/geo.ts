@@ -4,7 +4,9 @@ import { DEFAULT_VAGUE_PLACES, REMOTE } from './filters.ts';
 import { throttle } from './sources/http.ts';
 import type { HomePrecision, Profile } from './types.ts';
 import { log } from './log.ts';
-import { parseCoords } from '../../../shared/rules.ts';
+import { haversineKm, parseCoords } from '../../../shared/rules.ts';
+
+export { haversineKm };
 
 // Positions from OpenStreetMap (Nominatim) and straight-line distances.
 // Policy (operations.osmfoundation.org/policies/nominatim): at most 1 request/second, an identifying
@@ -154,15 +156,6 @@ export async function placeCoords(location: string, vaguePlaces = DEFAULT_VAGUE_
     log('[geo]', err instanceof Error ? err.message : err);
     return null;
   }
-}
-
-/** Straight-line distance in km (haversine) */
-export function haversineKm(a: Coords, b: Coords): number {
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const dLat = rad(b.lat - a.lat);
-  const dLon = rad(b.lon - a.lon);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
 export interface Distance {
