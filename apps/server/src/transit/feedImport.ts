@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, unlinkSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -15,13 +15,13 @@ import { localDay } from '../time.ts';
 import { CATALOG_URL, type CatalogFeed, FEED_HOST, feedsNear, feedView, parseCatalog } from './feeds.ts';
 import { type FeedFiles, gtfsNetworks, zipFeed } from './gtfs.ts';
 import { TRANSIT_DIR } from './stops.ts';
-import { loadNetwork, removeNetwork, savedHomes, saveNetwork } from './timetable.ts';
+import { loadNetwork, removeNetwork, savedHomes, saveNetwork, TIMETABLE_FILE } from './timetable.ts';
 
 // Impostazioni → «Autobus» (#111): bus timetables for any area, without a terminal. The Mobility Database's
 // catalogue is downloaded whole and filtered here by the homes' positions (feeds.ts); the chosen feeds are
 // downloaded from the Mobility Database's copies, read into one network around the homes (gtfs.ts) and saved
 // as the timetable «Come arrivare» uses. Once a week they are asked for again (only a new version is
-// downloaded) and read again; when a home moves they are read again from the files kept here.
+// downloaded) and read again; when a home moves, or a line ends, they are read again from the files kept here.
 
 /** Stops farther than this from every home aren't kept: no one takes the bus to work from farther away */
 export const AREA_KM = 40;
@@ -67,9 +67,12 @@ function homes(): { lat: number; lon: number }[] {
   return listProfiles().flatMap((p) => (p.home?.lat !== undefined && p.home.lon !== undefined ? [{ lat: p.home.lat, lon: p.home.lon }] : []));
 }
 
+/** Raised when gtfs.ts reads a feed in another way: the files kept here are read again at the first check */
+const READER = 2;
+
 /** What the homes are, to know when they moved (about 100 m), without keeping their positions a second time */
 const homesKey = (list: { lat: number; lon: number }[]) =>
-  createHash('sha256').update(list.map((h) => `${h.lat.toFixed(3)},${h.lon.toFixed(3)}`).sort().join(';')).digest('hex').slice(0, 16);
+  createHash('sha256').update(READER + list.map((h) => `${h.lat.toFixed(3)},${h.lon.toFixed(3)}`).sort().join(';')).digest('hex').slice(0, 16);
 
 export function transitFeedsState(): TransitFeedsState {
   const net = loadNetwork();
@@ -139,6 +142,8 @@ async function download(f: Chosen, state: TransitImport): Promise<boolean> {
   const part = `${file}.part`;
   try {
     await pipeline(Readable.fromWeb(res.body as WebStream), count, createWriteStream(part));
+    // What isn't a timetable doesn't take the place of the copy kept here
+    if (!(await zipFeed(part)).has('stop_times.txt')) throw new Error(`${f.provider}: non è un orario`);
   } catch (err) {
     if (existsSync(part)) unlinkSync(part);
     throw err;
@@ -151,18 +156,26 @@ async function download(f: Chosen, state: TransitImport): Promise<boolean> {
 
 /**
  * Downloads what is needed (all of it with `fetch`, else only the files missing here), reads the feeds into one
- * network around the homes and saves it; the choice is saved only then, so a failure keeps the timetable in use
+ * network around the homes and saves it; the choice is saved only then, so a failure keeps the timetable in use. One
+ * that can't be downloaded goes on with the copy kept here, unless none can (no internet: tried again in a few hours)
  */
 async function run(list: Chosen[], fetchNew: boolean): Promise<void> {
   const state: TransitImport = { phase: 'download', feed: null, done: 0, total: list.length, received: 0, size: null, error: null, at: null };
   job = state;
   mkdirSync(FEEDS_DIR, { recursive: true });
   let fresh = 0;
+  const old: string[] = [];
   for (const [i, f] of list.entries()) {
     if (!fetchNew && existsSync(fileOf(f.id))) continue;
     Object.assign(state, { phase: 'download', feed: f.provider, done: i, received: 0, size: null });
     onProgress();
-    if (await download(f, state)) fresh++;
+    try {
+      if (await download(f, state)) fresh++;
+    } catch (err) {
+      old.push(f.provider);
+      if (old.length === list.length || !existsSync(fileOf(f.id))) throw err;
+      log(`[transit] ${f.provider}: not updated (${message(err)})`);
+    }
   }
   const around = homes();
   if (!around.length) throw new Error(NO_HOME);
@@ -178,12 +191,13 @@ async function run(list: Chosen[], fetchNew: boolean): Promise<void> {
   if (!net.trips.length) throw new Error(`nessuna corsa di questi orari passa entro ${AREA_KM} km da casa`);
   saveNetwork(net, { feeds: list.map((f) => f.id), homes: homesKey(around) });
   setSetting(CHOSEN, JSON.stringify(list));
-  if (fetchNew) setSetting(CHECKED, new Date().toISOString());
+  // (one that couldn't be downloaded is asked for again the next day)
+  if (fetchNew) setSetting(CHECKED, new Date(Date.now() - (old.length ? CHECK_EVERY_MS - 86_400_000 : 0)).toISOString());
   // The files of feeds no longer chosen go
   const keep = new Set(list.map((f) => fileOf(f.id)));
   for (const name of readdirSync(FEEDS_DIR)) if (!keep.has(resolve(FEEDS_DIR, name))) unlinkSync(resolve(FEEDS_DIR, name));
   log(`[transit] ${list.map((f) => f.provider).join(', ')}: ${fresh} downloaded, ${net.trips.length} trips, ${Object.keys(net.stops).length} stops`);
-  Object.assign(state, { phase: 'done', feed: null, done: list.length, error: null, at: new Date().toISOString() });
+  Object.assign(state, { phase: 'done', feed: null, done: list.length, error: old.join(', ') || null, at: new Date().toISOString() });
 }
 
 /** Runs one import in the background: one at a time, its end (done or failed) kept in `job` for the page */
@@ -270,7 +284,10 @@ function tick(): void {
     return;
   }
   const around = homes();
-  if (around.length && savedHomes() !== homesKey(around)) start(() => run(list, false));
+  // A line that ended since they were read: the one after it is in the files kept here
+  const [readOn, today] = [localDay(statSync(TIMETABLE_FILE).mtime), localDay(new Date())];
+  const ended = net.trips.some((t) => t.validUntil! >= readOn && t.validUntil! < today);
+  if (around.length && (ended || savedHomes() !== homesKey(around))) start(() => run(list, false));
 }
 
 /** Starts the weekly check; `progress` tells the open pages (the status icon) */

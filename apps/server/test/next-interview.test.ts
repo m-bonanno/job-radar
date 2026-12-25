@@ -176,6 +176,7 @@ const { onButton, pressesToRun, runSchedules } = await import('../src/bot.ts');
 const { buttonRef } = await import('../src/refs.ts');
 const { interviewMessage } = await import('../src/interview.ts');
 const { geocodeManual } = await import('../src/workplace.ts');
+const { saveNetwork } = await import('../src/transit/timetable.ts');
 const { buildApp } = await import('../src/app.ts');
 const { callLink, callWords, googleCalendarUrl, interviewIcs } = await import('../../../shared/interview.ts');
 const { followUpDue, SNOOZE_DAYS } = await import('../../../shared/rules.ts');
@@ -925,6 +926,25 @@ describe('an interview somewhere else', () => {
     assert.match(lost.outboundNote!, /Non trovo «Via Garibaldi, Rho» sulla mappa/);
     const tables = (db.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
     for (const t of tables.filter((name) => name !== 'matches')) assert.ok(!JSON.stringify(db.db.prepare(`SELECT * FROM ${t}`).all()).includes('Agenzia'), t);
+  });
+
+  it('its trip has only the buses that run by its day', async () => {
+    profile('nora');
+    const job = posting('nora');
+    const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+    saveNetwork({
+      trips: [{
+        id: 't', line: '1', route: '', dayType: 'feriale', days: ['S6'], validFrom: inDays(2).slice(0, 10), validUntil: inDays(7).slice(0, 10),
+        stops: [{ stop: 'Casa', time: 9 * 60 }, { stop: 'Agenzia', time: 9 * 60 + 30 }], source: { file: 'test', page: 0, block: 0, column: 0 },
+      }],
+      stops: { Casa: { lat: 45.5, lon: 9.2, source: 'gtfs', approximate: false }, Agenzia: { lat: 45.46, lon: 9.19, source: 'gtfs', approximate: false } },
+      sources: ['test'], validFrom: inDays(-7).slice(0, 10), validTo: inDays(7).slice(0, 10),
+    });
+    const ways = async (days: number) => {
+      saveNextInterview(job, 'nora', next({ where: 'Via dell\'Agenzia 3, Milano', at: inDays(days) }));
+      return ((await call('GET', `/api/route?profile=nora&job=${encodeURIComponent(job)}&day=saturday&start=09:50&end=11:00&interview=1`)).json() as RouteResult).outbound.length;
+    };
+    assert.deepEqual([await ways(0), await ways(3), await ways(14)], [0, 1, 0]);
   });
 });
 

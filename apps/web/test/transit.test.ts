@@ -20,6 +20,7 @@ describe('bus stop names', () => {
   it('capitalises each part of a name joined by a hyphen, and leaves no extra spaces', () => {
     assert.equal(prettyStop('VIA ROMA-CENTRO'), 'Via Roma-Centro');
     assert.equal(prettyStop(' VIA  ROMA '), 'Via Roma');
+    assert.equal(prettyStop('Stazione (lato Nord)\tIT:9'), 'Stazione (lato Nord)', 'not the id of a stop that shares its name');
   });
 });
 

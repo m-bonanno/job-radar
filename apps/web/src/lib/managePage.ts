@@ -38,7 +38,7 @@ export function manageIndex(s: Status | undefined, activity: Activity | undefine
     'ai-internet': s.cloudAi.length ? { tone: 'good', text: `Per ${plural(s.cloudAi.length, 'profilo', 'profili')}` } : { tone: '', text: 'Non usata' },
     telegram: s.telegram.token ? { tone: 'good', text: 'Bot collegato' } : { tone: '', text: 'Non collegato' },
     aziende: { tone: '', text: s.usage.brave ? 'Con Brave Search' : 'Sito e Wikipedia' },
-    autobus: s.transit.available ? { tone: 'good', text: 'Orari pronti' } : { tone: '', text: 'Nessun orario' },
+    autobus: s.transit.ended ? { tone: 'mid', text: 'Da aggiornare' } : s.transit.available ? { tone: 'good', text: 'Orari pronti' } : { tone: '', text: 'Nessun orario' },
     telefono: phone ? { tone: 'good', text: 'Aperto sul Wi-Fi di casa' } : { tone: '', text: 'Solo questo computer' },
   };
   return entries.map((e) => ({ ...e, line: line[e.id] }));

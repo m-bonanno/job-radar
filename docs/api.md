@@ -109,7 +109,7 @@ not a public API and may change in any release. The tables below are **generated
 | `POST /api/matches/:profileId/:jobId/follow-up` | — | `action: 'done' \| 'later' \| 'waiting'` | `Match` | Under the nudge to follow up an application: «Ho sollecitato» (done: the next nudge after the profile's follow-up days again) or «Ricordamelo tra 4 giorni» (later); after an interview, «Aspetto risposta» (waiting: a nudge after the follow-up days). Telegram's reminder waits as long. |
 | `PUT /api/matches/:profileId/:jobId/workplace` | — | `address: string` | `Match` | The workplace's address typed by the user ('' removes it) |
 | `POST /api/matches/:profileId/:jobId/place-report` | — | `PlaceReportInput` | `{ ok: true }` | «Posizione sbagliata?»: stored here with what the card showed, for Stato (a new report of a job with one open adds to it). The right address, if given, is saved as the workplace with the call above. |
-| `GET /api/route` | `profile: string; job: string; day?: TransitDay; start?: string; end?: string; interview?: '1'` | — | `RouteResult` | Bus itineraries home → work and back; the day and times default to the profile's commute. interview=1: to the interview's own address, when it has one |
+| `GET /api/route` | `profile: string; job: string; day?: TransitDay; start?: string; end?: string; interview?: '1'` | — | `RouteResult` | Bus itineraries home → work and back; the day and times default to the profile's commute. interview=1: to the interview's own address, when it has one, with only the lines that run by its day |
 
 ### Impostazioni (routes/settings.ts)
 

@@ -66,5 +66,17 @@ describe('bus itineraries', () => {
     assert.deepEqual(itineraries.map((it) => it.legs.map((l) => l.kind)), [['walk']]);
     assert.equal(note, undefined);
     assert.equal(arriveBy9(net, [45, 9], [45.1, 9.009]).note, 'Nessuna corsa in orario per questo giorno.');
+    assert.match(arriveBy9({ ...net, validTo: '2026-05-31' }, [45, 9], [45.1, 9.009]).note!, /questo giorno\. Gli orari in uso finiscono prima di questo giorno, almeno in parte/);
+  });
+
+  it('for an interview takes only what runs by that very date, and says the timetable may be another', () => {
+    const net = network({ Angolo: [45.0005, 9], Porta: [45.0615, 9] }, [['3', [['Angolo', '08:40'], ['Porta', '08:45']]]]);
+    const ask = { from: { lat: 45, lon: 9, label: 'casa' }, to: { lat: 45.062, lon: 9, label: 'lavoro' }, day: 'weekday-school', time: hm('09:00'), mode: 'arrive', date: '2026-06-03' } as const;
+    net.trips[0]!.validFrom = '2026-06-08';
+    assert.equal(route(net, ask).itineraries.length, 1, 'a usual day: the timetable of next Monday');
+    const { itineraries, note } = route(net, { ...ask, exact: true });
+    assert.equal(itineraries.length, 0);
+    assert.match(note!, /Quel giorno gli orari possono essere diversi da quelli in uso: guarda in Google Maps\.$/);
+    assert.equal(route(net, { ...ask, date: '2026-06-08', exact: true }).itineraries.length, 1);
   });
 });

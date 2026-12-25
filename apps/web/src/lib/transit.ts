@@ -39,9 +39,12 @@ export const onRails = (mode: TransitMode): boolean => mode === 'train' || mode 
 // Kept in capitals: acronyms on the stop signs
 const ACRONYMS = new Set(['MM', 'FS', 'CVA', 'E45', 'PEEP', 'XIV', 'XX', 'BV', 'IP']);
 
-/** "V. XX SETTEMBRE" -> "V. XX Settembre", "FONTIVEGGE (PG)" -> "Fontivegge", "V.XIV SETTEMBRE MM" -> "V. XIV Settembre MM" */
+/**
+ * "V. XX SETTEMBRE" -> "V. XX Settembre", "FONTIVEGGE (PG)" -> "Fontivegge", "V.XIV SETTEMBRE MM" -> "V. XIV Settembre MM";
+ * without the id after a tab, which tells apart two stops of one name
+ */
 export function prettyStop(name: string): string {
-  return name
+  return name.split('\t')[0]!
     .replace(/\s*\(PG\)\s*$/, '')
     .replace(/_/g, ' ')
     .replace(/`/g, "'")

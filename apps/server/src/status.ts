@@ -29,6 +29,7 @@ export async function currentStatus(): Promise<Status> {
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const fits = fitsBySource(weekAgo, SCORE_OK, TRUST_MIN);
   const today = localDay(new Date());
+  const net = loadNetwork();
   const cloud = cloudAiStatus(listProfiles());
   const setup = await aiSetup();
   // 'local' is the name sent when nothing is chosen: no model to show
@@ -52,7 +53,7 @@ export async function currentStatus(): Promise<Status> {
       week: recap(weekAgo, SCORE_OK, TRUST_MIN),
     },
     telegram: { configured: telegramConfigured(), token: Boolean(telegramToken()), ...(buttonsNote() && { buttonsNote: buttonsNote() }) },
-    transit: { available: loadNetwork() !== null },
+    transit: { available: net !== null, ended: net !== null && net.validTo < today },
     sources: sources.map((s) => {
       const row = rows.get(s.id);
       const next = nextRunAt(s, row?.last_run_at);

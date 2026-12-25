@@ -87,6 +87,11 @@ describe('how each subject is going', () => {
     assert.equal(lines(status({ sources: [source(false, 'unused'), source(false)] })).fonti, 'mid: 1 accesa, ma non cerca');
   });
 
+  it('says when the bus timetables have ended', () => {
+    assert.equal(lines(status()).autobus, 'good: Orari pronti');
+    assert.equal(lines(status({ transit: { available: true, ended: true } })).autobus, 'mid: Da aggiornare');
+  });
+
   it('is only told, not coloured, for what is optional', () => {
     const l = lines(status({ telegram: { token: false }, transit: { available: false }, lanUrls: [] }));
     assert.deepEqual([l.telegram, l['ai-internet'], l.aziende, l.autobus, l.telefono],

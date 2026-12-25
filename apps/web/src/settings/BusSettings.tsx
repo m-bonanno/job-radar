@@ -55,7 +55,7 @@ export function BusSettings({ go }: { go: Go }) {
   if (error) return <Words color="var(--bad)">{error}</Words>;
   if (!state) return <Hint>Caricamento…</Hint>;
   const current = currentText(state);
-  const job = jobText(state.job);
+  const job = jobText(state);
 
   const find = () => search.run(async () => {
     const { feeds } = await api.transitCatalog();

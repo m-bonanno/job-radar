@@ -440,18 +440,19 @@ export interface Trip2Work {
 
 /**
  * Itineraries both ways for a day and hours; null when the timetable isn't imported. `outboundOnly`: to work only,
- * for the card's minutes (the way back is for «Come arrivare»)
+ * for the card's minutes (the way back is for «Come arrivare»). `on`: that very date (an interview's), instead of a
+ * usual day of that kind: only the lines that run by then
  */
 export function itineraries(
-  profile: Profile, work: Coords, day: TransitDay, start: number, end: number, outboundOnly = false,
+  profile: Profile, work: Coords, day: TransitDay, start: number, end: number, outboundOnly = false, on?: string,
 ): Trip2Work | null {
   const net = loadNetwork();
   const home = homeCoords(profile);
   if (!net || !home) return null;
-  const date = today();
-  const there = route(net, { from: { ...home, label: 'casa' }, to: { ...work, label: 'lavoro' }, day, time: start, mode: 'arrive', date });
+  const when = { day, date: on ?? today(), exact: on !== undefined };
+  const there = route(net, { from: { ...home, label: 'casa' }, to: { ...work, label: 'lavoro' }, ...when, time: start, mode: 'arrive' });
   if (outboundOnly) return { outbound: there.itineraries, back: [], outboundNote: there.note };
-  const back = route(net, { from: { ...work, label: 'lavoro' }, to: { ...home, label: 'casa' }, day, time: end, mode: 'depart', date });
+  const back = route(net, { from: { ...work, label: 'lavoro' }, to: { ...home, label: 'casa' }, ...when, time: end, mode: 'depart' });
   return { outbound: there.itineraries, back: back.itineraries, outboundNote: there.note, backNote: back.note };
 }
 

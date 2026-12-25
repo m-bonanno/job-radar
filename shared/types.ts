@@ -990,8 +990,8 @@ export interface Status {
     /** Why the buttons under the messages don't work now (Italian), if they don't */
     buttonsNote?: string;
   };
-  /** Bus timetables imported (npm run transit:import): "Come arrivare" and the bus times are shown */
-  transit: { available: boolean };
+  /** Bus timetables imported: "Come arrivare" and the bus times are shown; whether they have ended, at least in part */
+  transit: { available: boolean; ended: boolean };
   sources: SourceStatus[];
   /** What isn't working right now; empty when all is well */
   problems: StatusProblem[];
@@ -1199,7 +1199,7 @@ export interface TransitImport {
   /** Bytes of the download in progress, and its size when known */
   received: number;
   size: number | null;
-  /** Why it failed, in Italian */
+  /** Why it failed, in Italian; when done, the companies whose timetable couldn't be downloaded and stays as it was */
   error: string | null;
   /** When it finished (ISO) */
   at: string | null;
@@ -1208,7 +1208,7 @@ export interface TransitImport {
 /** Impostazioni → «Autobus» */
 export interface TransitFeedsState {
   /**
-   * The timetable in use: where it comes from, until when, how many trips, and whether it is the feeds chosen here
+   * The timetable in use: where it comes from, until when all of it is valid, how many trips, and whether it is the feeds chosen here
    * (false: imported by hand with `npm run transit:import`); null: none, so no «Come arrivare»
    */
   current: { sources: string[]; validTo: string; trips: number; byApp: boolean } | null;

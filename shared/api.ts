@@ -156,7 +156,7 @@ export interface ApiRoutes {
   'POST /api/matches/:profileId/:jobId/place-report': { body: PlaceReportInput; reply: { ok: true } };
   /**
    * Bus itineraries home → work and back; the day and times default to the profile's commute. interview=1: to the
-   * interview's own address, when it has one
+   * interview's own address, when it has one, with only the lines that run by its day
    */
   'GET /api/route': {
     query: { profile: string; job: string; day?: TransitDay; start?: string; end?: string; interview?: '1' };
