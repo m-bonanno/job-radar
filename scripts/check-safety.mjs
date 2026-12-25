@@ -10,8 +10,9 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
 
 /** Paths that never belong in the repository */
 const FORBIDDEN_PATHS = [
@@ -129,9 +130,9 @@ function main() {
   const staged = process.argv.includes('--staged');
   const root = git('rev-parse', '--show-toplevel').trim();
   process.chdir(root);
-  const paths = staged
-    ? git('diff', '--cached', '--name-only', '--diff-filter=ACMR').split('\n').filter(Boolean)
-    : git('ls-files').split('\n').filter(Boolean);
+  // -z: every name as it is, accents too
+  const paths = (staged ? git('diff', '--cached', '-z', '--name-only', '--diff-filter=ACMR') : git('ls-files', '-z'))
+    .split('\0').filter(Boolean);
   // This script and its test describe the patterns: they are not secrets
   const files = paths
     .filter((p) => p !== 'scripts/check-safety.mjs' && !p.endsWith('safety.test.ts'))
@@ -146,4 +147,4 @@ function main() {
   console.log(`✓ Safety check: ${files.length} files, no private data or keys`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

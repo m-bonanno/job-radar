@@ -382,7 +382,7 @@ Keep server and web in sync through these files: don't duplicate thresholds or l
   (`.scroller`, shell.css), so the header and its buttons reach the window's edge and the scroll bar starts under them;
   `scrollByKeys` (`lib/desktopWindow.ts`) gives that box the keys of a page pressed on nothing or on the header. The one capability, added at run time for the server's
   exact address and the app's window (`window_capability`), allows only the window commands the header uses
-  (`WINDOW_PERMISSIONS`: dragging, minimising, maximising or restoring, closing, zooming) and showing the computer's
+  (`WINDOW_PERMISSIONS`: dragging, minimising, maximising or restoring, closing, zooming), printing and showing the computer's
   notifications (#262: the notification plugin's script makes the page's `Notification` the system's, used by «Notifiche
   sul computer» in the bell), so the page can call nothing else of the shell. Closing the window hides it (on a Mac the Dock
   icon goes too); the first close says so first, in a message over the window (`close_window`, once: a
