@@ -102,6 +102,21 @@ describe('a page read in its own process', () => {
     assert.equal((await readPage('posting', LONG)).split('\n').length, 40_000);
   });
 
+  it('tells the log, and only the log, why it could not start', async (t) => {
+    const { mock } = t.mock.method(console, 'log', () => undefined);
+    const logged = () => String(mock.calls.at(-1)?.arguments.at(-1));
+    await assert.rejects(readPage('posting', '<p>Segretario/a</p>', { mb: NaN }), /^Error: page reader stopped \(9\)$/);
+    assert.match(logged(), /^Error: illegal value for flag --max-old-space-size=NaN of type \w+$/);
+    // With no line that begins with «Error», all it printed: here a shell in Node's place, which doesn't know its options
+    const node = process.execPath;
+    t.after(() => {
+      process.execPath = node;
+    });
+    process.execPath = '/bin/sh';
+    await assert.rejects(readPage('posting', '<p>Segretario/a</p>'), /^Error: page reader stopped \(\d+\)$/);
+    assert.match(logged(), /option/);
+  });
+
   it('is not even started for what cannot be sent to it', async () => {
     await assert.rejects(readPage('posting', 1n as unknown as string, { ms: 50 }), TypeError);
     // Started all the same, it would be stopped now, with nobody left to hear it
@@ -128,10 +143,16 @@ describe("LinkedIn's pages", () => {
     });
   });
 
-  it("give a posting's description, then its criteria", () => {
-    assert.deepEqual(parsePosting(`<div class="show-more-less-html__markup">Agenda e telefono.</div>
+  it("give a posting's description, then its criteria, which stay when a long description is cut", () => {
+    const page = (description: string) => `<div class="show-more-less-html__markup">${description}</div>
       <ul><li class="description__job-criteria-item"><h3 class="description__job-criteria-subheader"> Tipo </h3>
-      <span class="description__job-criteria-text"> Part-time </span></li></ul>`), { text: 'Agenda e telefono.\n\nTipo: Part-time', blocked: false });
+      <span class="description__job-criteria-text"> Part-time </span></li></ul>`;
+    assert.deepEqual(parsePosting(page('Agenda e telefono.')), { text: 'Agenda e telefono.\n\nTipo: Part-time', blocked: false });
+    const { text } = parsePosting(page('x'.repeat(30_000)));
+    assert.equal(text?.length, 20_000);
+    assert.match(text!, /^x+…\n\nTipo: Part-time$/);
+    // One that just fits is whole
+    assert.equal(parsePosting(page('x'.repeat(19_983))).text, `${'x'.repeat(19_983)}\n\nTipo: Part-time`);
   });
 
   it('are told apart from a login wall', () => {

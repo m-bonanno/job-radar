@@ -297,6 +297,30 @@ describe('updating an old database', () => {
     assert.deepEqual(readdirSync(resolve(privateDir, 'profiles')), []);
   });
 
+  it('moves the home of such a file too, from the middle of its province to the town, and nothing of the others', async () => {
+    const { importProfileFiles } = await import('../src/profileImport.ts');
+    const { listProfiles } = await import('../src/profiles.ts');
+    const example = JSON.parse(readFileSync(new URL('../../../examples/profile.example.json', import.meta.url), 'utf8')) as object;
+    const middle = { lat: 45.7795805, lon: 10.425873 };
+    const homes = {
+      town: { address: 'Brescia', ...middle, found: 'Brescia, Lombardia' },
+      street: { address: 'Via Roma 3, Casto', ...middle, found: '3, Via Roma, Casto, Brescia, Lombardia, 25070' },
+    };
+    for (const [id, home] of Object.entries(homes)) {
+      writeFileSync(resolve(process.env.PRIVATE_DIR!, 'profiles', `${id}.json`), JSON.stringify({ ...example, id, name: id, home }));
+    }
+    // Here before it: a home written «Provincia di Brescia», and an employer already looked up
+    db.db.prepare(`INSERT INTO profiles (id, data, created_at, updated_at) VALUES ('other', ?, '', '')`).run(JSON.stringify({ home: { ...homes.town, address: 'Provincia di Brescia' } }));
+    db.db.exec(`INSERT INTO companies (key, found, checked_at, lookup_v) VALUES ('bar prova|brescia', 0, '2026-12-25', 5)`);
+    const others = () => db.db.prepare(`SELECT data FROM profiles WHERE id = 'other' UNION ALL SELECT lookup_v FROM companies WHERE key = 'bar prova|brescia'`).all();
+    const before = others();
+    assert.equal(await importProfileFiles(), 2);
+    assert.deepEqual(others(), before);
+    assert.deepEqual(Object.fromEntries(listProfiles().filter((p) => p.name in homes).map((p) => [p.name, p.home])), {
+      ...homes, town: { ...homes.town, lat: 45.54, lon: 10.22 },
+    });
+  });
+
   it('copies it first, untouched, named after the version that left it', () => {
     const copy = copies().find((f) => f.startsWith('job-radar-v0.20.0-before-'));
     assert.ok(copy, `no copy before the upgrade in ${copies().join(', ')}`);

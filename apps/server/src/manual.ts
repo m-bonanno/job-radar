@@ -9,6 +9,7 @@ import { readPage } from './pages.ts';
 import { wakeScorer } from './pipeline.ts';
 import { askJson } from './scorer.ts';
 import type { PageJob } from './sources/page.ts';
+import { clip } from './text.ts';
 import type { Profile, RawJob } from './types.ts';
 import { distancesFor, neverRead } from './workplace.ts';
 
@@ -20,7 +21,6 @@ import { distancesFor, neverRead } from './workplace.ts';
 // posting from its link only, with the page's own data as they are: pasted text needs an AI.
 
 const USER_AGENT = `job-radar/${VERSION} (+https://github.com/m-bonanno/job-radar; link added by the user)`;
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 export interface ManualResult {
   match: MatchView;

@@ -6,13 +6,12 @@ import { siteAddresses } from './site.ts';
 import { offerState, parseListing, parseOffer } from './sources/cliclavoro-map.ts';
 import { parsePosting, parseSearch } from './sources/linkedin-map.ts';
 import { readJobPage } from './sources/page.ts';
-import { fewMarks } from './text.ts';
+import { clip, fewMarks } from './text.ts';
 
 // pages.ts's reader, in a process of its own: a page and what is wanted from it come in, plain data goes out, and
 // pages.ts stops it when it takes too long or too much memory, so the server goes on answering. It has no database and
 // no settings: never import config.ts or db.ts here, nor a module that does.
 
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
 /** What an employer's home page says of it (about.ts) */
 function site(html: string): Omit<NonNullable<CompanyInfo['site']>, 'url'> {

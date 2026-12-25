@@ -3,13 +3,13 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import type { ServerResponse } from 'node:http';
-import { before, describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import type { Profile } from '../src/types.ts';
 
 // The database and the profiles on a scratch folder: never the real ones
 process.env.DATA_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
 process.env.PRIVATE_DIR = mkdtempSync(resolve(tmpdir(), 'job-radar-test-'));
-const { EACH_MAX, expiredTrips, lookupJobTown, needsLookup, placesFor, recomputeDistances, resolveWorkplace, sitePending, storedDistance, tellChanged, updateBusMinutes } = await import('../src/workplace.ts');
+const { EACH_MAX, expiredTrips, geocodeWork, lookupJobTown, needsLookup, placesFor, recomputeDistances, resolveWorkplace, sitePending, storedDistance, tellChanged, updateBusMinutes } = await import('../src/workplace.ts');
 const { nearKey } = await import('../src/areas.ts');
 const { addClient } = await import('../src/events.ts');
 const { branchSearchable, LOOKUP_VERSION, pickBranch, pickInTown } = await import('../src/company.ts');
@@ -17,9 +17,9 @@ const db = await import('../src/db.ts');
 const { siteTriedLately } = await import('../src/company.ts');
 
 const row = (r: Partial<Parameters<typeof needsLookup>[0]> = {}) => ({
-  title: 'Segretario/a', location: 'Rho (MI)', company: 'Rossi srl', company_key: 'rossi|rho', work_lat: null,
-  posting_checked_at: '2026-12-01T10:00:00Z', company_checked_at: null, company_lookup_v: null, place_name: null, branch_checked_at: null,
-  branch_lookup_v: null, company_found: null, site_url: null, site_addresses: null, company_site_checked: null, ...r,
+  title: 'Segretario/a', location: 'Rho (MI)', company: 'Rossi srl', company_key: 'rossi srl|rho', score: 80, work_lat: null,
+  posting_checked_at: '2026-12-01T10:00:00Z', posting_lat: null, company_lat: null, company_checked_at: null, company_lookup_v: null, place_name: null, branch_checked_at: null,
+  branch_lookup_v: null, company_found: null, site_url: null, site_addresses: null, company_site_checked: null, company_site_lat: null, ...r,
 });
 
 describe('the background workplace loop', () => {
@@ -44,6 +44,29 @@ describe('the background workplace loop', () => {
     assert.equal(needsLookup(row({ ...named, branch_checked_at: '2026-12-01T10:00:00Z', branch_lookup_v: LOOKUP_VERSION })), false);
     // A name made only of a kind of business: no branch to look for
     assert.equal(needsLookup(row({ ...named, company: 'Pizzeria Italia' })), false);
+  });
+
+  it('has nothing left once its employer, or the address it writes, places it', () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const checked = { company_checked_at: daysAgo(29), company_lookup_v: LOOKUP_VERSION, place_name: 'Santa Giulia' };
+    assert.equal(needsLookup(row({ ...checked, company_lat: 45.5, posting_checked_at: null })), false);
+    assert.equal(needsLookup(row({ ...checked, posting_lat: 45.5 })), false);
+    // The employer counts more than the address, so it is looked up all the same
+    assert.equal(needsLookup(row({ posting_lat: 45.5 })), true);
+    assert.equal(needsLookup(row({ ...checked, company_lookup_v: LOOKUP_VERSION - 1, company_lat: 45.5 })), true);
+    // The office an older release found for a staffing agency places nothing
+    assert.equal(needsLookup(row({ ...checked, company: 'Adecco Italia', company_lat: 45.5, posting_checked_at: null })), true);
+    // The employer may have moved
+    assert.equal(needsLookup(row({ ...checked, company_checked_at: daysAgo(31), company_lat: 45.5 })), true);
+  });
+
+  it('looks for no branch once the website places the employer, nor for a posting published for another', () => {
+    const named = { company_checked_at: '2026-12-01T10:00:00Z', company_lookup_v: LOOKUP_VERSION, company_found: 0, place_name: 'Santa Giulia' };
+    assert.equal(needsLookup(row(named)), true);
+    assert.equal(needsLookup(row({ ...named, company_site_lat: 45.5 })), false);
+    // A chain's website names its head office
+    assert.equal(needsLookup(row({ ...named, company_site_lat: 45.5, company_found: 1 })), true);
+    assert.equal(needsLookup(row({ ...named, company: 'Portale Impieghi' })), false);
   });
 
   it('never waits for an employer without a name, or a staffing agency, to be on the map', () => {
@@ -269,6 +292,57 @@ describe("the workplace at the address on the employer's website (#110)", () => 
     db.setCompanySite('studio site-3|rho', '["Via Nessuna 1, 20017 Rho"]', 'Via Nessuna 1, 20017 Rho', null);
     const r = db.getWorkplaceRow(id, 'site')!;
     assert.deepEqual([r.company_site_address, r.company_site_lat, r.company_site_checked], [null, null, '["Via Nessuna 1, 20017 Rho"]']);
+  });
+});
+
+describe('an address written in a posting or on a website, for a job that names only its province', () => {
+  // Invented: the middle of the province of Borgonuovo, and Altroborgo in it, 80 km south
+  const middle = { lat: 46, lon: 9 };
+  const south = { lat: 46 - 80 / 111.2, lon: 9 };
+  let at = south;
+  let address: Record<string, string> = {};
+  const [realFetch, realTimeout] = [globalThis.fetch, globalThis.setTimeout];
+  before(() => {
+    // The parts of the address only when they are asked for, as the map does
+    globalThis.fetch = (async (url: string) => Response.json([
+      { lat: String(at.lat), lon: '9', display_name: '', ...(url.includes('addressdetails=1') && { address }) },
+    ])) as unknown as typeof fetch;
+    // Lookups wait for their turn, a second apart (geo.ts): not in here
+    globalThis.setTimeout = ((fn: () => void) => realTimeout(fn, 1)) as typeof setTimeout;
+  });
+  after(() => {
+    globalThis.fetch = realFetch;
+    globalThis.setTimeout = realTimeout;
+  });
+  const placed = (written: string, location: string) => geocodeWork(written, { location }, middle, 'user');
+
+  it('is taken anywhere there, in the town or the postcode it writes', async () => {
+    address = { town: 'Altroborgo', postcode: '25010', county: 'Borgonuovo e Valli' };
+    assert.deepEqual(await placed('Via Verdi 3, Altroborgo', 'Provincia di Borgonuovo, Lombardia'), south);
+    assert.deepEqual(await placed('Via Verdi 3, 25010', "Provincia dell'Alto Borgonuovo"), south);
+    // A street of the same name somewhere else in the province
+    assert.equal(await placed('Via Verdi 3, 20017 Rho', 'Provincia di Borgonuovo, Lombardia'), null);
+    assert.equal(await placed('Via Verdi 3', 'Provincia di Borgonuovo, Lombardia'), null);
+    // A job in the chief town itself is there
+    assert.equal(await placed('Via Verdi 3, Altroborgo', 'Borgonuovo, Lombardia'), null);
+  });
+
+  it('is not taken that far in another province, whatever the map calls it', async () => {
+    const [here, there] = ['Provincia di Borgonuovo, Lombardia', "Provincia di Aosta, Valle d'Aosta"];
+    address = { town: 'Altroborgo', county: 'Reggio Emilia', state: 'Emilia-Romagna' };
+    assert.equal(await placed('Via Verdi 3, Altroborgo', here), null);
+    address = { town: 'Altroborgo', county: 'Pesaro e Urbino', state: 'Marche' };
+    assert.equal(await placed('Via Verdi 3, Altroborgo', 'Provincia di Monza e della Brianza'), null);
+    address = { town: 'Altroborgo', province: 'Massa-Carrara', state: 'Toscana' };
+    assert.equal(await placed('Via Verdi 3, Altroborgo', here), null);
+    assert.deepEqual(await placed('Via Verdi 3, Altroborgo', 'Provincia di Massa-Carrara, Toscana'), south);
+    // Aosta has none: only its region
+    address = { village: 'Altroborgo', state: "Valle d'Aosta / Vallée d'Aoste" };
+    assert.equal(await placed('Via Verdi 3, Altroborgo', here), null);
+    assert.deepEqual(await placed('Via Verdi 3, Altroborgo', there), south);
+    // Another town of that name, 200 km away
+    at = { lat: 46 - 200 / 111.2, lon: 9 };
+    assert.equal(await placed('Via Verdi 3, Altroborgo', there), null);
   });
 });
 

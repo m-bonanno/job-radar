@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { companyCore, dedupKey, mayHaveStreet, mentionsPlace, namedPlace, normalize, textKey, titleCore, townOf } from '../src/text.ts';
+import { companyCore, dedupKey, mayHaveStreet, mentionsPlace, namedPlace, normalize, textKey, titleCore, townOf, withFields } from '../src/text.ts';
+
+describe('withFields', () => {
+  it('leaves the first half of the text to the description, however long the fields', () => {
+    assert.equal(withFields('x'.repeat(6000), 'y'.repeat(25_000)), `${'x'.repeat(6000)}\n\n${'y'.repeat(25_000)}`);
+    assert.equal(withFields('x'.repeat(15_000), 'y'.repeat(25_000)), `${'x'.repeat(10_000)}…\n\n${'y'.repeat(25_000)}`);
+    assert.equal(withFields('', ''), undefined);
+  });
+});
 
 describe('mayHaveStreet', () => {
   const may = (s: string) => mayHaveStreet(normalize(s));

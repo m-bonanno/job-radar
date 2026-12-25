@@ -1,7 +1,8 @@
 // CI check of the Windows installer (desktop.yml, on GitHub's Windows machine): what a person does, since the project's
 // own computers have no Windows. The release people have now is installed and opened; the new installer runs over it
 // while it is open; the new app opens its window on the page, quits, and is uninstalled, leaving the person's data.
-// No sources, no maps, no AI model: nothing is searched. A picture of the open window goes to OUT, to look at.
+// No sources, no maps, no AI model: nothing is searched, and the one posting added is the project's own page. A picture
+// of the open window goes to OUT, to look at.
 //   node scripts/try-windows.ts OLD_INSTALLER NEW_INSTALLER OUT
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -100,6 +101,11 @@ const seen = `fetch('/api/profiles').then((r) => r.json()).then((p) => [document
 check('on Windows, with the profile made before', await inWindow(seen) === 'windows Nicolò');
 await sleep(2000);
 picture();
+// A posting added by its link: its page is read by a program of its own, which the server must be able to start here too
+const added = `fetch('/api/profiles').then((r) => r.json()).then(([p]) => fetch('/api/profiles/' + p.id + '/jobs', { method: 'POST',
+  headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: 'https://m-bonanno.github.io/job-radar/' }) }))
+  .then((r) => r.json()).then((answer) => answer.match?.title ?? answer.error)`;
+const title = String(await inWindow(added));
 // The app's own AI (#370): its program finds its libraries, and the page proposes a model for it
 check('its AI can run', spawnSync(join(DIR, 'server', 'ai', 'job-radar-ai.exe'), ['--version'], { stdio: 'inherit', timeout: 60_000 }).status === 0);
 const own = `fetch('/api/models').then((r) => r.json()).then((s) => [s.server, s.off, s.ownAi, s.models.find((m) => m.recommended)?.id].join(' '))`;
@@ -110,3 +116,5 @@ check('it quits, its server too', await until(20, () => !processes()));
 execFileSync(join(DIR, 'uninstall.exe'), ['/S'], { timeout: 60_000 });
 check('uninstalled, nothing left in its folder', await until(40, () => !existsSync(DIR)));
 check("the person's data stay", existsSync(join(HOME, 'data', 'job-radar.db')));
+// Last, for the page may be down: the other checks are made by then
+check(`a web page was read: ${title}`, title.startsWith('Job Radar'));

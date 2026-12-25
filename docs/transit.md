@@ -89,14 +89,15 @@ first (`unscoredWorkplaces`), at the same pace. «Più vicini prima» sorts by d
    in Todi, in the province of Perugia, which is not the workplace (#232). Offices named like the employer over 1 km
    apart («Gabetti Todi», «Gabetti Perugia Centro») are a network: no one place, so «circa … fino al centro»
    (`pickInTown` in `company.ts`). Changing this bumps `LOOKUP_VERSION`, so stored lookups are done again in the
-   background;
+   background, after those of the postings never looked up;
 3. **posting**: an address written in the posting (its text, and the original page unless it is LinkedIn), picked
    by the LLM but kept only when it appears word for word in the text;
 4. **site**: the address the employer's own website writes, for an employer the map doesn't know (#110). Its home
    page, read once already for «Azienda», is searched for a street address with house number, postcode and town
    (`siteAddresses` in `site.ts`, no AI: copied as written, the footer included), an operating site or shop before
    the legal seat. The first the map places within 25 km of the job's town is kept on the employer
-   (`companies.site_*`), and the map is asked again only when the website says otherwise (`site_checked`). Not for a
+   (`companies.site_*`), and the map is asked again only when the website says otherwise (`site_checked`). For a job
+   that names only its province, as with an address in the posting, it can be anywhere there, in the town it writes. Not for a
    chain the map knows (its site names the head office) nor a staffing agency. A website read before addresses were
    looked for is read again once for them;
 5. **branch**: the employer's shop on OpenStreetMap nearest the district or village of the area the posting names
@@ -118,7 +119,8 @@ and the job's own URL go out; the home position never does ([Privacy](privacy.md
 The workplace loop (`startWorkplaces`) looks up one match every 20 s when the AI is not busy; background map
 lookups go at most one every 15 s (`geo.ts`). For a profile with no AI at all (`withoutAi`, #230) the posting's
 address (3.) isn't asked for, since only the AI reads it: `posting_checked_at` stays unset, and a lookup made
-without an AI doesn't count as tried once the profile has one, so an AI installed or chosen later still reads it. The
+without an AI doesn't count as tried once the profile has one, so an AI installed or chosen later still reads it. Nor,
+in this loop, for a profile with only an AI on the internet: its pages are opened just to complete an excerpt. The
 rest is the same: the employer on the map (checked once when no score did it yet: scoring is what gives the posting
 its `company_key` otherwise), the address on its website, the branch near the place the posting names, the town's centre. Every profile's scored
 matches come first, then those unscored postings: they can be hundreds, each looked up once, and never hold up the

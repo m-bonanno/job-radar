@@ -14,6 +14,7 @@ after(() => {
 });
 
 const { needsLookup, workplaceStep } = await import('../src/workplace.ts');
+const { LOOKUP_VERSION } = await import('../src/company.ts');
 const { listProfiles, saveProfile, validateProfile } = await import('../src/profiles.ts');
 const db = await import('../src/db.ts');
 const { aiSetup } = await import('../src/models.ts');
@@ -120,14 +121,16 @@ describe('the background loop for a profile with no AI', () => {
 
   it("never waits for the AI to read the posting's address, and checks a named employer once", () => {
     const row = {
-      title: 'Segretario/a', location: 'Borgonuovo', company: 'Studio Prova', company_key: 'studio prova|borgonuovo', work_lat: null,
-      posting_checked_at: null, company_checked_at: '2026-12-01T10:00:00Z', company_lookup_v: 99, place_name: null,
-      branch_checked_at: null, branch_lookup_v: null, company_found: 0, site_url: null, site_addresses: null, company_site_checked: null,
+      title: 'Segretario/a', location: 'Borgonuovo', company: 'Studio Prova', company_key: 'studio prova|borgonuovo', score: null, work_lat: null,
+      posting_checked_at: null, posting_lat: null, company_lat: null, company_checked_at: '2026-12-01T10:00:00Z', company_lookup_v: 99, place_name: null,
+      branch_checked_at: null, branch_lookup_v: null, company_found: 0, site_url: null, site_addresses: null, company_site_checked: null, company_site_lat: null,
     };
     assert.equal(needsLookup(row), true, 'with an AI: the address in the posting');
     assert.equal(needsLookup(row, false), false);
     // Never checked: scoring is what checks the employer otherwise
     assert.equal(needsLookup({ ...row, company_key: null, company_checked_at: null }, false), true);
+    // Scored, and still without a key: published for a business it doesn't name
+    assert.equal(needsLookup({ ...row, company_key: null, company_checked_at: null, score: 80 }, false), false);
     assert.equal(needsLookup({ ...row, company: null, company_key: null, company_checked_at: null }, false), false);
   });
 
@@ -143,6 +146,34 @@ describe('the background loop for a profile with no AI', () => {
     scored(job, 'poi-ai');
     await workplaceStep([profileOf('poi-ai')]);
     assert.notEqual(db.getWorkplaceRow(job, 'poi-ai')!.posting_checked_at, null);
+  });
+
+  it('with only an AI on the internet, never waits for a whole text, which no AI here reads', async () => {
+    profile('solo-internet');
+    db.saveProfileAi('solo-internet', 'anthropic', 'claude-haiku-5-5', 'household');
+    const company = (name: string, version: number) => {
+      const key = `${db.normalize(name)}|borgonuovo`;
+      db.saveCompany({ key, found: 0, osm_name: null, osm_type: null, address: null, lat: null, lon: null }, version);
+      return key;
+    };
+    const { row: whole } = db.upsertJob({
+      source: 'adzuna', sourceId: 'whole-1', title: 'Segretario/a', location: 'Borgonuovo', url: '', company: 'Ditta Vista',
+      description: 'Segretario/a in Via Prova 5, Borgonuovo.', fullText: true,
+    });
+    db.createMatch(whole.id, 'solo-internet', 'segretario', null);
+    db.setJobCompanyKey(whole.id, company('Ditta Vista', LOOKUP_VERSION));
+    const marked = posting('whole-2', 'solo-internet', 'Ditta Da Rivedere');
+    db.setJobCompanyKey(marked, company('Ditta Da Rivedere', 0));
+    db.setPostingAddress(marked, null, null);
+    scored(whole.id, 'solo-internet');
+    scored(marked, 'solo-internet');
+
+    await workplaceStep([profileOf('solo-internet')]);
+    // The employer an update has marked is looked up at the first pass
+    assert.notEqual(db.getWorkplaceRow(marked, 'solo-internet')!.bus_minutes, null);
+    // The other has its bus time from what is stored, and its address is still to read for an AI installed later
+    assert.notEqual(db.getWorkplaceRow(whole.id, 'solo-internet')!.bus_minutes, null);
+    assert.equal(db.getWorkplaceRow(whole.id, 'solo-internet')!.posting_checked_at, null);
   });
 
   it('places the scored postings of the other profiles first, however many a profile with no AI has', async () => {
@@ -164,5 +195,45 @@ describe('the background loop for a profile with no AI', () => {
     // Then theirs, one a pass
     await workplaceStep([profileOf('molti'), profileOf('valutati')]);
     assert.equal(many.filter((id) => db.getWorkplaceRow(id, 'molti')!.company_key !== null).length, 1);
+  });
+
+  it('looks up again the employers an update has marked, or looked up long ago, after the postings never read, of any profile', async () => {
+    profile('altri');
+    db.saveProfileAi('altri', 'anthropic', 'claude-haiku-5-5', 'household');
+    /** A posting, scored but for «molti»; `marked`: its employer was looked up before, the older way (placed on the map, or not) */
+    const waiting = (id: string, profileId: string, company: string, marked?: { lat: number; lon: number } | null) => {
+      const job = posting(id, profileId, company);
+      const key = `${db.normalize(company)}|borgonuovo`;
+      if (marked !== undefined) {
+        db.saveCompany({ key, found: marked ? 1 : 0, osm_name: null, osm_type: null, address: null, lat: marked?.lat ?? null, lon: marked?.lon ?? null }, 0);
+      }
+      db.setJobCompanyKey(job, key);
+      if (profileId !== 'molti') scored(job, profileId);
+      return job;
+    };
+    const again = [waiting('again-1', 'valutati', 'Ditta Segnata', null), waiting('again-2', 'valutati', 'Ditta Sulla Mappa', BORGONUOVO)];
+    db.setPostingAddress(again[0]!, null, null);
+    // Not marked, but looked up long ago
+    db.db.exec(`UPDATE companies SET lookup_v = 99, checked_at = '2026-01-01' WHERE key = 'ditta sulla mappa|borgonuovo'`);
+    const first = [
+      waiting('first-1', 'altri', 'Ditta Segnata', null), waiting('first-2', 'altri', 'Ditta Mai Vista'),
+      // An older release kept the agency's office, which is no workplace
+      waiting('first-3', 'altri', 'Adecco Italia', BORGONUOVO),
+    ];
+    waiting('again-3', 'molti', 'Ditta Segnata Ieri', null);
+    // Those of a profile with an AI have their bus time once looked up
+    const done = (ids: string[], profileId: string) => ids.filter((id) => db.getWorkplaceRow(id, profileId)!.bus_minutes !== null).length;
+    const passes: number[][] = [];
+    for (let i = 0; i < 5; i++) {
+      await workplaceStep([profileOf('molti'), profileOf('valutati'), profileOf('altri')]);
+      passes.push([done(first, 'altri'), done(again, 'valutati')]);
+    }
+    // One a pass, and still before the unscored postings of a profile with no AI
+    assert.deepEqual(passes, [[1, 0], [2, 0], [3, 0], [3, 1], [3, 2]]);
+    // Among those too the marked one waits, though the newest comes first
+    const seen = () => db.unscoredWorkplaces('molti').filter((r) => r.company_key !== null).length;
+    const before = seen();
+    await workplaceStep([profileOf('molti')]);
+    assert.equal(seen(), before + 1);
   });
 });

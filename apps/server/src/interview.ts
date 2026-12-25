@@ -8,13 +8,13 @@ import type { InterviewNews, JobRow, StoredInterview } from './db.ts';
 import { esc, link } from './messages.ts';
 import { cvText, listProfiles } from './profiles.ts';
 import { askJson } from './scorer.ts';
+import { clip } from './text.ts';
 import type { Profile } from './types.ts';
 
 // «Preparati al colloquio» (#268): the questions an interviewer will likely ask and how to answer them from the CV,
 // written by the profile's AI (the CV goes only there, as for the cover letter), and the whole page as a Telegram
 // message for the person's own chat. And the reminders of an interview (#377; when they are due: applications.ts).
 
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 function system(firstName: string): string {
   return `You help one candidate prepare a job interview in Italy, from their CV and the job posting. Write in Italian.

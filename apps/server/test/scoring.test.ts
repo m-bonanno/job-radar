@@ -162,8 +162,8 @@ describe('one match through the scorer (processMatch)', () => {
       judge: async (job) => ({ ...score, reasons: [String(job.description?.length)] }),
     });
     assert.equal(await processMatch(m, deps), 'done');
-    assert.equal(getMatch(m.job.id, 'p')?.reasons[0], '20000');
-    assert.equal(pending(m.job.id).job.description?.length, 20_000);
+    assert.equal(getMatch(m.job.id, 'p')?.reasons[0], '20001');
+    assert.equal(pending(m.job.id).job.description, `${'x'.repeat(20_000)}…`);
   });
 
   it('puts a job back until its paused source can give the description, instead of judging the title', async () => {

@@ -3,12 +3,12 @@ import type { CoverLetter, JobFacts, LetterStyle } from '../../../shared/types.t
 import { getCompanyInfo, type JobRow } from './db.ts';
 import { cvText } from './profiles.ts';
 import { askJson } from './scorer.ts';
+import { clip } from './text.ts';
 import type { Profile } from './types.ts';
 
 // Cover letters written by the local LLM from the CV and the posting. The CV never leaves this
 // machine. Facts come from the CV only: the model is told not to invent experience or titles.
 
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 const WORDS: Record<LetterStyle['length'], { email: string; message: string }> = {
   short: { email: '90-130', message: '40-60' },

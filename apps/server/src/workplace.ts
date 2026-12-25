@@ -3,24 +3,25 @@ import { fullTextFrom } from './fulltext.ts';
 import { wakeScorer } from './pipeline.ts';
 import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts';
 import { nearKey, placesAround, placesNear } from './areas.ts';
-import { branchSearchable, checkCompany, findBranch, LOOKUP_VERSION } from './company.ts';
+import { branchSearchable, checkCompany, findBranch, LOOKUP_VERSION, lookupDue } from './company.ts';
 import {
   getCompanyInfo, getJob, getMatch, getPlace, getWorkplaceRow, matchesForDistance, normalize, setBusMinutes, setCompanySite, setDistance,
   setFullText, setInterviewPoint, setJobPlace, setPostingAddress, storedInterview, unscoredWorkplaces, workplaceCandidates, type WorkplaceRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import {
-  coordsOf, haversineKm, homeCoords, jobDistance, locateHome, nominatim, osmEnabled, placeCoords, type Coords, type Distance, type MapPriority,
+  coordsOf, haversineKm, homeCoords, jobDistance, locateHome, nominatim, osmEnabled, placeCoords, PROVINCE, type Coords, type Distance,
+  type MapPriority,
 } from './geo.ts';
 import { log } from './log.ts';
 import { aiSetup } from './models.ts';
-import { askJson, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
+import { askJson, isExcerpt, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
 import { readCapped, RefusedHostError, safeFetch } from './net.ts';
 import { readPage } from './pages.ts';
 import { COMMON_PLACE_WORDS, mayHaveStreet, mentionsPlace, namedPlace, STREET, townOf, type PlacePoint } from './text.ts';
-import { listProfiles, saveProfile } from './profiles.ts';
+import { getProfile, listProfiles, saveProfile } from './profiles.ts';
 import { localDay } from './time.ts';
 import { route } from './transit/router.ts';
 import { loadNetwork, type Network } from './transit/timetable.ts';
@@ -120,24 +121,38 @@ async function postingAddress(row: WorkplaceRow): Promise<string | null> {
   return address;
 }
 
-/** Geocode a workplace address: as written, then with the job's town; must be near the job's area */
-async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>, near: Coords | null, priority: MapPriority = 'background'): Promise<Coords | null> {
-  const town = (row.location ?? '').split(/[,(]/)[0]!.trim();
-  const queries = [address];
-  if (town && !mentionsPlace(address, town)) queries.push(`${address}, ${town}`);
-  for (const q of queries) {
-    const c = coordsOf((await nominatim(q, 1, undefined, priority))[0]);
-    if (c && (!near || haversineKm(c, near) <= 25)) return c;
-  }
-  return null;
-}
-
 /**
  * What the map calls the parts of an address: those that say the town, and those inside one. Never the province, which
  * has the name of its chief town: «Via Roma 12, Viterbo» finds every village around it whose number 12 is on the map
  */
 const TOWN_PARTS = ['postcode', 'city', 'town', 'village'];
 const DISTRICT_PARTS = ['hamlet', 'suburb', 'quarter', 'neighbourhood'];
+
+/** How far the place a job names may be from its workplace, km; and the middle of a province from its towns (Livorno: 85) */
+const NEAR_KM = 25;
+const PROVINCE_KM = 90;
+
+/**
+ * Geocode a workplace address: as written, then with the job's town; must be near the job's area. For a job that names
+ * only its province (`near`: the middle), anywhere in it, if the map puts the address in the town or postcode it writes
+ */
+export async function geocodeWork(address: string, row: Pick<WorkplaceRow, 'location'>, near: Coords | null, priority: MapPriority = 'background'): Promise<Coords | null> {
+  const town = (row.location ?? '').split(/[,(]/)[0]!.trim();
+  const wide = PROVINCE.test(town);
+  const queries = [address];
+  if (town && !mentionsPlace(address, town)) queries.push(`${address}, ${town}`);
+  for (const q of queries) {
+    const hit = (await nominatim(q, 1, undefined, priority, wide))[0];
+    const c = coordsOf(hit);
+    // The province by one of its words, for «Provincia di Monza» is «Monza e Brianza» on the map, which has a few under
+    // «province» (Massa-Carrara) and Aosta's only as its region
+    const { state, province = state, county = province, ...parts } = hit?.address ?? {};
+    const inProvince = wide && TOWN_PARTS.some((part) => mentionsPlace(address, parts[part] ?? ''))
+      && normalize(county).split(' ').some((word) => word.length > 3 && mentionsPlace(town, word));
+    if (c && (!near || haversineKm(c, near) <= (inProvince ? PROVINCE_KM : NEAR_KM))) return c;
+  }
+  return null;
+}
 
 /** Words of a town's name that people leave out: «Reggio Calabria», «Ostia» */
 const LITTLE_WORDS = /^(\w\w?|(de|ne|su|a)l(l[aeo]?)?|dei|degli|lido)$/;
@@ -183,14 +198,14 @@ const TYPED_STREET = /\b(via|v\.|viale|v\.le|corso|c\.so|piazza(le)?|p\.(zz?a|le
  */
 export async function geocodeManual(written: string, row: Pick<WorkplaceRow, 'location'>, profile: Profile): Promise<Coords | null> {
   const typed = written.replace(INDOORS, '');
-  const town = (row.location ?? '').split(/[,(·]/)[0]!.trim().replace(/^provincia di /i, '');
+  const town = (row.location ?? '').split(/[,(·]/)[0]!.trim().replace(PROVINCE, '');
   const near = row.location ? await placeCoordsMaybe(row.location, profile, 'user') : null;
   /** The map's answers. Forty, the most it gives: of the Via Verdi of a province, the one in its chief town may be the eleventh */
   const ask = async (question: string) => (await nominatim(question, 40, undefined, 'user', true)).flatMap((hit) => {
     const at = coordsOf(hit);
     if (!at) return [];
     const km = near ? haversineKm(at, near) : Infinity;
-    const close = km <= 25;
+    const close = km <= NEAR_KM;
     const parts = (names: string[]) => names.map((name) => normalize(hit.address?.[name])).filter(Boolean);
     const province = normalize(hit.address?.county);
     /** Its district only near the job, and in full: «Milano» isn't Segrate's «Milano Due». Every town has a «Centro» */
@@ -210,7 +225,7 @@ export async function geocodeManual(written: string, row: Pick<WorkplaceRow, 'lo
        * In the job's town, with no other one typed. Ostia is 26 km from the point of Rome; for «Provincia di Livorno» that
        * is the middle of the province, 85 km from the town
        */
-      inTown: km <= (/^provincia di /i.test(row.location ?? '') ? 90 : 60) && isIn(normalize(town).split(' ')) && (named || !places.length),
+      inTown: km <= (PROVINCE.test(row.location ?? '') ? PROVINCE_KM : 60) && isIn(normalize(town).split(' ')) && (named || !places.length),
       /** The job's town with its name cut short, not one far away: «Montecchio» for a job in Montecchio Maggiore */
       cutShort: !mentionsPlace(typed, town) && places.length > 0 && places.every((word) => mentionsPlace(town, word)),
     }];
@@ -333,8 +348,8 @@ export function sitePending(row: Pick<WorkplaceRow, 'company' | 'company_key' | 
 }
 
 /**
- * The first address on the employer's website the map places near the job (geocodeWork: within 25 km of its town),
- * stored on the employer; none found is stored too, so the map is asked again only when the website says otherwise
+ * The first address on the employer's website the map places near the job (geocodeWork), stored on the employer; none
+ * found is stored too, so the map is asked again only when the website says otherwise
  */
 async function lookupSiteAddress(row: WorkplaceRow, area: Coords | null, priority: MapPriority): Promise<void> {
   const addresses = getCompanyInfo(row.company_key!)?.site?.addresses ?? [];
@@ -573,16 +588,24 @@ export async function distancesFor(profileId: string, jobIds: readonly string[])
 
 /** At startup: a home address set by hand in the profile file gets its coordinates once; then distances are brought up to date */
 export async function initDistances(): Promise<void> {
-  for (const profile of listProfiles()) {
-    if (!profile.home) continue;
+  for (const { id } of listProfiles()) {
+    // Read when its turn comes, and again once the map has answered: meanwhile people change and delete them
+    let profile = getProfile(id);
+    if (!profile?.home) continue;
     if (profile.home.lat === undefined) {
+      const { home } = profile;
+      const given = home.address; // locateHome writes coordinates its own way
       const warning = await locateHome(profile, undefined);
       if (warning) {
-        log(`[geo] ${profile.id}: ${warning}`);
+        log(`[geo] ${id}: ${warning}`);
         continue;
       }
+      profile = getProfile(id);
+      // Deleted, or given another home: what saved that has looked for it
+      if (profile?.home?.address !== given || profile.home.lat !== undefined) continue;
+      profile = { ...profile, home };
       saveProfile(profile);
-      log(`[geo] ${profile.id}: home located`);
+      log(`[geo] ${id}: home located`);
     }
     await recomputeDistances(profile);
   }
@@ -600,24 +623,31 @@ const tried = new Set<string>();
  */
 const triedKey = (profileId: string, jobId: string, ai: boolean) => `${profileId}|${jobId}|${ai ? 'ai' : 'no-ai'}`;
 
+/** Placed by its employer, which has one place on the map: resolveWorkplace goes no further (a staffing agency's office is no workplace) */
+const atEmployer = (row: Pick<WorkplaceRow, 'company' | 'company_lat'>): boolean =>
+  row.company !== null && row.company_lat !== null && !isStaffingAgency(row.company);
+
 /**
- * Is there anything left to look up for this workplace, as resolveWorkplace would? The posting's address once,
- * the employer on the map when it has a key and isn't a staffing agency, and its branch near the place the posting
- * names (each again when looked up the older way). Never for remote work, nor when the user typed the address. `ai`
- * false: the profile has no AI at all (#230), so the posting's address is not one (only the AI reads it), and an
- * employer without a key was never checked (scoring is what checks it otherwise): once.
+ * Is there anything left to look up for this workplace, as resolveWorkplace would, stopping where it stops? The
+ * employer on the map when it has a key and isn't a staffing agency (one that places it, again after a while), the
+ * posting's address once, and when neither places it, the address on the employer's website, else its branch near the
+ * place the posting names (each again when looked up the older way). An employer without a key was never checked when
+ * the posting has no score (scoring is what checks it otherwise): once. Never for remote work, nor when the user typed
+ * the address. `ai` false: no AI reads the posting's address here (#230), so it is not one to look up.
  */
-export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'company' | 'company_key' | 'work_lat' | 'posting_checked_at'
-  | 'company_checked_at' | 'company_lookup_v' | 'place_name' | 'branch_checked_at' | 'branch_lookup_v' | 'company_found' | 'site_url'
-  | 'site_addresses' | 'company_site_checked'>, ai = true): boolean {
+export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'company' | 'company_key' | 'score' | 'work_lat' | 'posting_checked_at'
+  | 'posting_lat' | 'company_checked_at' | 'company_lookup_v' | 'company_lat' | 'place_name' | 'branch_checked_at' | 'branch_lookup_v'
+  | 'company_found' | 'site_url' | 'site_addresses' | 'company_site_checked' | 'company_site_lat'>, ai = true): boolean {
   if (row.work_lat !== null || isRemote(row)) return false;
+  if (atEmployer(row)) return lookupDue(row.company_checked_at, row.company_lookup_v);
   const employer = row.company !== null && !isStaffingAgency(row.company);
-  const companyPending = employer && row.company_key !== null
-    && (row.company_checked_at === null || (row.company_lookup_v ?? 0) < LOOKUP_VERSION);
+  if (employer && (row.company_key === null ? row.score === null : row.company_checked_at === null || (row.company_lookup_v ?? 0) < LOOKUP_VERSION)) return true;
+  if (row.posting_lat !== null) return false;
+  // findBranch looks for none when the posting was published for another employer: the key is that one's
   const branchPending = employer && row.place_name !== null && branchSearchable(row.company!)
+    && !!row.company_key?.startsWith(`${normalize(row.company!)}|`) && !(row.company_found === 0 && row.company_site_lat !== null)
     && (row.branch_checked_at === null || (row.branch_lookup_v ?? 0) < LOOKUP_VERSION);
-  const unchecked = !ai && employer && row.company_key === null;
-  return (ai && row.posting_checked_at === null) || unchecked || companyPending || sitePending(row) || branchPending;
+  return (ai && row.posting_checked_at === null) || sitePending(row) || branchPending;
 }
 
 /**
@@ -649,19 +679,25 @@ export function tellChanged(profileId: string, jobIds: ReadonlySet<string>): voi
 /** Lets the server answer requests between two rows: a route can take a while, and a pass can have hundreds */
 const yieldToServer = () => new Promise<void>((done) => setImmediate(done));
 
-/** The lookup a pass makes, at most one: the first row found that needs one */
+/**
+ * The lookup a pass makes, at most one: the first row found that needs one. `again`: its employer was looked up the older
+ * way or long ago, and the posting itself was read; those wait for the others, for an update can mark hundreds at once
+ */
 interface NextLookup {
   profile: Profile;
   row: WorkplaceRow;
   ai: boolean;
+  again: boolean;
 }
 
 /**
  * The rows of one profile in a pass: distance and bus minutes from what is stored where nothing is left to look up
- * (or it was tried already, in the same mode); the first row that needs a lookup is returned, unless one was found
- * before (`next`)
+ * (or it was tried already, in the same mode); the row to look up is returned, among these and the one found before
+ * (`next`). `reads`: has the profile an AI for this posting's text?
  */
-async function walk(profile: Profile, rows: WorkplaceRow[], ai: boolean, next: NextLookup | undefined): Promise<NextLookup | undefined> {
+async function walk(
+  profile: Profile, rows: WorkplaceRow[], reads: (row: WorkplaceRow) => boolean, next: NextLookup | undefined,
+): Promise<NextLookup | undefined> {
   const changed = new Set<string>();
   const note = (jobId: string) => changed.add(jobId);
   try {
@@ -669,8 +705,11 @@ async function walk(profile: Profile, rows: WorkplaceRow[], ai: boolean, next: N
       const known = await resolveWorkplace(listed, profile, false);
       // (it may have just stored the place the posting names)
       const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
+      const ai = reads(row);
       const pending = needsLookup(row, ai) && !tried.has(triedKey(profile.id, row.job_id, ai));
-      if (pending) next ??= { profile, row, ai };
+      const unread = ai && row.posting_checked_at === null && !atEmployer(row);
+      const again = !unread && row.company_checked_at !== null && lookupDue(row.company_checked_at, row.company_lookup_v);
+      if (pending && (!next || (next.again && !again))) next = { profile, row, ai, again };
       // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»). Without an AI too
       // while a lookup waits: those can be hundreds, one every 20 s, and the card has the town's bus time meanwhile
       if (known && (!pending || !ai)) {
@@ -691,13 +730,19 @@ async function walk(profile: Profile, rows: WorkplaceRow[], ai: boolean, next: N
  * those can be hundreds, each looked up once, and they never hold up the others.
  */
 export async function workplaceStep(profiles: Profile[]): Promise<void> {
-  const noAi = new Set(withoutAi(profiles.map((p) => p.id), await aiSetup()));
+  const setup = await aiSetup();
+  const noAi = new Set(withoutAi(profiles.map((p) => p.id), setup));
   const placed = profiles.filter((p) => homeCoords(p));
-  let next: NextLookup | undefined;
+  let scored: NextLookup | undefined;
   for (const profile of placed) {
-    next = await walk(profile, workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION), !noAi.has(profile.id), next);
+    // Only the AI on this computer reads the texts here: with just one on the internet, a posting's page is opened to
+    // complete an excerpt, and the address in a whole text is left to who will read it
+    const reads = (row: WorkplaceRow) => !setup || (!noAi.has(profile.id) && isExcerpt(row));
+    scored = await walk(profile, workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION), reads, scored);
   }
-  for (const profile of placed.filter((p) => noAi.has(p.id))) next = await walk(profile, unscoredWorkplaces(profile.id), false, next);
+  let unscored: NextLookup | undefined;
+  for (const profile of placed.filter((p) => noAi.has(p.id))) unscored = await walk(profile, unscoredWorkplaces(profile.id), () => false, unscored);
+  const next = scored ?? unscored;
   // The districts of a job's town come first: one query serves every posting there
   if (await lookupJobTown()) return;
   if (!next) return;

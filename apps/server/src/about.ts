@@ -2,7 +2,7 @@ import type { CompanyInfo } from '../../../shared/types.ts';
 import { USER_AGENT } from './config.ts';
 import { counterKey, getSetting, setSetting } from './db.ts';
 import { log } from './log.ts';
-import { mentionsPlace } from './text.ts';
+import { clip, mentionsPlace } from './text.ts';
 import { localDay, weekInMonth, weeklyShare } from './time.ts';
 import { readCapped, safeFetch } from './net.ts';
 import { readPage } from './pages.ts';
@@ -21,7 +21,6 @@ export { companyDomain };
 // The scorer reads only what costs nothing (website, Wikipedia); the Brave search and the summary go to the
 // employers of the postings that fit.
 
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
 /** The employer looked up: its name, the town it is searched with, and the key its lookups are cached under */
