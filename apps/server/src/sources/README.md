@@ -10,8 +10,9 @@ Telegram messages read: a new source needs no change in the UI.
    - `search(query, profile)` returns `RawJob[]` for one search word around `profile.location.searchWhere`
      within `profile.location.radiusKm`; `searchRemote` only if the source can search remote jobs.
    - Map the source's data in a pure, exported function (`mapXJob`), so it can be tested without the network.
-   - Read a web page with `loadPage` (`net.ts`), which refuses one built to keep the server busy, not with cheerio's
-     `load`; the HTML inside an API's answer with `stripHtml` (`http.ts`).
+   - Read a web page with `readPage` (`pages.ts`), in a process of its own that a page built to stop the server can't
+     get out of: a pure function in `<id>-map.ts`, which opens it with `loadPage` (`net.ts`) and is listed in
+     `pageReader.ts`. The HTML inside an API's answer with `stripHtml` (`http.ts`).
    - `enabled()` is false without a key or when switched off in Impostazioni (a stored switch, on by default, that keeps
      the key: see `joobleEnabled` in `settings.ts`); `hasKey()` tells Stato «Manca la chiave» from «Spenta», and
      `unused()` why one switched on searches nothing (`cliclavoro.ts`: no profile lives near). Keys come from

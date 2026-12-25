@@ -57,6 +57,14 @@ describe('database', () => {
     assert.equal(db.upsertJob(raw(301, { company: 'Gialli', description: 'Anteprima' })).row.full_text, 0);
   });
 
+  it('keeps the first 20,000 characters of a description without end, 1000 of a line, 30 marks on a letter', () => {
+    const long = 'x'.repeat(100_000);
+    const j = db.upsertJob(raw(305, { title: long, company: long, location: long, description: long, postedAt: long, salary: long, contract: long })).row;
+    assert.equal(j.description?.length, 20_000);
+    assert.deepEqual([j.title, j.company, j.location, j.posted_at, j.salary, j.contract].map((t) => t?.length), Array(6).fill(1000));
+    assert.equal(db.upsertJob(raw(306, { title: `Caffe${'\u0301'.repeat(40)}` })).row.title, `Caffe${'\u0301'.repeat(30)}`);
+  });
+
   it('replaces a stored excerpt with the whole text once, and has it scored again', () => {
     const excerpt = 'Ricerchiamo un/a segretario/a per il nostro ufficio. '.repeat(18).trim();
     const j = db.upsertJob(raw(310, { company: 'Neri', description: excerpt })).row;

@@ -21,15 +21,16 @@ export const PDF_UNREADABLE = 'PDF_UNREADABLE';
 const unreadable = (message: string) => Object.assign(new Error(message), { code: PDF_UNREADABLE });
 
 /**
- * The reader's own file: beside this one in the repository (TypeScript, run as it is), or beside the server's
- * bundled file (scripts/bundle-server.ts). Its name is a variable, so the bundler leaves the address alone.
+ * A reader's own file (pages.ts has one too): `source`, beside this one in the repository (TypeScript, run as it is), or
+ * `bundled`, beside the server's bundled file (scripts/bundle-server.ts). Its name is a variable, so the bundler leaves
+ * the address alone.
  */
-function readerFile(): URL {
-  for (const name of ['pdfWorker.ts', 'pdf-worker.mjs']) {
+export function readerFile(source: string, bundled: string): URL {
+  for (const name of [source, bundled]) {
     const file = new URL(name, import.meta.url);
     if (existsSync(file)) return file;
   }
-  throw new Error('PDF reader not found beside the server');
+  throw new Error(`${bundled} not found beside the server`);
 }
 
 interface Limits { ms?: number; mb?: number }
@@ -48,7 +49,7 @@ function read(want: 'text' | 'pictures', data: Uint8Array, { ms = READ_MS, mb = 
   return new Promise((done, fail) => {
     // A copy, handed over to the reader: the caller's bytes stay as they were
     const copy = new Uint8Array(data);
-    const reader = new Worker(readerFile(), {
+    const reader = new Worker(readerFile('pdfWorker.ts', 'pdf-worker.mjs'), {
       workerData: { want, data: copy },
       transferList: [copy.buffer],
       // Not this process's flags (a test's --import, say): the reader needs none

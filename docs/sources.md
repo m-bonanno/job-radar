@@ -80,11 +80,11 @@ profile with no AI at all adds a posting from its link only, with the page's dat
   a 5xx or no answer stops the run until the next hour. A 403, 429 or 503 pauses it for an hour, doubling up to 12; the pause survives restarts (the
   `cliclavoro:cooldown` setting). Every posting shows «Fonte: Regione del Veneto, www.cliclavoroveneto.it», the
   citation the portal's [legal notes](https://www.cliclavoroveneto.it/note-legali) ask for.
-- **LinkedIn** (`linkedin.ts`). Off by default: `LINKEDIN_ENABLED=true` in `.env` turns it on, and the switch in
-  Impostazioni overrides it. Public, logged-out pages only, at most hourly (`LINKEDIN_POLL_MINUTES`). When LinkedIn
-  pushes back (429, 999, 403, a redirect to the login wall or a challenge page) it stops for 30 minutes, doubling on
-  repeated blocks up to 4 hours; the pause survives restarts (the `linkedin:cooldown` setting). The full description
-  is fetched for postings that only have a snippet; its pages are never read for a workplace address.
+- **LinkedIn** (`linkedin.ts`, `linkedin-map.ts`). Off by default: `LINKEDIN_ENABLED=true` in `.env` turns it on, and
+  the switch in Impostazioni overrides it. Public, logged-out pages only, at most hourly (`LINKEDIN_POLL_MINUTES`). When
+  LinkedIn pushes back (429, 999, 403, a redirect to the login wall or a challenge page) it stops for 30 minutes,
+  doubling on repeated blocks up to 4 hours; the pause survives restarts (the `linkedin:cooldown` setting). The full
+  description is fetched for postings that only have a snippet; its pages are never read for a workplace address.
 - **Subito, Bakeca, Indeed** actively block automated clients (403, bot checks): never crawled.
 
 A search for the same words, place and radius is sent once per run even when two profiles share it. Impostazioni →

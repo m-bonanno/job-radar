@@ -186,8 +186,9 @@ export async function readCapped(res: Response, maxBytes: number): Promise<strin
 }
 
 /**
- * A page's HTML, ready to be searched. One built to keep the server busy is refused: reading it is quick, but searching
- * it takes a time that grows with the square of its nesting, or of the elements in a row (48 s for 1 MB of nested ones).
+ * A page's HTML, ready to be searched: only in the page reader's process, never in the server's own (pages.ts). One built
+ * to keep it busy is refused at once: reading it is quick, but searching it takes a time that grows with the square of
+ * its nesting, or of the elements in a row (48 s for 1 MB of nested ones).
  */
 export function loadPage(html: string): CheerioAPI {
   const $ = load(html);

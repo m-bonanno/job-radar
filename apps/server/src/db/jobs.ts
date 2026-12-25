@@ -1,7 +1,7 @@
 import { cleanPlace, isExcerptText, isPartTime } from '../../../../shared/rules.ts';
 import type { JobFacts } from '../../../../shared/types.ts';
 import { log } from '../log.ts';
-import { dedupKey, normalize, textKey } from '../text.ts';
+import { dedupKey, fewMarks, normalize, textKey } from '../text.ts';
 import type { RawJob, SourceId } from '../types.ts';
 import { daysAgo, now } from './clock.ts';
 import { db } from './connection.ts';
@@ -11,6 +11,10 @@ import { requeueMatch } from './matches.ts';
 // with the same text under another) points to its twin
 
 const DEDUP_DAYS = 30;
+/** Longest description kept of a posting, in characters: the AI reads the first 5,000 */
+export const MAX_TEXT = 20_000;
+/** And each of its other texts, a line long */
+const MAX_LINE = 1000;
 /** Characters a duplicate's whole text must add to its twin's excerpt to replace it (not just formatting) */
 const TWIN_TEXT_GAIN = 200;
 
@@ -51,8 +55,14 @@ export function upsertJob(job: RawJob): { row: JobRow; isNew: boolean; twinUpdat
   const id = `${job.source}:${job.sourceId}`;
   // A link from a source is kept only as a web address (never javascript:, data: or file:)
   if (!/^https?:\/\//i.test(job.url)) job = { ...job, url: '' };
-  // A place with no town in it («,», «Da remoto · ,») is stored without the stray separators (#238)
-  job = { ...job, location: cleanPlace(job.location) ?? undefined };
+  // A text without end would slow down all that searches it
+  const cut = (text: string | undefined, max = MAX_LINE) => text && fewMarks(text).slice(0, max);
+  job = {
+    ...job, title: cut(job.title)!, company: cut(job.company), description: cut(job.description, MAX_TEXT),
+    postedAt: cut(job.postedAt), salary: cut(job.salary), contract: cut(job.contract),
+    // A place with no town in it («,», «Da remoto · ,») is stored without the stray separators (#238)
+    location: cleanPlace(cut(job.location)) ?? undefined,
+  };
   const existing = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined;
   if (existing) {
     // A last day to apply stated now, or moved (each copy keeps its own: expiry.ts reads them together)

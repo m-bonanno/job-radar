@@ -1,4 +1,4 @@
-import { haversineKm } from '../geo.ts';
+import { haversineKm } from '../../../../shared/rules.ts';
 import { loadPage } from '../net.ts';
 import { normalize } from '../text.ts';
 import type { Profile, RawJob } from '../types.ts';
@@ -121,7 +121,7 @@ export function parseOffer(html: string): string | undefined {
   const fields: string[] = [];
   $('.dettaglio .row.border-bottom').each((_, el) => {
     const row = $(el);
-    const label = clean(row.children('label').text()).replace(/[.:]+$/, '');
+    const label = clean(row.children('label').text()).replace(/(?<![.:])[.:]+$/, '');
     const value = row.children('div').text().split('\n').map(clean).filter(Boolean).join('\n');
     if (!label || !value) return;
     if (label.toLowerCase() === 'descrizione qualifica') description = value;

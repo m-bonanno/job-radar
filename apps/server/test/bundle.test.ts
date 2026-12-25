@@ -5,13 +5,14 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { makePdf } from './pdfs.ts';
 
 // The server in one file (scripts/bundle-server.ts, for the installer: #113) runs from an empty folder, in
 // production mode as installed: it makes data/, private/ and models/ under JOB_RADAR_HOME, opens a new database,
-// answers with the version written into it, serves the web page and reads a CV's PDF with its own PDF reader. Offline:
-// the profile it gets has no source to search (no keys, freehire off), and the map and the AI are pointed away. The
-// .env it reads is the empty folder's.
+// answers with the version written into it, serves the web page and reads a CV's PDF and a web page with the readers
+// beside it. Offline: the profile it gets has no source to search (no keys, freehire off), the map and the AI are pointed
+// away, and every site is a page written here. The .env it reads is the empty folder's.
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const scratch = mkdtempSync(join(tmpdir(), 'job-radar-bundle-'));
@@ -40,6 +41,21 @@ function run(file: string, env: Record<string, string>) {
   });
 }
 
+/** Loaded before the bundle: every site answers with this page, its name public to safeFetch */
+const SITE = join(scratch, 'site.mjs');
+writeFileSync(SITE, `import dns from 'node:dns/promises';
+import http from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
+import { Readable } from 'node:stream';
+dns.lookup = async () => [{ address: '93.184.216.34', family: 4 }];
+http.request = (url, options, answer) => {
+  const body = Readable.from([Buffer.from('<h1>Segretario/a di prova</h1><p>Agenda e telefono.</p>')]);
+  queueMicrotask(() => answer(Object.assign(body, { statusCode: 200, headers: { 'content-type': 'text/html' } })));
+  return { on() {}, end() {} };
+};
+syncBuiltinESMExports();
+`);
+
 describe('the server in one file', () => {
   const out = join(scratch, 'bundle');
   const file = join(out, 'job-radar.mjs');
@@ -56,13 +72,20 @@ describe('the server in one file', () => {
     assert.ok(existsSync(join(out, 'LICENSE')));
   });
 
+  it('reads web pages only in the reader beside it, which has no settings and no database', () => {
+    // The bundler writes where each part comes from
+    const has = (part: RegExp) => [join(out, 'page-reader.mjs'), file].map((f) => part.test(readFileSync(f, 'utf8')));
+    assert.deepEqual(has(/^\/\/ \S*node_modules\/parse5\/dist\/parser\//m), [true, false], 'the HTML parser');
+    assert.deepEqual(has(/^\/\/ \S*apps\/server\/src\/(config|db)\b/m), [false, true], 'config.ts and db.ts');
+  });
+
   it('starts in an empty folder, makes its own, answers with its version and serves the web page', async () => {
     const home = join(scratch, 'home');
     const web = join(scratch, 'web');
     mkdirSync(web);
     writeFileSync(join(web, 'index.html'), '<!doctype html><title>Pagina di prova</title>');
     const port = await freePort();
-    const child = run(file, { JOB_RADAR_HOME: home, PORT: String(port), WEB_DIST: web });
+    const child = run(file, { JOB_RADAR_HOME: home, PORT: String(port), WEB_DIST: web, NODE_OPTIONS: `--import=${pathToFileURL(SITE).href}` });
     let output = '';
     child.stdout.on('data', (d: Buffer) => { output += d; });
     child.stderr.on('data', (d: Buffer) => { output += d; });
@@ -92,6 +115,10 @@ describe('the server in one file', () => {
       const cv = await post(`/api/profiles/${String(profile.body.id)}/cv`, { fileName: 'cv.pdf', data: pdf });
       assert.equal(cv.status, 200, JSON.stringify(cv.body));
       assert.equal(cv.body.chars, 'Alex Rossi Segretario/a amministrativo/a'.length);
+      // And a web page, by the reader beside the file
+      const added = await post(`/api/profiles/${String(profile.body.id)}/jobs`, { text: '', url: 'http://offerte.example/1' });
+      assert.equal(added.status, 200, JSON.stringify(added.body));
+      assert.equal((added.body.match as { title: string }).title, 'Segretario/a di prova');
       assert.doesNotMatch(output, /error/i);
     } finally {
       child.kill();

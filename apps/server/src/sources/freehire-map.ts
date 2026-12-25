@@ -71,8 +71,9 @@ export function freehireLink(url: string, surface: FreehireSurface): string {
 /** The agent search sends plain text (description_format=text); HTML only if the format was not applied */
 function descriptionText(d: string | null | undefined): string | undefined {
   if (!d?.trim()) return undefined;
-  if (/<\/?(p|br|li|ul|div|b|strong|h\d)\b[^>]*>/i.test(d)) return stripHtml(d);
-  return d.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  // Up to the last «>», as in stripHtml
+  if (/<\/?(p|br|li|ul|div|b|strong|h\d)\b[^>]*>/i.test(d.slice(0, d.lastIndexOf('>') + 1))) return stripHtml(d);
+  return d.replace(/(?<![ \t])[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /** freehire's own source of a posting ("whatjobs-it", "teamtailor"), when it looks like one */
