@@ -32,7 +32,7 @@ export interface NominatimHit {
   name?: string;
   category?: string;
   type?: string;
-  /** 30: a house or building; 26-27: a street; lower: a postcode, district, town or wider */
+  /** 30: a house or building; 26-27: a street; 17-25: a district, postcode or village; 16: a municipality, or a city's own point; lower: wider (12: a province) */
   place_rank?: number;
   addresstype?: string;
   /** With `details`: the parts of its address (city, town, village, municipality, county…) */
@@ -99,9 +99,26 @@ export function precisionOf(hit: Pick<NominatimHit, 'place_rank' | 'addresstype'
   return rank >= 28 ? 'house' : rank >= 26 ? 'street' : 'area';
 }
 
+/**
+ * The place a text names, on the map. The name of most chief towns, alone or with the region, finds the province first,
+ * whose middle is up to 85 km away («Livorno»), and «Trapani» a municipality whose middle is 21: so it is the town of
+ * that name, when it is among the answers. The words «Provincia di» after a town are left out: the map doesn't have them
+ * for every province, and «Trapani, Provincia di Trapani», as Adzuna writes it, would be a street in Turin. For the same
+ * reason a province alone that it doesn't find is its chief town
+ */
+async function findPlace(text: string, priority: MapPriority): Promise<NominatimHit | undefined> {
+  const hits = await nominatim(text.replace(/,\s*provincia d(i|el)\s*/i, ', '), 10, undefined, priority);
+  const first = hits[0];
+  const named = text.replace(/^provincia d(i|el)\s*/i, '');
+  if (named !== text && (!first || first.place_rank! > 16)) return findPlace(named, priority);
+  // A village, a street or a building that comes first is what the text names
+  const towns = first?.place_rank && first.place_rank <= 16 ? hits.filter((h) => h.place_rank === 16 && h.name === first.name) : [];
+  return towns.find((h) => h.category === 'place') ?? towns[0] ?? first;
+}
+
 /** The home address (asked for once, when it is set). Null when not found; throws when the service is down. */
 export async function geocodeAddress(address: string): Promise<(Coords & { found: string; precision: HomePrecision }) | null> {
-  const hit = (await nominatim(address, 1, undefined, 'user'))[0];
+  const hit = await findPlace(address, 'user');
   const coords = coordsOf(hit);
   // "Via Roma, Centro, Milano, Lombardia, 20121, Italia" without the country
   return coords && hit ? { ...coords, found: hit.display_name.replace(/,\s*Italia$/, ''), precision: precisionOf(hit) } : null;
@@ -128,8 +145,8 @@ export async function placeCoords(location: string, vaguePlaces = DEFAULT_VAGUE_
   try {
     // "Rho (MI)" as written, else only the town ("Vaiano (Prato) Toscana" -> "Vaiano")
     const town = location.split(/[,(]/)[0]!.trim();
-    let coords = coordsOf((await nominatim(location.replace(/[()]/g, ' '), 1, undefined, priority))[0]);
-    if (!coords && town && town !== location.trim()) coords = coordsOf((await nominatim(town, 1, undefined, priority))[0]);
+    let coords = coordsOf(await findPlace(location.replace(/[()]/g, ' '), priority));
+    if (!coords && town && town !== location.trim()) coords = coordsOf(await findPlace(town, priority));
     savePlace(key, coords);
     return coords;
   } catch (err) {

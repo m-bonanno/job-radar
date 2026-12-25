@@ -152,6 +152,7 @@ To change the schema, or to update stored rows once:
 | 30 | a photo for a profile |
 | 31 | the pay of a career |
 | 32 | the next interview |
+| 33 | chief towns moved from the middle of their province to the town |
 
 <!-- end generated:migrations -->
 

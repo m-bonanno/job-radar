@@ -6,15 +6,46 @@ import type { Profile } from '../../../shared/types.ts';
 
 // The home's exact point: how precise the address lookup was, and a point the person places themselves. Invented
 // places and coordinates only. No request leaves: fetch fails, so a new address can't be looked up (what was asked
-// is kept in `asked`).
+// is kept in `asked`), but for the places of `MAP`.
+const place = (name: string, place_rank: number, lat: number, category = 'boundary') =>
+  ({ name, place_rank, category, lat: String(lat), lon: '10', display_name: `${name}, Toscana, Italia` });
+const MAP: Record<string, object[]> = {
+  // Most chief towns: the province first, then a village and the town of the same name
+  'Borgonuovo': [place('Borgonuovo', 12, 42.8), place('Borgonuovo', 19, 44.1, 'place'), place('Borgonuovo', 16, 43.5)],
+  'Borgonuovo, Toscana, Italia': [place('Borgonuovo', 12, 42.8), place('Borgonuovo', 16, 43.5)],
+  'Borgonuovo  zona stadio ': [],
+  // The town first, as for Milano
+  'Collealto': [place('Collealto', 16, 43.1), place('Collealto', 12, 43.3)],
+  // A municipality with its middle far from the town, as for Trapani
+  'Portolargo': [place('Portolargo', 16, 42.9), place('Portolargo', 12, 42.7), place('Portolargo', 16, 43.4, 'place')],
+  // A village first, and a town of the same name somewhere else
+  'Pieve': [place('Pieve', 19, 43.2, 'place'), place('Pieve', 16, 44.6)],
+  // A province that has no town of its name
+  'Colli e Valli': [place('Colli e Valli', 12, 43.9), place('Colli', 16, 43.7)],
+  // With the words «Provincia di» it would be a street somewhere else
+  'Pontelungo, Borgonuovo': [place('Pontelungo', 16, 43.6)],
+  "Ripalta, l'Altavalle": [place('Ripalta', 16, 43.8)],
+  // A province the map has, one it takes for a shop, and one it doesn't find
+  'Provincia di Collealto, Toscana': [place('Collealto', 12, 43.3)],
+  'Provincia di Valbruna, Toscana': [place('Valbruna Gelati', 30, 45.1, 'shop')],
+  'Valbruna, Toscana': [place('Valbruna', 12, 43.4), place('Valbruna', 16, 43.9)],
+  'Provincia del Montefosco': [],
+  'Montefosco': [place('Montefosco', 16, 44.2)],
+};
 const realFetch = globalThis.fetch;
 const asked: string[] = [];
 globalThis.fetch = (async (url: unknown) => {
   asked.push(String(url));
+  const question = new URL(String(url)).searchParams;
+  const hits = MAP[question.get('q') ?? ''];
+  if (hits) return new Response(JSON.stringify(hits.slice(0, Number(question.get('limit')))));
   throw new Error(`no network in tests: ${String(url)}`);
 }) as typeof fetch;
+// Lookups wait for their turn, a second apart (geo.ts): not in here
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = ((fn: () => void, ms?: number) => realTimeout(fn, Math.min(ms ?? 0, 1))) as typeof setTimeout;
 
-const { locateHome, pinHome, precisionOf } = await import('../src/geo.ts');
+const { locateHome, pinHome, placeCoords, precisionOf } = await import('../src/geo.ts');
 const { validateProfile } = await import('../src/profiles.ts');
 const { buildApp } = await import('../src/app.ts');
 
@@ -23,6 +54,7 @@ await app.ready();
 after(async () => {
   await app.close();
   globalThis.fetch = realFetch;
+  globalThis.setTimeout = realTimeout;
 });
 
 const call = (method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => app.inject({
@@ -73,6 +105,37 @@ describe('how precise the address lookup was', () => {
     assert.equal(homeMoveText(4), null);
     assert.equal(homeMoveText(214), 'Il punto si è spostato di 210 m.');
     assert.equal(homeMoveText(1340), 'Il punto si è spostato di 1,3 km.');
+  });
+});
+
+describe('a place given by its name alone', () => {
+  it('is the chief town, not the middle of its province', async () => {
+    const at = async (location: string) => (await placeCoords(location, undefined, 'user'))?.lat;
+    assert.equal(await at('Borgonuovo'), 43.5);
+    assert.equal(await at('Borgonuovo, Toscana, Italia'), 43.5);
+    // Not found as written: the town alone
+    assert.equal(await at('Borgonuovo (zona stadio)'), 43.5);
+    assert.equal(await at('Collealto'), 43.1);
+    assert.equal(await at('Portolargo'), 43.4);
+    assert.equal(await at('Pieve'), 43.2);
+    assert.equal(await at('Colli e Valli'), 43.9);
+  });
+
+  it('is looked for without the words «Provincia di» after it', async () => {
+    assert.equal((await placeCoords('Pontelungo, Provincia di Borgonuovo', undefined, 'user'))?.lat, 43.6);
+    assert.equal((await placeCoords("Ripalta, Provincia dell'Altavalle", undefined, 'user'))?.lat, 43.8);
+  });
+
+  it('is the chief town for a province the map has under another name, else the middle of the province', async () => {
+    assert.equal((await placeCoords('Provincia di Collealto, Toscana', undefined, 'user'))?.lat, 43.3);
+    assert.equal((await placeCoords('Provincia di Valbruna, Toscana', undefined, 'user'))?.lat, 43.9);
+    assert.equal((await placeCoords('Provincia del Montefosco', undefined, 'user'))?.lat, 44.2);
+  });
+
+  it('is the town for a home too', async () => {
+    const profile = { home: { address: 'Borgonuovo' } } as Profile;
+    assert.equal(await locateHome(profile, undefined), undefined);
+    assert.deepEqual(profile.home, { address: 'Borgonuovo', lat: 43.5, lon: 10, found: 'Borgonuovo, Toscana', precision: 'area' });
   });
 });
 
