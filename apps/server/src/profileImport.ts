@@ -62,10 +62,15 @@ async function importOne(old: Profile): Promise<void> {
   const id = newProfileId();
   const legacy = old.id;
   const from = `cv/${legacy}/`;
+  const { home } = old;
+  // Given as the town alone, it may stand in the middle of its province: step 33 of migrations.ts has moved those of the
+  // database, and this one is looked up again at this same start (initDistances)
+  const townOnly = home && !home.pinned && !/\d/.test(home.address) && (home.precision ?? 'area') === 'area';
   const profile: Profile = {
     ...old,
     id,
     cvFiles: old.cvFiles.map((file) => (file.startsWith(from) ? `cv/${id}/${file.slice(from.length)}` : file)),
+    ...(townOnly && { home: { address: home.address } }),
   };
   // The CVs uploaded for it go to their new folder (copied: the old one moves away only once the rows are in)
   if (existsSync(cvFolder(legacy))) cpSync(cvFolder(legacy), cvFolder(id), { recursive: true });
