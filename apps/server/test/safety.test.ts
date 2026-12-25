@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 // @ts-expect-error: a plain JavaScript script, without types
 import { findProblems, personalTerms } from '../../../scripts/check-safety.mjs';
 
@@ -44,5 +46,22 @@ describe('safety check before a commit', () => {
     const terms = personalTerms(root) as string[];
     for (const t of ['Maria Rossi', 'Via Garibaldi 3', 'Via Garibaldi', 'Luca Bianchi', 'Bianchi']) assert.ok(terms.includes(t), t);
     assert.deepEqual(personalTerms(mkdtempSync(join(tmpdir(), 'job-radar-safety-'))), []);
+  });
+
+  it('reads names with accents too, staged and tracked', () => {
+    const root = mkdtempSync(join(tmpdir(), 'job-radar-safety-'));
+    try {
+      execFileSync('git', ['init', '-q', root]);
+      writeFileSync(join(root, 'copia di novità.db'), '');
+      writeFileSync(join(root, 'perché.md'), `123456789:${'A'.repeat(35)}`);
+      execFileSync('git', ['add', '.'], { cwd: root });
+      for (const which of ['--staged', '--all']) {
+        const { status, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL('../../../scripts/check-safety.mjs', import.meta.url)), which], { cwd: root, encoding: 'utf8' });
+        assert.equal(status, 1, which);
+        assert.match(stderr, /copia di novità\.db: a database[^]*perché\.md: looks like it holds a Telegram bot token/);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

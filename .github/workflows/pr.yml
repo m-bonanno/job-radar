@@ -61,6 +61,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          git diff --name-only "$BASE" "$HEAD" \
+          # -z: every name as it is
+          git diff -z --name-only "$BASE" "$HEAD" | tr '\0' '\n' \
             | grep -E '^(\.github/|\.husky/|scripts/|deploy/|Dockerfile|docker-compose|package(-lock)?\.json$|apps/[^/]+/package\.json$|apps/server/src/(access|net|config|settings)\.ts$)' \
             | while read -r f; do echo "::warning file=$f::Sensitive file changed: it can run code on users' computers or publish releases. Review it line by line."; done || true

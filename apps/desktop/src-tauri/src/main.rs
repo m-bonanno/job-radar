@@ -111,7 +111,7 @@ const CLOSE_NOTE_MARK: &str = "close-explained";
 /// moves the window (Tauri's drag region, a double click maximises or restores it) and, on Windows and Linux, has the
 /// buttons to minimise, maximise or restore and close it (closing hides it, as ever). It may also show the computer's
 /// notifications (#262): the page's own `Notification`, which the notification plugin's script makes the system's
-const WINDOW_PERMISSIONS: [&str; 10] = [
+const WINDOW_PERMISSIONS: [&str; 11] = [
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-minimize",
@@ -120,6 +120,8 @@ const WINDOW_PERMISSIONS: [&str; 10] = [
     "core:window:allow-close",
     // Ctrl/Cmd + and − (and the wheel with Ctrl) enlarge the text: on a Mac and on Linux Tauri does it from the page
     "core:webview:allow-set-webview-zoom",
+    // «Stampa o salva in PDF»: on a Mac Tauri makes the page's `window.print` a request to the shell
+    "core:webview:allow-print",
     // «Notifiche sul computer», turned on in the page's bell: asking whether they may show, and showing one
     "notification:allow-is-permission-granted",
     "notification:allow-request-permission",
@@ -187,14 +189,18 @@ fn window_start(page: &Url, token: &str) -> Url {
     start
 }
 
-/// The value of KEY in a .env file, as the server reads it (the last line wins; quotes and spaces around it dropped)
+/// The value of KEY in a .env file, as the server reads it (the last line wins; between its quotes when it has them, else
+/// without the spaces around it and a note after a #)
 fn env_value(text: &str, key: &str) -> Option<String> {
     text.lines()
         .filter_map(|line| {
             let line = line.trim();
             let line = line.strip_prefix("export ").unwrap_or(line);
             let (k, v) = line.split_once('=')?;
-            (k.trim() == key).then(|| v.trim().trim_matches(|c| c == '"' || c == '\'').trim().to_string())
+            let v = v.trim();
+            let quoted = ['"', '\'', '`'].into_iter().find_map(|q| v.strip_prefix(q)?.split_once(q));
+            let v = quoted.map_or_else(|| v.split('#').next().unwrap_or(v), |(inside, _)| inside);
+            (k.trim() == key).then(|| v.trim().to_string())
         })
         .last()
         .filter(|v| !v.is_empty())
@@ -1208,6 +1214,19 @@ fn port_taken(port: u16) -> bool {
     TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_err()
 }
 
+/// What the person reads then: the other program may be another account's, which can't be closed from here, so the
+/// other way out too, another port in the .env
+fn port_taken_text(port: u16, env: &Path) -> String {
+    let other = port.max(DEFAULT_PORT).checked_add(1).unwrap_or(DEFAULT_PORT + 1);
+    format!(
+        "Job Radar non può partire: la porta {port} è già usata da un altro programma, forse un altro Job Radar (per \
+         esempio quello in Docker, o quello di un altro account di questo computer). Chiudi l'altro programma e riapri \
+         Job Radar.\n\nSe non puoi chiuderlo, usa un'altra porta: nel file {} scrivi in fondo la riga PORT={other}, \
+         senza # davanti, salva e riapri Job Radar.",
+        env.display()
+    )
+}
+
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -1240,11 +1259,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         home,
     };
     if port_taken(server.port) {
-        let text = format!(
-            "Job Radar non può partire: la porta {} è già usata da un altro programma, forse un altro Job Radar \
-             (per esempio quello in Docker). Chiudi l'altro programma e riapri Job Radar.",
-            server.port
-        );
+        let text = port_taken_text(server.port, &server.home.join(".env"));
         thread::spawn(move || fail(&handle, text));
         return Ok(());
     }
@@ -1370,10 +1385,26 @@ mod tests {
         assert_eq!(page_port("PORT=0\n"), 4317);
         assert_eq!(page_port("export PORT=5003\n"), 5003);
         assert_eq!(page_port("REPORT=1\n"), 4317);
+        assert_eq!(page_port("PORT=4318 # un'altra porta\n"), 4318);
+        assert_eq!(page_port("PORT=\"4318\" # un'altra porta\n"), 4318);
+        assert_eq!(page_port("PORT=\"4318 # dentro\"\n"), 4317, "as the server, which finds no number there");
         assert_eq!(page_host(""), "127.0.0.1");
         assert_eq!(page_host("HOST=0.0.0.0\n"), "127.0.0.1");
         assert_eq!(page_host("HOST=::\n"), "127.0.0.1");
         assert_eq!(page_host("HOST=192.168.1.20\n"), "192.168.1.20");
+        assert_eq!(page_host("HOST=0.0.0.0 # il telefono\n"), "127.0.0.1");
+    }
+
+    #[test]
+    fn a_taken_port_says_how_to_use_another() {
+        let env = Path::new("/home/a/.local/share/io.github.m-bonanno.job-radar/.env");
+        let text = port_taken_text(4317, env);
+        assert!(text.contains("la porta 4317 è già usata") && text.contains("riga PORT=4318,"), "{text}");
+        assert!(text.contains(&env.display().to_string()) && !text.contains("  "), "{text}");
+        // The line it asks for is one the app reads
+        assert_eq!(page_port(&format!("{ENV_TEMPLATE}PORT=4318\n")), 4318);
+        // Each time another one, so that three programs on three ports don't send in circles
+        assert!(port_taken_text(4319, env).contains("riga PORT=4320,"));
     }
 
     #[test]
@@ -1437,7 +1468,7 @@ mod tests {
     }
 
     #[test]
-    fn the_page_in_the_window_may_only_move_minimise_maximise_close_it_zoom_and_notify() {
+    fn the_page_in_the_window_may_only_move_minimise_maximise_close_it_zoom_print_and_notify() {
         use tauri::ipc::RuntimeCapability;
         use tauri::utils::acl::capability::{CapabilityFile, PermissionEntry};
 
@@ -1470,6 +1501,7 @@ mod tests {
                 "core:window:allow-is-maximized",
                 "core:window:allow-close",
                 "core:webview:allow-set-webview-zoom",
+                "core:webview:allow-print",
                 "notification:allow-is-permission-granted",
                 "notification:allow-request-permission",
                 "notification:allow-notify",
