@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { load } from 'cheerio';
 import { cleanCv, emptyCv } from '../../../shared/cv.ts';
 import type { CvDoc } from '../../../shared/types.ts';
-import { cvChanged, moved, newExperience, shownCv } from '../src/lib/cvForm.ts';
+import { afterSave, cvChanged, moved, newExperience, shownCv, writtenSince } from '../src/lib/cvForm.ts';
 
 // «Il tuo CV» (#264): the form's helpers (lib/cvForm.ts) and the sheet in its two templates, rendered to HTML
 // (tsx-loader.ts). Invented data only.
@@ -41,6 +41,25 @@ describe('il tuo CV', () => {
     assert.deepEqual(moved(['a', 'b'], 0, -1), ['a', 'b']);
     assert.equal(cvChanged(doc(), { ...doc(), updatedAt: 'later' }), false);
     assert.equal(cvChanged(doc(), doc({ headline: 'Receptionist' })), true);
+  });
+
+  it('written by hand while the AI reads the CV is not replaced by its answer; a form not touched is', () => {
+    const begun = emptyCv('Alex Prova');
+    assert.equal(writtenSince(null, null, 'Alex Prova'), false);
+    assert.equal(writtenSince(begun, null, 'Alex Prova'), false, '«Comincia da zero», then nothing');
+    assert.equal(writtenSince({ ...begun, headline: 'Segretario/a' }, null, 'Alex Prova'), true);
+    assert.equal(writtenSince(doc(), doc(), 'Alex Prova'), false);
+    assert.equal(writtenSince(doc({ headline: 'Receptionist' }), doc(), 'Alex Prova'), true);
+    assert.equal(writtenSince(doc({ accent: 'grey', photo: true }), doc(), 'Alex Prova'), false, 'a look picked is not written');
+    assert.equal(writtenSince(doc(), { ...doc(), headline: 'Segretario/a ' }, 'Alex Prova'), false, 'nor a space a save took off');
+  });
+
+  it('written while a save is on its way stays, and goes on from that save', () => {
+    const sent = doc();
+    const saved = doc({ updatedAt: '2026-12-25' });
+    assert.equal(afterSave(sent, sent, saved), saved);
+    const later = afterSave(doc({ headline: 'Receptionist' }), sent, saved);
+    assert.deepEqual([later.headline, later.updatedAt], ['Receptionist', '2026-12-25']);
   });
 
   it('one column: name, contacts, the sections in Italian, the GDPR sentence', async () => {

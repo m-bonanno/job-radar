@@ -323,7 +323,8 @@ function weeksOf(period: 'S' | 'N', monday: string, step: 7 | -7, start: string,
   const weeks: string[][] = [];
   for (let m = monday; m <= to && addDays(m, 4) >= start && weeks.length < 2; m = addDays(m, step)) {
     const week = [0, 1, 2, 3, 4].map((i) => addDays(m, i)).filter((d) => d >= start && d <= to && kindOf(d)?.startsWith(period));
-    if (week.length >= 4) weeks.push(week);
+    // (31 December may run as a Saturday: like a national holiday, it stands for no day of its own)
+    if (week.length >= 4) weeks.push(week.filter((d) => !d.endsWith('-12-31')));
     else if (weeks.length) break;
   }
   return weeks;
@@ -360,7 +361,7 @@ export function referenceDates(all: Map<string, Service>, today: string): Map<Se
       .map((s) => ({ s, days: weeks.map((week) => week.filter((d) => runs(s, d)).map(weekdayOf)) }));
     const missed = weeks.map((week, w) => on.filter(({ s, days }) => (days[w]!.length
         || (s.start <= week[0]! && s.end >= week.at(-1)! && days.filter((d) => d.length).length * 2 >= days.length))
-      && week.map(weekdayOf).some((wd) => !days[w]!.includes(wd) && days.some((other) => other.includes(wd))))
+      && (s.end < from || week.map(weekdayOf).some((wd) => !days[w]!.includes(wd) && days.some((other) => other.includes(wd)))))
       .reduce((n, { days }) => n + Math.max(...days.map((d) => d.length)), 0));
     return weeks.map((week, w) => ({ week, w })).filter(({ w }) => on.some(({ days }) => days[w]!.length)).sort((a, b) => missed[a.w]! - missed[b.w]!)[0]?.week;
   };
@@ -370,12 +371,12 @@ export function referenceDates(all: Map<string, Service>, today: string): Map<Se
     // The week under way comes after the next two, but before one still weeks away: across a break it may be of another timetable
     const near = ahead.filter((week) => week[0]! < addDays(next, 14));
     const now = weeksOf(period, addDays(next, -7), 7, feedStart, [addDays(next, -1), to].sort()[0]!);
-    // None left (a break the feed doesn't outlast): the last ones before it, unless most of their services have ended
+    // None left (a break the feed doesn't outlast): the last ones before it. A week whose services have mostly ended is out
     const goOn = (week: string[]) => {
       const on = [...all.values()].filter((s) => s.start !== s.end && week.some((d) => runs(s, d)));
       return on.filter((s) => s.end >= from).length * 2 >= on.length;
     };
-    return usual([...near, ...now, ...ahead.slice(near.length)]) ?? usual(weeksOf(period, addDays(next, -14), -7, feedStart, to).filter(goOn))
+    return usual([...near, ...now.filter(goOn), ...ahead.slice(near.length)]) ?? usual(weeksOf(period, addDays(next, -14), -7, feedStart, to).filter(goOn))
       // No bus on the days without school of this feed: not the school ones in their place
       ?? (period === 'N' ? [...ahead, ...now][0] : undefined);
   };

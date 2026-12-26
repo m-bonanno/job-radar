@@ -68,5 +68,6 @@ it('stays up when it starts on a full disk, and does the rest of its start once 
   await until(() => (said.match(/\[start\]/g) ?? []).length > 3);
   assert.deepEqual(await ask(), { status: 'pending', alerts: false, alive: false });
   writeFileSync(join(scratch, 'room'), '');
-  assert.deepEqual(await until((now) => JSON.stringify(now).includes('filtered')), { status: 'filtered', alerts: true, alive: true });
+  // (each on a timer of its own)
+  assert.ok(await until((now) => JSON.stringify(now) === '{"status":"filtered","alerts":true,"alive":true}'));
 });

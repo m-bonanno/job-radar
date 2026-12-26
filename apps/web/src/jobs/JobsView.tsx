@@ -14,7 +14,7 @@ import { INBOX_DAYS } from '../lib/constants.ts';
 import { plural } from '../lib/format.ts';
 import { keyOf } from '../lib/lists.ts';
 import {
-  arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, foldPublishers, hiddenOf, hiddenToggles, listHeadline, noAiText, placeOf, quickCounts, revealed,
+  arrivedText, bucket, DEFAULT_FILTERS, emptyInbox, filterMatches, firstCards, foldPublishers, hiddenOf, hiddenToggles, listHeadline, noAiText, placeOf, quickCounts, revealed,
   sortFor, stagesText, summarize, tabCounts, unfoldPending, unnarrowed, type Filtered, type Filters, type ListItem, type Sort,
 } from '../lib/matches.ts';
 import { ARCHIVE_PAGE, useArchive } from '../hooks/useArchive.ts';
@@ -38,9 +38,9 @@ import type { Go } from '../lib/sections.ts';
 
 /**
  * What the list's address remembers beside it: a posting opened as a step of its own (a narrow screen), one nobody chose
- * (the first, the next after «Salva»)
+ * (the first, the next after «Salva»), and how many cards «Mostra altri» left on screen
  */
-type Step = { posting?: boolean; auto?: boolean } | null;
+type Step = { posting?: boolean; auto?: boolean; cards?: number } | null;
 const step = () => window.history.state as Step;
 
 /**
@@ -305,12 +305,25 @@ export function JobsView(props: {
     [list, current, unfolded, kept],
   );
   const isNew = (m: Match) => current === 'inbox' && since !== null && m.firstSeenAt > since;
-  // The archive's jobs not loaded yet: 50 more at a time
-  const remaining = inArchive ? Math.max(archived.total - list.length, 0) : 0;
+  // Every card costs a phone some milliseconds, at each visit: a long list is drawn 50 at a time. What is on the page stays
+  // there when others arrive above it, until the list is narrowed or sorted another way
+  const onPage = useMemo(() => new Set<string>(), [current, filters, place, sort, sentOnly, quick]);
+  const { cards, far } = firstCards(items, inArchive ? items.length : step()?.cards ?? ARCHIVE_PAGE, kept, onPage, unfolded);
+  // The cards not drawn yet, or the archive's jobs not loaded yet: 50 more at a time
+  const remaining = inArchive ? Math.max(archived.total - list.length, 0) : items.length - cards.length - far.length;
+  const moreCards = () => {
+    // They come before the button: the focus goes to the first of them
+    (document.activeElement as HTMLElement | null)?.blur();
+    restored.current = items[cards.length]!.m.jobId;
+    window.history.replaceState({ ...step(), cards: cards.length + ARCHIVE_PAGE }, '');
+    redraw();
+  };
   const loading = inArchive ? archived.loading : !props.loaded;
 
   const rows = loading ? [] : [...items.map((i) => i.m), ...waiting.shown];
   const ids = rows.map((m) => m.jobId);
+  // The cards on the page: the focus can go to these alone
+  const there = loading ? [] : [...cards, ...far].map(({ m }) => m.jobId).concat(waiting.shown.map((m) => m.jobId));
   const was: Drawn = drawn.current.bucket === current ? drawn.current : { bucket: current, ids: [], open: null, held: false };
   const held = heldPosting(was, ids, hasUnsaved());
   const auto = step()?.auto ?? false;
@@ -423,10 +436,13 @@ export function JobsView(props: {
     // An address of another page: App is about to open it
     if (loading || sought !== null || pageOf(window.location.hash) !== listHash(view)) return;
     drawn.current = { bucket: current, ids, open: shownId, held: held !== null && held === shownId };
+    for (const { m } of cards) onPage.add(m.jobId);
+    // As many for «Indietro» from another page
+    if (!inArchive && cards.length > (step()?.cards ?? ARCHIVE_PAGE)) window.history.replaceState({ ...step(), cards: cards.length }, '');
     const needs = addressNeeds({ wide, chosen, shown: shownId });
     if (needs === 'follow') window.history.replaceState({ ...step(), auto: true }, '', address(shownId));
     else if (needs === 'leave' && !goingBack.current) {
-      restored.current = nextInList(was.ids, ids, chosen!) ?? null;
+      restored.current = nextInList(was.ids, there, chosen!) ?? null;
       leaveAddress();
     } else if (window.location.hash === listHash('archive')) window.history.replaceState(step(), '', address()); // which of its lists
   });
@@ -452,9 +468,9 @@ export function JobsView(props: {
       return;
     }
     const f = focused.current;
-    if (!f || ids.includes(f.jobId) || !was.ids.includes(f.jobId)) return;
+    if (!f || there.includes(f.jobId) || !was.ids.includes(f.jobId)) return;
     focused.current = null;
-    ((f.inPosting && wide ? title.current : null) ?? target(nextInList(was.ids, ids, f.jobId)) ?? heading.current)?.focus();
+    ((f.inPosting && wide ? title.current : null) ?? target(nextInList(was.ids, there, f.jobId)) ?? heading.current)?.focus();
   };
   useEffect(mendFocus);
   // After the effect above: «Annulla» takes the focus from where the list left it, unless it went out of the list
@@ -482,6 +498,13 @@ export function JobsView(props: {
         open={m.jobId === shownId} beside={wide} now={now} noAi={noAi} />
       {after}
     </Fragment>
+  );
+  /** The other postings of its publisher, folded under it */
+  const folded = (more: ListItem['more']) => more && (
+    <Folded action={<Button size="s" variant="secondary" onClick={() => setUnfolded((s) => new Set(s).add(more.key))}>Mostra</Button>}>
+      {more.count === 1 ? 'Un altro annuncio' : `Altri ${more.count} annunci`} di <Strong>{more.publisher}</Strong>{' '}
+      {more.count === 1 ? 'che non dice' : 'che non dicono'} il nome dell'azienda
+    </Folded>
   );
   // The open posting is drawn in a box of its own, moved between the page and the sheet: turning a tablet, or zooming,
   // keeps what is being written
@@ -682,17 +705,21 @@ export function JobsView(props: {
           {/* One list of keyed rows: a card that moves between the scored ones and the ones in valutazione stays the same */}
           <Stack rowGap="m" hPadding={[0, 0]} render={<ul className="cards" tabIndex={-1} />}>
             {!loading && [
-              ...items.map(({ m, more }, i) => row(m, (
+              ...cards.map(({ m, more }, i) => row(m, (
                 <>
                   {fresh > 0 && i === 0 && <Divider color="var(--amber-text)">{plural(fresh, 'nuovo', 'nuovi')} dall'ultima visita</Divider>}
                   {fresh > 0 && i > 0 && isNew(items[i - 1]!.m) && !isNew(m) && <Divider tone="muted">Già visti</Divider>}
                 </>
-              ), more && (
-                <Folded action={<Button size="s" variant="secondary" onClick={() => setUnfolded((s) => new Set(s).add(more.key))}>Mostra</Button>}>
-                  {more.count === 1 ? 'Un altro annuncio' : `Altri ${more.count} annunci`} di <Strong>{more.publisher}</Strong>{' '}
-                  {more.count === 1 ? 'che non dice' : 'che non dicono'} il nome dell'azienda
-                </Folded>
-              ))),
+              ), folded(more))),
+              // Where the next ones come, before the ones in valutazione
+              remaining > 0 && (
+                <Row key="more" hAlign="safe center" vPadding="s" render={<li />}>
+                  <Button variant="secondary" disabled={archived.busy} onClick={inArchive ? archived.more : moreCards}>
+                    {remaining === 1 ? "Mostra l'ultimo" : `Mostra altri ${Math.min(ARCHIVE_PAGE, remaining)} (ne restano ${remaining})`}
+                  </Button>
+                </Row>
+              ),
+              ...far.map(({ m, more }) => row(m, null, folded(more))),
               waiting.folded > 0 && (
                 <Folded key="pending-fold" action={(
                   <Button size="s" variant="secondary" aria-expanded={showPending} onClick={() => setShowPending((s) => !s)}>
@@ -705,14 +732,6 @@ export function JobsView(props: {
               ...waiting.shown.map((m) => row(m, null, null)),
             ]}
           </Stack>
-
-          {!loading && remaining > 0 && (
-            <Row hAlign="safe center">
-              <Button variant="secondary" disabled={archived.busy} onClick={archived.more}>
-                Mostra altri {Math.min(ARCHIVE_PAGE, remaining)} (ne restano {remaining})
-              </Button>
-            </Row>
-          )}
         </Stack>
         {beside && <section className="reader" aria-label="Annuncio aperto" ref={put} />}
       </Grid>

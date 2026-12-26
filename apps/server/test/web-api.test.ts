@@ -47,12 +47,13 @@ describe("the web's API calls", () => {
   it('reach a job by its ids, with its list, archive page, state, application, letter and itinerary', async () => {
     const [profile] = await api.profiles();
     const id = upsertJob({
-      source: 'freehire', sourceId: 'a', title: 'Segretario/a', company: 'Studio A', location: 'Rho (MI)', url: 'https://example.com/a',
+      source: 'freehire', sourceId: 'a', title: 'Segretario/a', company: 'Studio A', location: 'Rho - MI', url: 'https://example.com/a',
     }).row.id;
     createMatch(id, profile!.id, 'segretario', null);
 
-    const [m] = (await api.matches(profile!.id)).matches;
+    const { matches: [m], seenPlaces } = await api.matches(profile!.id);
     assert.equal(m?.jobId, 'freehire:a');
+    assert.deepEqual(seenPlaces, ['Rho'], 'as it is kept once accepted');
     assert.equal((await api.match(profile!.id, m!.jobId)).jobId, m!.jobId);
     // The job id's ':' is escaped in the path
     assert.equal(sent.at(-1), `GET /api/matches/${profile!.id}/freehire%3Aa`);
@@ -76,7 +77,10 @@ describe("the web's API calls", () => {
     // «Ho sollecitato» and «Ricordamelo tra 4 giorni» only while it waits for an answer
     await assert.rejects(api.followUp(m!, 'later'), /Candidatura non trovata/);
     await assert.rejects(api.followUp(m!, 'soon' as 'later'), /Richiesta non valida/);
-    await api.setApplication(m!, { at, stage: 'sent', notes: '' });
+    // Each field on its own: two saved close together both stay
+    await Promise.all([api.setApplication(m!, { stage: 'sent' }), api.setApplication(m!, { notes: 'Richiamano lunedì' })]);
+    const kept = (await api.setApplication(m!, {})).application;
+    assert.deepEqual([kept?.at, kept?.stage, kept?.notes], [at, 'sent', 'Richiamano lunedì']);
     const daysTo = (iso: string | null | undefined) => Math.round((Date.parse(iso!) - Date.now()) / 86_400_000);
     const later = (await api.followUp(m!, 'later')).application;
     assert.equal(daysTo(later?.remindAfter), SNOOZE_DAYS);

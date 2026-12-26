@@ -282,11 +282,10 @@ export async function onButton(q: CallbackQuery, now = Date.now()): Promise<void
   if (keyboard) await setKeyboard(messageId, keyboard, chatId);
 }
 
-/** /start <code> or /stop in a private chat with the bot (telegramLink.ts): the answer, and Profilo is told */
+/** /start <code> or /stop in a private chat with the bot (telegramLink.ts): the answer */
 export async function onCommand(chatId: number, text: string, now = Date.now()): Promise<void> {
   const reply = commandReply(text, String(chatId), now, await aiSetup());
   if (!reply) return;
-  for (const p of reply.changed) broadcast('profile', { profileId: p.id });
   if (reply.changed.length) log(`[telegram] a private chat was ${text.trim().startsWith('/stop') ? 'unlinked' : 'linked'} (${reply.changed.length} profile(s))`);
   await sendTelegram(reply.html, undefined, String(chatId));
 }

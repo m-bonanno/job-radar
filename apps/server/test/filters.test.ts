@@ -67,6 +67,13 @@ describe('filterJob', () => {
     assert.match(at('ferrara')!, /zona esclusa: Ferrara/i);
   });
 
+  it('takes an excluded town typed with its province for the one a location starts with, not for the province', () => {
+    const milan = { ...profile, location: { ...profile.location, searchWhere: 'Milano', allowedPlaces: ['Milano'], blockedPlaces: ['Sesto San Giovanni (MI)', 'Milano (MI)'] } };
+    assert.deepEqual(filterRule(job({ location: 'Sesto San Giovanni, Milano' }), milan), { kind: 'blocked-place', value: 'Sesto San Giovanni (MI)' });
+    assert.equal(filterRule(job({ location: 'Rho, Milano' }), milan), null);
+    assert.equal(filterRule(job({ location: 'Milano, Lombardia' }), milan), null, 'accepted: only where the province is written');
+  });
+
   it('leaves a whole region or "Italia" to the AI', () => {
     assert.equal(filterJob(job({ location: 'Emilia-Romagna, Italia' }), profile), null);
     assert.equal(filterJob(job({ location: 'Umbria' }), profile), null);

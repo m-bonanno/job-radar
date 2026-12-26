@@ -1,5 +1,5 @@
 import { postingLanguage } from './postingLanguage.ts';
-import { namesPlace, normalize, STREET } from './text.ts';
+import { namesPlace, normalize, STREET, townOf } from './text.ts';
 import type { Profile } from './types.ts';
 import type { FilterResult, PostingLanguage, RemoteArea } from '../../../shared/types.ts';
 
@@ -180,7 +180,7 @@ const COUNTRIES: { label: string; area: CountryArea; names: string[]; codes?: st
 ];
 
 /** Italian province codes ("Bergamo, BG"): after a comma they are never read as a country's code */
-const PROVINCES = new Set(`ag al an ao ap aq ar at av ba bg bi bl bn bo br bs bt bz ca cb ce ch ci cl cn co cr cs ct cz en fc fe
+export const PROVINCES = new Set(`ag al an ao ap aq ar at av ba bg bi bl bn bo br bs bt bz ca cb ce ch ci cl cn co cr cs ct cz en fc fe
   fg fi fm fo fr ge go gr im is kr lc le li lo lt lu mb mc me mi mn mo ms mt na no nu og or ot pa pc pd pe pg pi pn po pr ps
   pt pu pv pz ra rc re rg ri rm rn ro sa si so sp sr ss su sv ta te tn to tp tr ts tv ud va vb vc ve vi vr vs vt vv`.split(/\s+/));
 
@@ -217,6 +217,17 @@ export function remoteAbroad(location: string, where: RemoteWhere = {}): string 
     ?? (italian ? undefined : COUNTRIES.find((c) => (c.cities ?? []).some((n) => loc.includes(` ${n} `))));
   if (!country || country.area === area) return null;
   return country.label;
+}
+
+/**
+ * A place without the code of its province («Rho (MI)», «Rho - MI», «rho mi»): sites don't write it, or not that way.
+ * «Provincia BG», «Municipio VI», «Roma VI» and «Arena Po» are whole names
+ */
+export function placeAlone(typed: string): string {
+  const [, place = '', gap = '', code = ''] = /^(.*[^\s,(/–—-])([\s,(/–—-]+)([a-z]{2})\)?$/i.exec(typed) ?? [];
+  const river = !gap.trim() && /^po$/i.test(code) && !(code === 'PO' && /[a-z]/.test(place));
+  const whole = river || /(^|\s)roma vi$/i.test(typed) || /(^|\s)(di|prov\.?|provincia|municipio|zona)$/i.test(place);
+  return PROVINCES.has(code.toLowerCase()) && !whole ? place : typed;
 }
 
 /**
@@ -258,6 +269,10 @@ export function filterJob(job: FilterInput, profile: Profile): FilterResult | nu
   // In capitals: a source may write the town in small letters, and only a street called like it is left out
   const blockedHere = blocked.find((p) => mentions(loc, normalize(p)) && namesPlace(job.location!.toUpperCase(), p));
   if (blockedHere) return { kind: 'blocked-place', value: blockedHere };
+  // One typed with its province («Rho (MI)») is also the town a location starts with («Rho, Milano»), unless it is accepted
+  const town = townOf(job.location);
+  const blockedTown = allowed.some((p) => normalize(p) === town) ? undefined : blocked.find((p) => town === normalize(placeAlone(p)));
+  if (blockedTown) return { kind: 'blocked-place', value: blockedTown };
 
   const isRemote = REMOTE.test(loc) || REMOTE.test(normalize(job.title));
   // Remote, but for a country outside the profile's remote area (e.g. a US job for someone in Italy)

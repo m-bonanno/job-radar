@@ -3,6 +3,7 @@ import type { ServerResponse } from 'node:http';
 import { describe, it } from 'node:test';
 import { onServerEvent } from '../../../shared/api.ts';
 import { addClient, broadcast } from '../src/events.ts';
+import { createProfile, saveProfile } from '../src/profiles.ts';
 
 // The live updates as the page receives them: what broadcast() writes, and what onServerEvent() hands on
 
@@ -31,6 +32,15 @@ describe('the live updates', () => {
     p.close();
     broadcast('jobs', {});
     assert.equal(p.written.length, 4);
+  });
+
+  it('tell every open page of a profile saved from another one', () => {
+    const profile = createProfile({ name: 'Alex', town: 'Rho', queries: ['segreteria'] });
+    assert.ok(typeof profile !== 'string', String(profile));
+    const p = page();
+    saveProfile({ ...profile, notes: 'Altre note' });
+    p.close();
+    assert.equal(p.written.at(-1), `event: profile\ndata: {"profileId":"${profile.id}"}\n\n`);
   });
 
   it('reach the page parsed and typed', () => {

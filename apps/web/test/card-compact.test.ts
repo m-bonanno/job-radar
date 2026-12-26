@@ -81,6 +81,19 @@ describe('the pay on a card', () => {
   });
 });
 
+describe('the hours on a card', () => {
+  it('are part-time under 35 a week; from 35 to 39 only when the posting says so', async () => {
+    const line = async (weeklyHours: number, partTime = false) => seen(await card(match({
+      partTime, facts: { pay: null, ccnl: null, level: null, contract: null, weeklyHours, workMode: null, experienceYears: null, benefits: [] },
+    })), '.fact-line');
+    assert.equal(await line(36), '36 h a settimana');
+    assert.equal(await line(39), '39 h a settimana');
+    assert.equal(await line(24), 'Part-time, 24 h a settimana', 'read by the AI only');
+    assert.equal(await line(36, true), 'Part-time, 36 h a settimana');
+    assert.equal(await line(40, true), '40 h a settimana', '«part time/full time» in the title');
+  });
+});
+
 describe('the title of a card', () => {
   it('opens the posting, says which one is open, and leaves the way out to «Apri sul sito»', async () => {
     const $ = await card(match({}));
@@ -223,6 +236,13 @@ describe('the status tag of a card', () => {
     const open = await render(waiting, profile, { open: true, now });
     assert.equal(open('.status-tag').length, 0);
     assert.match(open('.posting-body').text(), /Nessuna risposta da 9 giorni/);
+    // Sent late in the evening: the calendar's days in both, though the eighth time 24 hours isn't over
+    const late = new Date();
+    late.setDate(late.getDate() - 8);
+    late.setHours(23, 59, 59);
+    const box = await render({ ...waiting, application: { ...waiting.application!, at: late.toISOString() } }, profile, { open: true });
+    assert.match(box('.posting-body').text(), /8 giorni fa/);
+    assert.match(box('.posting-body').text(), /Nessuna risposta da 8 giorni/);
   });
 });
 

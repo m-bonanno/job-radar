@@ -60,8 +60,8 @@ type When = Pick<Interview, 'at' | 'zone'>;
 export const dayIn = (ms: number, timeZone?: string): string =>
   new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone }).format(ms);
 
-/** Calendar days from now to an interview: 0 today, 1 tomorrow, -1 yesterday */
-export const daysAway = ({ at, zone }: When, now = Date.now()): number =>
+/** Calendar days from now to an interview, or to a moment by this device's clock: 0 today, 1 tomorrow, -1 yesterday */
+export const daysAway = ({ at, zone }: { at: string; zone?: string }, now = Date.now()): number =>
   Math.round((Date.parse(dayIn(Date.parse(at), zone)) - Date.parse(dayIn(now, zone))) / 86_400_000);
 
 /** «10:00» */

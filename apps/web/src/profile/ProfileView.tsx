@@ -29,12 +29,13 @@ import { CvBuilder } from './CvBuilder.tsx';
 import { ExcludeWords } from './ExcludeWords.tsx';
 import { Columns } from './Columns.tsx';
 import { PhotoField } from './PhotoField.tsx';
+import { NumberText } from './NumberText.tsx';
 import { PostingLanguages } from './PostingLanguages.tsx';
 import { relatedGroups, titleSuggestions } from '../../../../shared/suggestions.ts';
 import { TravelSettings } from './TravelSettings.tsx';
 import { editedTabs, FIRST_PROFILE_TAB, PROFILE_TABS, profileHash, profileIndex, type ProfilePart, type ProfileTab } from '../lib/profileTabs.ts';
 import {
-  barFocusAfter, draftProblems, SAVES_NOW, saveBarRows, savedShownFor, savedText, scoringChanged,
+  barFocusAfter, draftProblems, followSaved, SAVES_NOW, saveBarRows, savedShownFor, savedText, scoringChanged,
 } from '../lib/profileForm.ts';
 import { useDirty } from '../lib/dirty.ts';
 import { homeSaveNote, homeText } from '../lib/firstSteps.ts';
@@ -58,7 +59,6 @@ function suggestionsFor(queries: string[], titles: string[]) {
 }
 
 const clean = (list: string[]) => list.map((s) => s.trim()).filter(Boolean);
-const RADIUS = LIMITS.radiusKm;
 
 /** An id for a new track, unlike the ones in use */
 function newTrackId(tracks: Profile['tracks']): string {
@@ -149,11 +149,13 @@ export function ProfileView(props: {
   const [homeWarning, setHomeWarning] = useState<string>();
   const ids = { starWhy: useId(), saveWhy: useId() };
 
-  // A chat linked or unlinked from Telegram changed the saved profile: the form takes it, keeping the other edits
-  const { chatId, telegram } = profile.notify;
+  // Saved from another page or changed from Telegram: the form takes it, keeping its own edits
+  const last = useRef(profile);
   useEffect(() => {
-    setDraft((d) => (d.notify.chatId === chatId && d.notify.telegram === telegram ? d : { ...d, notify: { ...d.notify, chatId, telegram } }));
-  }, [chatId, telegram]);
+    const before = last.current;
+    last.current = profile;
+    setDraft((d) => followSaved(d, before, profile));
+  }, [profile]);
 
   const dirty = JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(profile));
   const problems = draftProblems(draft);
@@ -225,7 +227,9 @@ export function ProfileView(props: {
     const before = normalize(profile);
     const { searchStarted, skipped, homeWarning: warning, ...saved } = await api.saveProfile(normalize(draft));
     setHomeWarning(warning);
-    setDraft(saved);
+    // A new address may take seconds to look up: what was typed meanwhile stays, to be saved too
+    setDraft((d) => followSaved(d, draft, saved));
+    last.current = saved;
     onSaved(saved);
     if (scoringChanged(before, normalize(saved))) setRescoreHint(true);
     if (!before.notify.telegram && saved.notify.telegram) setSendBestHint(true);
@@ -311,14 +315,10 @@ export function ProfileView(props: {
               description={'Se non lo spunti, i turni non vengono scartati: scrivi qui sotto, in «Cosa ti interessa e cosa no», cosa non va '
                 + "(es. «niente domenica»). Per l'AI il lavoro di notte è dalle 22 alle 6."} />
           </Group>
-          <Textfield type="number" min={LIMITS.minNetMonthly.min} max={LIMITS.minNetMonthly.max} step={50} fullWidth
-            label="Netto minimo al mese (facoltativo)" endAddon={<Unit>€</Unit>} placeholder="es. 1200" value={draft.minNetMonthly ?? ''}
+          <NumberText limits={LIMITS.minNetMonthly} label="Netto minimo al mese (facoltativo)" endAddon={<Unit>€</Unit>} placeholder="es. 1200"
+            value={draft.minNetMonthly} onNumber={(euro) => set('minNetMonthly', euro)}
             description={'Gli annunci che scrivono una paga più bassa vengono dopo gli altri, con «sotto il tuo minimo»: non spariscono. Quelli '
-              + 'senza paga scritta restano dove sono.'}
-            onChange={(e) => {
-              const v = e.target.valueAsNumber;
-              set('minNetMonthly', Number.isFinite(v) && v > 0 ? Math.round(v) : undefined);
-            }} />
+              + 'senza paga scritta restano dove sono.'} />
         </Columns>
         <LongText label="Cosa ti interessa e cosa no" description={notesHint(cloud)} rows={5} value={draft.notes} maxLength={LIMITS.notes}
           placeholder="Es. Preferisco l'ufficio, va bene anche il negozio. Non posso lavorare la sera."
@@ -361,7 +361,7 @@ export function ProfileView(props: {
             <Textfield type="text" label="Indirizzo di casa" value={draft.home?.address ?? ''} maxLength={LIMITS.homeAddress} autoComplete="street-address"
               fullWidth placeholder="Via Roma 12, 20121 Milano" description={homeStatus(profile, draft, homeWarning)}
               // The same address as saved keeps its position; a new one is looked up on save
-              onValueChange={(address) => set('home', address.trim() === profile.home?.address ? profile.home : { address })} />
+              onValueChange={(address) => set('home', address.trim() === profile.home?.address ? { ...profile.home, address } : { address })} />
             {profile.home && draft.home?.address.trim() === profile.home.address && (
               <HomePoint profile={profile} onSaved={(p) => {
                 onSaved(p);
@@ -382,14 +382,11 @@ export function ProfileView(props: {
               ? `Quando salvi, Job Radar cerca lavoro a ${draft.location.searchWhere.trim()} e qui sotto compaiono i suoi quartieri e i paesi vicini. `
                 + 'Le zone accettate finora restano: togli quelle che non ti servono più.'
               : undefined} />
-          <Textfield type="number" label={`Quanto lontano da ${draft.location.searchWhere.trim() || 'lì'}`} endAddon={<Unit>km</Unit>} min={RADIUS.min} max={RADIUS.max}
-            value={draft.location.radiusKm} fullWidth
+          <NumberText limits={LIMITS.radiusKm} label={`Quanto lontano da ${draft.location.searchWhere.trim() || 'lì'}`} endAddon={<Unit>km</Unit>}
+            value={draft.location.radiusKm}
             description="Fin lì cercano i siti di annunci; poi restano solo le zone che accetti qui sotto."
-            onChange={(e) => {
-              // An empty field keeps the last number (0 km would find nothing)
-              const km = e.target.valueAsNumber;
-              if (Number.isFinite(km)) set('location', { ...draft.location, radiusKm: Math.min(RADIUS.max, Math.max(RADIUS.min, Math.round(km))) });
-            }} />
+            // An empty field goes back to the saved number (0 km would find nothing)
+            onNumber={(km) => set('location', { ...draft.location, radiusKm: km ?? profile.location.radiusKm })} />
         </Columns>
         <AreaPicker profileId={profile.id} location={draft.location} homeAt={`${profile.home?.lat ?? ''},${profile.home?.lon ?? ''}`}
           town={profile.location.searchWhere} radiusKm={profile.location.radiusKm} seenPlaces={seenPlaces}

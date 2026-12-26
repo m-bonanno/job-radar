@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { CV_MAX_BYTES, maxBirthYear, PROFILE_LIMITS } from '../../../shared/rules.ts';
 import { addCv, createProfile, moveTown, validateProfile } from '../src/profiles.ts';
 import type { Profile } from '../../../shared/types.ts';
+import { filterJob } from '../src/filters.ts';
 
 const example = JSON.parse(readFileSync(new URL('../../../examples/profile.example.json', import.meta.url), 'utf8')) as Record<string, unknown>;
 
@@ -168,6 +169,28 @@ describe('createProfile and addCv limits', () => {
     assert.match(String(createProfile(body('Alex', 'T'.repeat(L.town + 1)))), new RegExp(`massimo ${L.town} caratteri`));
   });
 
+  it('looks for the town alone, however its province is written, also in a profile saved before', () => {
+    for (const town of ['Rho', 'Rho (MI)', 'Rho(MI)', 'Rho, MI', 'Rho, Milano', 'Rho (Milano)', 'Rho MI', 'Rho mi', 'Rho - MI', 'Rho – MI', 'Rho/MI']) {
+      const p = createProfile(body('Alex', town));
+      assert.ok(typeof p !== 'string', String(p));
+      assert.deepEqual([p.location.label, p.location.searchWhere, p.location.allowedPlaces], ['Rho', 'Rho', ['Rho']], town);
+      for (const location of ['Rho', 'Rho, Lombardia', 'Rho, Provincia di Milano']) assert.equal(filterJob({ title: 'Segretario/a', location }, p), null, town);
+    }
+    const saved = (location: Partial<Profile['location']>) => {
+      const p = validateProfile({ ...example, location: { ...(example.location as object), ...location } }, 'x');
+      assert.ok(typeof p !== 'string', String(p));
+      return p;
+    };
+    const old = saved({ label: 'Rho (MI) e dintorni', searchWhere: 'Rho (MI)', allowedPlaces: ['Rho', 'Rho (MI)'], blockedPlaces: ['Milano (MI)'] });
+    assert.deepEqual([old.location.label, old.location.searchWhere, old.location.allowedPlaces], ['Rho e dintorni', 'Rho', ['Rho']]);
+    // Not the excluded ones: «Milano» alone would leave out more than was asked
+    for (const location of ['Rho, Milano', 'Rho (MI)']) assert.equal(filterJob({ title: 'Segretario/a', location, description: 'A venti minuti da Milano' }, old), null, location);
+    assert.equal(filterJob({ title: 'Segretario/a', location: 'Milano (MI)' }, old)?.kind, 'blocked-place');
+    // A district in brackets stays: the town alone would accept all of it
+    const whole = ['Arena Po', 'ARENA PO', 'Provincia di BG', 'Provincia BG', 'Prov. BG', 'Municipio VI', 'Roma VI', 'Milano (Niguarda)', 'Barcellona ES', 'Ro'];
+    assert.deepEqual(saved({ allowedPlaces: [...whole, 'Prato PO', 'Thiene VI', 'Roma RM'] }).location.allowedPlaces, [...whole, 'Prato', 'Thiene', 'Roma']);
+  });
+
   it(`keeps the first ${L.queries.items} searches of a new profile`, () => {
     const p = createProfile({ name: 'Alex', town: 'Rho', queries: words(L.queries.items + 5) });
     assert.ok(typeof p !== 'string', String(p));
@@ -192,7 +215,7 @@ describe('a new search town (Profilo → Dove, #248)', () => {
     ({ label: 'Rho', searchWhere: 'Rho', radiusKm: 15, allowedPlaces: ['Rho', 'Pero'], allowRemote: false, ...p });
 
   it('becomes an accepted zone, the old town and the others staying, and the area name the AI reads follows', () => {
-    const after = area({ searchWhere: 'Lainate', blockedPlaces: ['lainate', 'Arese'] });
+    const after = area({ searchWhere: 'Lainate', blockedPlaces: ['lainate', 'Lainate (MI)', 'Arese'] });
     moveTown(area(), after);
     assert.deepEqual(after.allowedPlaces, ['Rho', 'Pero', 'Lainate']);
     assert.deepEqual(after.blockedPlaces, ['Arese']);

@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { Button, Stack, Surface, Textfield } from '@viraui/react';
-import { dayIn, interviewOver } from '../../../../shared/interview.ts';
+import type { ApiBody } from '../../../../shared/api.ts';
+import { dayIn, daysAway, interviewOver } from '../../../../shared/interview.ts';
 import { APP_STAGE_LABEL, APP_STAGES, followUpDue, SNOOZE_DAYS } from '../../../../shared/rules.ts';
-import { api, type AppStage, type Match } from '../api.ts';
+import { api, type Match } from '../api.ts';
 import { Choice } from '../components/Choice.tsx';
 import { Icon, ICON } from '../components/Icon.tsx';
 import { LongText } from '../components/LongText.tsx';
@@ -39,6 +40,13 @@ export function ApplicationRow(props: {
   const [editing, setEditing] = useState(false);
   useDirty(`notes:${m.profileId}:${m.jobId}`, editing && notes !== noted);
   const save = useAction(3000);
+  // «Inviata il» while it is changed. A day picked is saved at once, one typed with Enter or when the field is left: «1», on
+  // its way to «15», is a day already. On its own: what is pressed next isn't switched off meanwhile, only the field
+  const [day, setDay] = useState<string>();
+  const typing = useRef(false);
+  const dated = useAction();
+  const sent = app ? dayIn(Date.parse(app.at)) : '';
+  useDirty(`day:${m.profileId}:${m.jobId}`, Boolean(day) && day !== sent && !dated.busy);
   const followed = useAction(6000);
   // The buttons of a question go with it: the focus goes to «A che punto è», the next thing to keep up to date (#162)
   const stage = useRef<HTMLButtonElement>(null);
@@ -46,22 +54,32 @@ export function ApplicationRow(props: {
   const opener = useReturnFocus(editing);
   if (!app) return null;
 
-  const kept = { at: app.at, stage: app.stage, notes: app.notes };
-  const update = (patch: { at?: string; stage?: AppStage; notes?: string }, done?: string) => save.run(async () => {
-    onChange(await api.setApplication(m, { ...kept, ...patch }));
+  const update = (patch: ApiBody<'PUT /api/matches/:profileId/:jobId/application'>, done?: string) => save.run(async () => {
+    dated.clear();
+    onChange(await api.setApplication(m, patch));
     if (patch.notes !== undefined) setEditing(false);
     return done;
   });
+  const saveDay = async (d = day) => {
+    if (dated.busy) return;
+    if (d && d !== sent) {
+      save.clear();
+      await dated.run(async () => onChange(await api.setApplication(m, { at: new Date(`${d}T12:00:00`).toISOString() })));
+    }
+    // The day saved again, unless it was changed meanwhile
+    setDay((now) => (now === d ? undefined : now));
+  };
   const edit = () => {
     setNotes(app.notes);
     setNoted(app.notes);
     setEditing(true);
   };
-  const due = followUpDue(app, followUpDays);
+  // Whether it is time goes by the hours, as the reminders do; how many days, by the calendar as in «8 giorni fa»
+  const due = followUpDue(app, followUpDays) === null ? null : -daysAway(app.stage === 'sent' ? { at: app.at } : app.interview!);
   const over = app.stage === 'interview' && app.interview !== null && interviewOver(app.interview);
   const answer = (action: 'done' | 'later' | 'waiting' | 'offer' | 'no') => followed.run(async () => {
     const outcome = action === 'offer' || action === 'no';
-    const next = await (outcome ? api.setApplication(m, { ...kept, stage: action }) : api.followUp(m, action));
+    const next = await (outcome ? api.setApplication(m, { stage: action }) : api.followUp(m, action));
     onFollowedUp?.(m.jobId);
     onChange(next);
     stage.current?.focus();
@@ -75,8 +93,19 @@ export function ApplicationRow(props: {
       <Surface border="all" radius="m" color={app.stage === 'offer' ? 'var(--good-soft)' : app.stage === 'no' ? 1 : 2} hPadding="m" vPadding="m" />
     )}>
       <Row columnGap="m" rowGap="m" vAlign="start">
-        <Textfield type="date" label="Inviata il" description={sentAgo(app.at)} value={dayIn(Date.parse(app.at))} max={dayIn(Date.now())}
-          disabled={save.busy} onValueChange={(day) => day && update({ at: new Date(`${day}T12:00:00`).toISOString() })} />
+        <Textfield type="date" label="Inviata il" description={sentAgo(app.at)} value={day ?? sent} max={dayIn(Date.now())} readOnly={dated.busy}
+          onKeyDown={(e) => {
+            typing.current = true;
+            if (e.key === 'Enter') void saveDay();
+          }}
+          onValueChange={(d) => {
+            setDay(d);
+            if (!typing.current) void saveDay(d);
+          }}
+          onBlur={() => {
+            typing.current = false;
+            void saveDay();
+          }} />
         <Choice ref={stage} label="A che punto è" value={app.stage} disabled={save.busy} onChange={(s) => update({ stage: s })}
           options={APP_STAGES.map((s) => [s, s === 'interview' && over ? 'Colloquio fatto' : APP_STAGE_LABEL[s]])} minWidth="12rem" />
       </Row>
@@ -120,7 +149,7 @@ export function ApplicationRow(props: {
           </Button>
         )}
       </Row>
-      <StatusText msg={save.msg} />
+      <StatusText msg={save.msg ?? dated.msg} />
     </Stack>
   );
 }

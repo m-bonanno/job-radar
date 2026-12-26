@@ -1,5 +1,5 @@
 import {
-  ANY_WORK, APP_STAGE_LABEL, companyParts, daysSince, followUpDue, formatKm, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith,
+  ANY_WORK, APP_STAGE_LABEL, companyParts, followUpDue, formatKm, inboxCutoff, passesQuick, passesWork, placeName, QUICK_FILTERS, quickWith,
   SCORE_GREAT, SCORE_LABEL, showDistance, travelMinutes, TRUST_LABEL, TRUST_MIN, usesTransit, usesTravel, waitingSince, type WorkFilters,
 } from '../../../../shared/rules.ts';
 import { interviewAhead } from '../../../../shared/interview.ts';
@@ -153,11 +153,8 @@ export function statusTag(m: Match, now: number, isNew: boolean): StatusTag | nu
     : null;
 }
 
-/** When an application was sent: «oggi», «ieri», «9 giorni fa» */
-export function sentAgo(at: string, now = Date.now()): string {
-  const days = daysSince(at, now);
-  return days <= 0 ? 'oggi' : days === 1 ? 'ieri' : `${days} giorni fa`;
-}
+/** When an application was sent, by this device's calendar: «oggi», «ieri», «9 giorni fa» */
+export const sentAgo = (at: string, now = Date.now()): string => daysAgo({ at }, now);
 
 /**
  * Where an application stands, on its card: when its interview is, how long it has waited, in amber once it is time to
@@ -581,6 +578,19 @@ export function foldPublishers(list: Match[], open: ReadonlySet<string>, kept: R
     items.push(item);
   }
   return items;
+}
+
+/**
+ * What is drawn of a long list: the first `limit` cards, down to the last one already on the page (`onPage`: others arrive
+ * above it) and, after the button for more, what was asked for further down: the ones opened in this visit (`kept`), which
+ * take the focus back, and those of a publisher unfolded there (`open`)
+ */
+export function firstCards(
+  items: ListItem[], limit: number, kept: ReadonlySet<string>, onPage: ReadonlySet<string> = new Set(), open: ReadonlySet<string> = new Set(),
+): { cards: ListItem[]; far: ListItem[] } {
+  const first = Math.max(limit, items.findLastIndex(({ m }) => onPage.has(m.jobId)) + 1);
+  const asked = ({ m }: ListItem) => kept.has(m.jobId) || (!m.employer && open.has(m.publisher?.toLowerCase() ?? ''));
+  return { cards: items.slice(0, first), far: items.slice(first).filter(asked) };
 }
 
 /**

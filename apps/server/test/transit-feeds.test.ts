@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, utimesSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmdirSync, utimesSync } from 'node:fs';
 import { after, describe, it, mock } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { InjectOptions } from 'fastify';
@@ -212,5 +212,10 @@ describe('Impostazioni → «Autobus»', async () => {
     assert.equal(loadNetwork()?.trips[0]!.validUntil, '2026-12-31', 'a trip with no last day of its own ends with the timetable');
     assert.equal((await call('GET', '/api/transit/feeds')).json().current.byApp, false);
     assert.equal((await call('DELETE', '/api/transit/feeds')).json().current.byApp, false);
+    // No room for a new timetable (here a folder has its place): the stops in use stay with it
+    mkdirSync(`${TIMETABLE_FILE}.tmp`);
+    assert.throws(() => saveNetwork({ ...hand, stops: { Municipio: { lat: 45.7, lon: 9.67, source: 'gtfs', approximate: false } } }));
+    rmdirSync(`${TIMETABLE_FILE}.tmp`);
+    assert.deepEqual(loadNetwork()?.stops, {});
   });
 });

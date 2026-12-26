@@ -19,6 +19,7 @@ import { editedLetter, letterStyle, writeLetter } from '../letter.ts';
 import { interviewMessage, writeInterviewPrep } from '../interview.ts';
 import { cvForJob } from '../cvDoc.ts';
 import { chatOf, sendTelegram, telegramReady } from '../telegram.ts';
+import { placeAlone } from '../filters.ts';
 import { log } from '../log.ts';
 import { forgetAnswered } from '../notifications.ts';
 import { errorText, failure, telegramPlain } from '../plainError.ts';
@@ -69,7 +70,8 @@ export function matchRoutes(app: FastifyInstance): void {
     const profileId = req.query.profile ?? visibleProfiles(req.person, listProfiles())[0]?.id;
     if (!profileId) return { matches: [], seenPlaces: [], exclusions: {}, languageExclusions: {} };
     return {
-      matches: listMatches(profileId), seenPlaces: seenPlaces(profileId), exclusions: exclusionCounts(profileId),
+      // The places as an accepted zone is kept, or they would be offered again once accepted
+      matches: listMatches(profileId), seenPlaces: [...new Set(seenPlaces(profileId).map(placeAlone))], exclusions: exclusionCounts(profileId),
       languageExclusions: languageExclusionCounts(profileId),
     };
   });
@@ -247,11 +249,11 @@ export function matchRoutes(app: FastifyInstance): void {
     '/api/matches/:profileId/:jobId/application',
     async (req, reply) => {
       const { jobId, profileId } = req.params;
-      const app = applicationUpdate(req.body);
+      const before = getMatch(jobId, profileId)?.application;
+      const app = before && applicationUpdate(before, req.body);
       if (typeof app === 'string') return reply.code(400).send({ error: app });
-      const before = getMatch(jobId, profileId)?.application?.stage;
-      if (!setApplication(jobId, profileId, app)) return reply.code(404).send({ error: 'Candidatura non trovata.' });
-      if (app.stage === 'interview' && before !== 'interview') anotherInterview(jobId, profileId);
+      if (!app || !setApplication(jobId, profileId, app)) return reply.code(404).send({ error: 'Candidatura non trovata.' });
+      if (app.stage === 'interview' && before.stage !== 'interview') anotherInterview(jobId, profileId);
       const match = getMatch(jobId, profileId);
       forgetAnswered(match);
       broadcast('match', match);

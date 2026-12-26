@@ -6,8 +6,8 @@ import { DEFAULT_COMMUTE } from '../../../shared/rules.ts';
 import { EXCLUDE_GROUPS, EXCLUDE_PRESETS } from '../../../shared/suggestions.ts';
 import type { Profile } from '../../../shared/types.ts';
 import {
-  barFocusAfter, channelInUse, commuteSummary, coveredBy, draftProblems, relearnOptions, SAVES_NOW, saveBarRows, savedShownFor, savedText, scoreChoiceOf,
-  languageLabel, languagesSkipped, scoreWords, scoringChanged,
+  barFocusAfter, channelInUse, commuteSummary, coveredBy, draftProblems, followSaved, languageLabel, languagesSkipped, readNumber, relearnOptions,
+  SAVES_NOW, saveBarRows, savedShownFor, savedText, scoreChoiceOf, scoreWords, scoringChanged,
 } from '../src/lib/profileForm.ts';
 import type { ProfileTab } from '../src/lib/profileTabs.ts';
 import { field, folded, group, menu, tick } from './render.ts';
@@ -75,6 +75,44 @@ describe('the bar at the bottom of Profilo', () => {
     assert.equal(barFocusAfter({ ...at, wasInBar: false, asked: true, barThere: true }), 'bar', '«Salva» asked for it');
     assert.equal(barFocusAfter({ ...at, lost: false, barThere: false }), null, 'the focus went elsewhere meanwhile');
     assert.equal(barFocusAfter({ ...at, wasInBar: false, barThere: false }), null, 'it was never in the bar');
+  });
+});
+
+describe('a profile saved from another page while this one is open', () => {
+  it('comes into the form, all but what was edited here', () => {
+    const before = profile({ minNetMonthly: 1100 });
+    // Meanwhile, on the phone: a word to exclude, a CV, a chat
+    const now = profile({ exclude: { keywords: ['provvigion*', 'call center'] }, cvFiles: ['cv/p1/CV.pdf'], notify: { telegram: true, chatId: '12345', minScore: 75 } });
+    assert.deepEqual(followSaved(before, before, now), now, 'nothing typed: nothing to save');
+    const typed = { ...before, minNetMonthly: 1200, notify: { ...before.notify, minScore: 60 } };
+    assert.deepEqual(followSaved(typed, before, now), { ...now, minNetMonthly: 1200, notify: { ...now.notify, minScore: 60 } });
+  });
+});
+
+describe('what is typed while a save is on its way', () => {
+  it('stays, and the rest is as the server saved it: the next «Salva» puts nothing old back', () => {
+    const sent = profile({ location: { ...profile().location, searchWhere: 'Borgo' } });
+    // The new town became an accepted zone and the area's name
+    const saved = profile({ location: { ...sent.location, label: 'Borgo', allowedPlaces: ['Paese', 'Borgo'] } });
+    assert.deepEqual(followSaved(sent, sent, saved), saved, 'nothing typed');
+    assert.deepEqual(followSaved({ ...sent, notes: 'Niente domenica' }, sent, saved), { ...saved, notes: 'Niente domenica' });
+  });
+});
+
+describe('a number with its limits', () => {
+  it('is read as people write it, and brought inside its limits', () => {
+    const km = { min: 5, max: 80 }, pay = { min: 100, max: 10_000 }, pass = { min: 0, max: 500 };
+    assert.deepEqual(['30', '12', '3', '100', ' ', '0'].map((t) => readNumber(t, km)), [30, 12, 5, 80, undefined, undefined]);
+    assert.deepEqual(['1.200', '1,200', '1500', '1.200,50', '50'].map((t) => readNumber(t, pay)), [1200, 1200, 1500, 1201, 100]);
+    assert.deepEqual(['1200 e', 'x'].map((t) => readNumber(t, pay)), [null, null], 'a word near it takes nothing away');
+    assert.deepEqual(['35,50', '35.50', '0'].map((t) => readNumber(t, pass)), [36, 36, 0]);
+  });
+
+  it('is not in a browser\'s number field, which reads «1.200» as 1,2', async () => {
+    const $ = await renderView('dove', { travel: { modes: ['bus'] }, minNetMonthly: 1200 });
+    for (const label of ['Quanto lontano da Paese', 'Abbonamento del bus o del treno', 'Netto minimo al mese (facoltativo)']) {
+      assert.notEqual(field($, label).input.attr('type'), 'number', label);
+    }
   });
 });
 

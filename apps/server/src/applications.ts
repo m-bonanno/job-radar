@@ -19,10 +19,10 @@ import type { Profile } from './types.ts';
 // with Telegram alerts on, one reminder goes to the channel (daytime only). An interview with a day and time (#377)
 // is reminded of the evening before and two hours before, and the day after comes the question how it went.
 
-/** The date, stage and notes sent by the UI, checked; or an Italian error message */
-export function applicationUpdate(body: unknown): Pick<Application, 'at' | 'stage' | 'notes'> | string {
+/** The application with the date, stage or notes sent by the UI, checked; or an Italian error message */
+export function applicationUpdate(app: Application, body: unknown): Pick<Application, 'at' | 'stage' | 'notes'> | string {
   if (typeof body !== 'object' || body === null) return 'Dati non validi';
-  const b = body as Record<string, unknown>;
+  const b: Record<string, unknown> = { ...app, ...body };
   const at = typeof b.at === 'string' ? Date.parse(b.at) : NaN;
   if (!Number.isFinite(at) || at > Date.now() + 86_400_000 || at < Date.parse('2000-01-01')) return 'Data non valida';
   if (!APP_STAGES.includes(b.stage as AppStage)) return 'Stato non valido';
