@@ -1,21 +1,25 @@
-import { assumedShift, DEFAULT_COMMUTE, isStaffingAgency, parseHHMM, PLACE_MIN_SCORE, showDistance } from '../../../shared/rules.ts';
+import {
+  assumedShift, DEFAULT_COMMUTE, inboxCutoff, isStaffingAgency, parseHHMM, PLACE_MIN_SCORE, showDistance,
+} from '../../../shared/rules.ts';
+import { CLOUD_REFUSED, CloudBusyError, CloudChangedError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
 import { fullTextFrom } from './fulltext.ts';
 import { wakeScorer } from './pipeline.ts';
 import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts';
 import { nearKey, placesAround, placesNear } from './areas.ts';
+import { cloudReady, usesCloud } from './cloudAi.ts';
 import { branchSearchable, checkCompany, findBranch, LOOKUP_VERSION, lookupDue } from './company.ts';
 import {
-  getCompanyInfo, getJob, getMatch, getPlace, getWorkplaceRow, matchesForDistance, normalize, setBusMinutes, setCompanySite, setDistance,
-  setFullText, setInterviewPoint, setJobPlace, setPostingAddress, storedInterview, unscoredWorkplaces, workplaceCandidates, type WorkplaceRow,
+  getCompanyInfo, getJob, getMatch, getPlace, getWorkplaceRow, keepPostingAddress, matchesForDistance, normalize, setBusMinutes, setCompanySite,
+  setDistance, setFullText, setInterviewPoint, setJobPlace, setPostingAddress, storedInterview, unscoredWorkplaces, workplaceCandidates, type WorkplaceRow,
 } from './db.ts';
 import { broadcast } from './events.ts';
 import {
-  coordsOf, haversineKm, homeCoords, jobDistance, locateHome, nominatim, osmEnabled, placeCoords, PROVINCE, type Coords, type Distance,
-  type MapPriority,
+  coordsOf, haversineKm, homeCoords, jobDistance, locateHome, MAPS_DOWN, nominatim, osmEnabled, placeCoords, PROVINCE, type Coords,
+  type Distance, type MapPriority,
 } from './geo.ts';
 import { log } from './log.ts';
 import { aiSetup } from './models.ts';
-import { askJson, isExcerpt, LlmTransientError, withLlm, withoutAi } from './scorer.ts';
+import { askJson, BadAnswer, isExcerpt, LlmTransientError, onCloud, withoutAi, withProfileLlm } from './scorer.ts';
 import { USER_AGENT } from './config.ts';
 import { REMOTE } from './filters.ts';
 import { readCapped, RefusedHostError, safeFetch } from './net.ts';
@@ -32,7 +36,7 @@ import type { Profile } from './types.ts';
 // 2. company: the company on OpenStreetMap, when it has one place in the town (not a chain's branches, not
 //             staffing agencies: their office isn't the workplace);
 // 3. posting: an address written in the posting (its text, and the original page unless it is LinkedIn),
-//             picked by the LLM but kept only when it appears word for word in the text;
+//             picked by the profile's AI but kept only when it appears word for word in the text;
 // 4. site:    the address the employer's own website writes (its footer, with postcode and town), for an employer
 //             the map doesn't know (not a chain's: its site names the head office), placed on the map near the job;
 // 5. branch:  the employer's shop on OpenStreetMap nearest the district or village the posting names
@@ -74,6 +78,8 @@ async function pageText(url: string): Promise<string> {
   return readPage('posting', await readCapped(res, 3_000_000));
 }
 
+/** The last page read: a posting asked about again, once its AI works again, doesn't open it a second time */
+let lastPage = { url: '', text: '' };
 
 /**
  * The workplace address written in the posting, as written, or null. The LLM only points at it:
@@ -82,7 +88,8 @@ async function pageText(url: string): Promise<string> {
 async function postingAddress(row: WorkplaceRow): Promise<string | null> {
   let page = '';
   try {
-    page = await pageText(row.url);
+    if (lastPage.url !== row.url) lastPage = { url: row.url, text: await pageText(row.url) };
+    page = lastPage.text;
   } catch (err) {
     log('[workplace] page', row.url, err instanceof Error ? err.message : err);
   }
@@ -95,6 +102,8 @@ async function postingAddress(row: WorkplaceRow): Promise<string | null> {
   }
   const text = [row.description ?? '', page].filter(Boolean).join('\n\n---\n\n');
   if (!mayHaveStreet(normalize(text))) return null; // no street word at all: nothing to find
+  // No map to place it on: an AI on the internet, paid by the question, isn't asked now
+  if (onCloud() && !osmEnabled()) throw new Error(MAPS_DOWN);
   const answer = await askJson<{ found: boolean; address: string }>(
     'You read an Italian job posting and copy the street address of the place where the job is done, exactly as '
     + 'written in the text (street type, name, house number, and the town if written next to it). Rules: copy it '
@@ -119,6 +128,28 @@ async function postingAddress(row: WorkplaceRow): Promise<string | null> {
     return null;
   }
   return address;
+}
+
+/** The questions to an AI on the internet about an address, under way, by posting */
+const asking = new Map<string, Promise<string | null>>();
+
+/**
+ * The address a posting writes, read by the profile's AI. One on the internet is paid by the question: whoever needs the
+ * same posting meanwhile («Come arrivare» for another day, the loop) waits for that answer, and a posting it won't or
+ * can't answer about has none. When it stops (its key, its company busy), the loop asks again once it works
+ */
+async function readAddress(row: WorkplaceRow, profileId: string, priority: MapPriority): Promise<string | null> {
+  const ask = () => withProfileLlm(profileId, { priority }, () => postingAddress(row));
+  if (!usesCloud(profileId)) return ask();
+  const answer = asking.get(row.job_id) ?? ask().finally(() => asking.delete(row.job_id));
+  asking.set(row.job_id, answer);
+  try {
+    return await answer;
+  } catch (err) {
+    if (err instanceof CloudKeyError || err instanceof CloudBusyError || err instanceof CloudChangedError) tried.delete(triedKey(profileId, row.job_id, true));
+    if (err instanceof CloudRequestError || err instanceof BadAnswer || (err instanceof Error && err.message === CLOUD_REFUSED)) return null;
+    throw err;
+  }
 }
 
 /**
@@ -256,8 +287,8 @@ export async function interviewPoint(row: WorkplaceRow, profile: Profile, addres
  * The best known workplace of a match. With `lookups` false only what is already stored is used
  * (no network, no LLM); 'user' when someone waits for it («Come arrivare»: the map at 1 request/s, the AI
  * before the scorer), 'background' for the background loop. Null when not even the area can be placed. `ai` false:
- * the profile has no AI at all (#230), so the posting's address isn't asked for (`posting_checked_at` stays unset: an
- * AI installed later still reads it); the map lookups that need no AI are done all the same.
+ * the profile has no AI at all (#230), or its AI on the internet can't answer now, so the posting's address isn't asked
+ * for (`posting_checked_at` stays unset: it is read later); the map lookups that need no AI are done all the same.
  */
 export async function resolveWorkplace(
   row: WorkplaceRow, profile: Profile, lookups: false | MapPriority, ai = true,
@@ -280,9 +311,14 @@ export async function resolveWorkplace(
     }
   }
   const area = row.location ? await placeCoordsMaybe(row.location, profile, lookups) : null;
+  // The company check above has placed the employer or not, and read its website again when that was read before its
+  // addresses were looked for; another request may have read the posting's address meanwhile
+  if (lookups) row = getWorkplaceRow(row.job_id, profile.id) ?? row;
   if (row.posting_checked_at === null && lookups && ai) {
     try {
-      const address = await withLlm({ priority: lookups }, () => postingAddress(row));
+      // Kept before the map is asked for it: with the map down, only the map is asked again
+      const address = row.posting_address ?? await readAddress(row, profile.id, lookups);
+      if (address) keepPostingAddress(row.job_id, address);
       const coords = address ? await geocodeWork(address, row, area, lookups) : null;
       if (address && !coords) log(`[workplace] ${row.job_id}: "${address}" not found on the map`);
       setPostingAddress(row.job_id, coords ? address : null, coords);
@@ -299,9 +335,7 @@ export async function resolveWorkplace(
       approximate: !/\d/.test(row.posting_address), lat: row.posting_lat, lon: row.posting_lon,
     };
   }
-  // The address on the employer's own website, for an employer the map doesn't know. The company check above has
-  // placed it or not, and read its website again when that was read before its addresses were looked for.
-  if (lookups && row.company && !agency) row = getWorkplaceRow(row.job_id, profile.id) ?? row;
+  // The address on the employer's own website, for an employer the map doesn't know
   if (row.company && !agency && row.company_key && row.company_found === 0) {
     if (lookups && sitePending(row) && row.site_addresses !== null) {
       try {
@@ -620,7 +654,7 @@ const BACKGROUND_MIN_SCORE = PLACE_MIN_SCORE;
 const tried = new Set<string>();
 /**
  * What was looked up, and how: without an AI the posting's address isn't read, so a lookup made then doesn't count
- * once the profile has one (a model installed, an AI on the internet chosen)
+ * once the profile has one (a model installed, an AI on the internet chosen, or working again)
  */
 const triedKey = (profileId: string, jobId: string, ai: boolean) => `${profileId}|${jobId}|${ai ? 'ai' : 'no-ai'}`;
 
@@ -634,7 +668,7 @@ const atEmployer = (row: Pick<WorkplaceRow, 'company' | 'company_lat'>): boolean
  * posting's address once, and when neither places it, the address on the employer's website, else its branch near the
  * place the posting names (each again when looked up the older way). An employer without a key was never checked when
  * the posting has no score (scoring is what checks it otherwise): once. Never for remote work, nor when the user typed
- * the address. `ai` false: no AI reads the posting's address here (#230), so it is not one to look up.
+ * the address. `ai` false: no AI reads the posting's address now (#230), so it is not one to look up.
  */
 export function needsLookup(row: Pick<WorkplaceRow, 'title' | 'location' | 'company' | 'company_key' | 'score' | 'work_lat' | 'posting_checked_at'
   | 'posting_lat' | 'company_checked_at' | 'company_lookup_v' | 'company_lat' | 'place_name' | 'branch_checked_at' | 'branch_lookup_v'
@@ -681,24 +715,31 @@ export function tellChanged(profileId: string, jobIds: ReadonlySet<string>): voi
 const yieldToServer = () => new Promise<void>((done) => setImmediate(done));
 
 /**
- * The lookup a pass makes, at most one: the first row found that needs one. `again`: its employer was looked up the older
- * way or long ago, and the posting itself was read; those wait for the others, for an update can mark hundreds at once
+ * The lookup a pass makes, at most one: the first row found with the least `wait`. After those never looked up (0) come
+ * the texts an AI on the internet hasn't read (1), for a profile that has just chosen it has many, then the employers
+ * looked up the older way or long ago (2), for an update can mark hundreds at once
  */
 interface NextLookup {
   profile: Profile;
   row: WorkplaceRow;
   ai: boolean;
-  again: boolean;
+  wait: number;
 }
+
+/**
+ * The texts an AI on the internet, paid by the question, reads in the background: of the good postings still to see,
+ * saved or applied, and with a map to place the address on (an excerpt's page is opened all the same, to complete it)
+ */
+const worthAsking = (row: WorkplaceRow): boolean => (row.score ?? 0) >= BACKGROUND_MIN_SCORE && (osmEnabled() || isExcerpt(row))
+  && (row.user_state !== 'new' || row.first_seen_at >= inboxCutoff(Date.now()));
 
 /**
  * The rows of one profile in a pass: distance and bus minutes from what is stored where nothing is left to look up
  * (or it was tried already, in the same mode); the row to look up is returned, among these and the one found before
- * (`next`). `reads`: has the profile an AI for this posting's text?
+ * (`next`). `ai`: can the profile's AI read a posting's text now?
  */
-async function walk(
-  profile: Profile, rows: WorkplaceRow[], reads: (row: WorkplaceRow) => boolean, next: NextLookup | undefined,
-): Promise<NextLookup | undefined> {
+async function walk(profile: Profile, rows: WorkplaceRow[], ai: boolean, next: NextLookup | undefined): Promise<NextLookup | undefined> {
+  const cloud = usesCloud(profile.id);
   const changed = new Set<string>();
   const note = (jobId: string) => changed.add(jobId);
   try {
@@ -706,14 +747,16 @@ async function walk(
       const known = await resolveWorkplace(listed, profile, false);
       // (it may have just stored the place the posting names)
       const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
-      const ai = reads(row);
-      const pending = needsLookup(row, ai) && !tried.has(triedKey(profile.id, row.job_id, ai));
-      const unread = ai && row.posting_checked_at === null && !atEmployer(row);
+      const reads = ai && (!cloud || worthAsking(row));
+      const pending = needsLookup(row, reads) && !tried.has(triedKey(profile.id, row.job_id, reads));
+      const unread = reads && row.posting_checked_at === null && !atEmployer(row);
       const again = !unread && row.company_checked_at !== null && lookupDue(row.company_checked_at, row.company_lookup_v);
-      if (pending && (!next || (next.again && !again))) next = { profile, row, ai, again };
-      // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»). Without an AI too
-      // while a lookup waits: those can be hundreds, one every 20 s, and the card has the town's bus time meanwhile
-      if (known && (!pending || !ai)) {
+      const wait = again ? 2 : cloud && !needsLookup(row, false) ? 1 : 0;
+      if (pending && (!next || wait < next.wait)) next = { profile, row, ai: reads, wait };
+      // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»). Unless it is for the AI
+      // on this computer, while a lookup waits too: those can be hundreds, one every 20 s, and the card has the town's bus
+      // time meanwhile
+      if (known && (!pending || !reads || cloud)) {
         updateDistance(profile, row, known);
         updateBusMinutes(profile, row, known, note);
       }
@@ -736,13 +779,13 @@ export async function workplaceStep(profiles: Profile[]): Promise<void> {
   const placed = profiles.filter((p) => homeCoords(p));
   let scored: NextLookup | undefined;
   for (const profile of placed) {
-    // Only the AI on this computer reads the texts here: with just one on the internet, a posting's page is opened to
-    // complete an excerpt, and the address in a whole text is left to who will read it
-    const reads = (row: WorkplaceRow) => !setup || (!noAi.has(profile.id) && isExcerpt(row));
-    scored = await walk(profile, workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION), reads, scored);
+    // The posting's text is for the AI the profile chose. While one on the internet can't answer (its key, its monthly
+    // limit), the address waits and the rest goes on
+    const ai = usesCloud(profile.id) ? cloudReady(profile.id) : !setup;
+    scored = await walk(profile, workplaceCandidates(profile.id, BACKGROUND_MIN_SCORE, LOOKUP_VERSION), ai, scored);
   }
   let unscored: NextLookup | undefined;
-  for (const profile of placed.filter((p) => noAi.has(p.id))) unscored = await walk(profile, unscoredWorkplaces(profile.id), () => false, unscored);
+  for (const profile of placed.filter((p) => noAi.has(p.id))) unscored = await walk(profile, unscoredWorkplaces(profile.id), false, unscored);
   const next = scored ?? unscored;
   // The districts of a job's town come first: one query serves every posting there
   if (await lookupJobTown()) return;

@@ -1,4 +1,5 @@
 import { inboxCutoff } from '../../../../shared/rules.ts';
+import type { UserState } from '../../../../shared/types.ts';
 import type { SourceId } from '../types.ts';
 import { now } from './clock.ts';
 import { db } from './connection.ts';
@@ -54,6 +55,8 @@ export interface WorkplaceRow {
   bus_key: string | null;
   score: number | null;
   full_text: number;
+  user_state: UserState;
+  first_seen_at: string;
 }
 
 const WORKPLACE_SELECT = `
@@ -65,7 +68,7 @@ const WORKPLACE_SELECT = `
          json_extract(ci.info, '$.site.url') AS site_url, json_extract(ci.info, '$.site.addresses') AS site_addresses, m.bus_minutes, m.bus_walk, m.bus_key, m.score,
          j.place_name, j.place_lat, j.place_lon, j.branch_key, b.found AS branch_found, b.address AS branch_address,
          b.lat AS branch_lat, b.lon AS branch_lon, b.lookup_v AS branch_lookup_v, b.checked_at AS branch_checked_at,
-         m.distance_km, m.distance_precise
+         m.distance_km, m.distance_precise, m.user_state, j.first_seen_at
   FROM matches m JOIN jobs j ON j.id = m.job_id LEFT JOIN companies c ON c.key = j.company_key
   LEFT JOIN company_info ci ON ci.key = j.company_key LEFT JOIN companies b ON b.key = j.branch_key`;
 
@@ -111,6 +114,11 @@ export function placeRows(profileId: string, minScore: number): WorkplaceRow[] {
 export function setJobPlace(jobId: string, place: { name: string; lat: number; lon: number } | null): void {
   db.prepare('UPDATE jobs SET place_name = ?, place_lat = ?, place_lon = ? WHERE id = ?')
     .run(place?.name ?? null, place?.lat ?? null, place?.lon ?? null, jobId);
+}
+
+/** The address the AI found in the posting, before the map has placed it: `posting_checked_at` is still unset */
+export function keepPostingAddress(jobId: string, address: string): void {
+  db.prepare('UPDATE jobs SET posting_address = ? WHERE id = ?').run(address, jobId);
 }
 
 export function setPostingAddress(jobId: string, address: string | null, coords: { lat: number; lon: number } | null): void {

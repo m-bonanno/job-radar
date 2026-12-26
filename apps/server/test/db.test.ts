@@ -102,10 +102,13 @@ describe('database', () => {
     db.createMatch(j.id, 'p', 'q', null);
     const generation = () => (db.db.prepare('SELECT generation FROM matches WHERE job_id = ?').get(j.id) as { generation: number }).generation;
     const before = generation();
+    // No address in the excerpt: the whole text is read for it
+    db.setPostingAddress(j.id, null, null);
     const whole = `${excerpt}\nSede di lavoro: Via Roma 1, Rho.`;
     const up = db.upsertJob(raw(310, { company: 'Neri', description: whole, fullText: true })).row;
     assert.equal(up.full_text, 1);
     assert.equal(up.description, whole);
+    assert.equal(db.getWorkplaceRow(j.id, 'p')!.posting_checked_at, null);
     assert.equal(generation(), before + 1);
     // Seen again: nothing changes, no second scoring
     db.upsertJob(raw(310, { company: 'Neri', description: whole, fullText: true }));

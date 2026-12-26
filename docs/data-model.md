@@ -194,7 +194,7 @@ One row per posting found by a source or added by hand, shared by every profile 
 | `facts` | TEXT | Details the AI read off the posting (JSON `JobFacts`: pay, CCNL, contract, hours, experience, perks, employer) |
 | `facts_at` | TEXT | When the facts were last read (set on failure too) |
 | `facts_v` | INTEGER, not null, default 1 | Version of the facts prompt (`FACTS_VERSION`): older ones are read again while the AI is idle |
-| `posting_address` | TEXT | Workplace address written in the posting (picked by the AI, kept only when found word for word) |
+| `posting_address` | TEXT | Workplace address written in the posting (picked by the AI, kept only when found word for word); with no position until the map has answered |
 | `posting_lat` | REAL | Its position |
 | `posting_lon` | REAL | Its position |
 | `posting_checked_at` | TEXT | When the posting (and its page) was searched for an address |

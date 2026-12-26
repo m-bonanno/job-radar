@@ -190,6 +190,15 @@ const REFUSED: Record<string, string> = {
   'nested without end': '<div>'.repeat(20_000),
 };
 
+it("a posting's own page is opened once, though the AI doesn't answer and is asked again", async () => {
+  SITES['posting.bianchi.it'] = '<p>Segretario/a in Via Prova 5, Rho.</p>';
+  const { row } = upsertJob({ source: 'freehire', sourceId: 'bianchi', title: 'Segretario/a', url: 'https://posting.bianchi.it/', description: 'Agenda e telefono.' });
+  createMatch(row.id, 'p', 'q', null);
+  for (const _ of [1, 2]) await resolveWorkplace(getWorkplaceRow(row.id, 'p')!, profile, 'background');
+  assert.equal(getWorkplaceRow(row.id, 'p')!.posting_checked_at, null);
+  assert.equal(asked.filter((url) => url.includes('bianchi')).length, 1);
+});
+
 describe('a page built to stop the server', () => {
   for (const [i, [name, html]] of Object.entries(REFUSED).entries()) {
     it(`is refused wherever it is opened, and not asked for again: ${name}`, async () => {

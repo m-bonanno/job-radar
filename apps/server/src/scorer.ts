@@ -574,7 +574,8 @@ export interface LlmRequest {
   cachePrefix?: number;
 }
 
-class BadAnswer extends LlmTransientError {
+/** An answer that was cut off or malformed, and again when asked a second time */
+export class BadAnswer extends LlmTransientError {
   /** The answer hit max_tokens (finish_reason "length"), rather than being malformed */
   readonly truncated: boolean;
   constructor(message: string, truncated: boolean) {
@@ -699,6 +700,8 @@ export function retryRequest(request: LlmRequest, truncated: boolean): LlmReques
 
 /** One answer; a cut-off or malformed one is asked again once, differently (retryRequest) */
 async function ask<T>(request: LlmRequest): Promise<T> {
+  // Half an emoji, where a text was cut, is no valid JSON: Claude refuses the request, and that pauses the profile's AI
+  for (const message of request.messages) message.content = message.content.toWellFormed();
   try {
     return await complete<T>(request);
   } catch (err) {

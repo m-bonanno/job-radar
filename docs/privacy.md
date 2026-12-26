@@ -47,7 +47,8 @@ its own key or the household's.
 - **What goes to that company**: everything the AI reads for that profile. The CV word for word, so also the address,
   the phone number and the birth date if they are written in it (when no uploaded one has text, «Il tuo CV» without its
   contacts); the profile (name, jobs, area, places, hours, travel, «Cosa hai», notes, languages, and the age range and
-  NASpI if given); the ratings and their summary; the postings, with what is known of the employer and the km from home.
+  NASpI if given); the ratings and their summary; the postings and their own page, with what is known of the employer
+  and the km from home.
 - **What never goes**: the address and the coordinates given in Profilo → Dove, and anything of the other profiles.
 - **DeepSeek is a Chinese company with servers in China.** In January 2025 Italy's data protection authority
   ordered it to stop processing the data of people in Italy. The app says so before you choose it.
