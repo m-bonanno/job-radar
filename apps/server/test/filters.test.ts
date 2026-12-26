@@ -71,6 +71,7 @@ describe('filterJob', () => {
     const milan = { ...profile, location: { ...profile.location, searchWhere: 'Milano', allowedPlaces: ['Milano'], blockedPlaces: ['Sesto San Giovanni (MI)', 'Milano (MI)'] } };
     assert.deepEqual(filterRule(job({ location: 'Sesto San Giovanni, Milano' }), milan), { kind: 'blocked-place', value: 'Sesto San Giovanni (MI)' });
     assert.equal(filterRule(job({ location: 'Rho, Milano' }), milan), null);
+    assert.equal(filterRule(job({ location: 'Milano, Lombardia' }), milan), null, 'accepted: only where the province is written');
   });
 
   it('leaves a whole region or "Italia" to the AI', () => {

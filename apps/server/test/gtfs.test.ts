@@ -103,6 +103,14 @@ describe('GTFS import', () => {
     const change = (last: string, first: string): Row[] => [['1111100', '20260914', last, 0], ['1111100', first, '20270608', 10], ['1111100', first, '20270608', 20]];
     assert.deepEqual(await offered('2027-02-10', change('20270214', '20270215')), [10, 20], 'a new timetable from next Monday');
     assert.deepEqual(await offered('2027-02-10', change('20270228', '20270301')), [0], 'one that is still weeks away');
+    // The day it starts, the week before is of one that is over, also when a run misses a day in each of the next two
+    assert.deepEqual(await offered('2027-02-01', change('20270131', '20270201'), { except: ['W1,20270203,2', 'W2,20270210,2'] }), [20]);
+    const some: Row[] = [...change('20270131', '20270201'), ['1111100', '20260914', '20270608', 30], ['1111100', '20260914', '20270608', 40]];
+    assert.deepEqual(await offered('2027-02-01', some, { except: ['W3,20270203,2', 'W4,20270210,2'] }), [10, 20, 40], 'only some lines have a new one');
+    assert.deepEqual(await offered('2027-06-07', [['1111100', '20260914', '20270606', 0], ['1111100', '20270607', '20270829', 10]]), [10]);
+    // A file of three weeks around New Year, with Saturday's buses on 31 December
+    const holidays = ['1225', '1231'].map((d) => `W0,2026${d},2`).concat('W1,20261231,1', 'W0,20270101,2', 'W0,20270106,2');
+    assert.deepEqual(await offered('2026-12-26', [['1111100', '20261221', '20270110', 0], ['0000010', '20261221', '20270110', 10]], { except: holidays }), [0]);
     assert.deepEqual(await offered('2027-03-06', [['1111100', '20260914', '20270310', 0], ['0000001', '20260914', '20270314', 0]]), [0], 'its last week, cut short');
     assert.deepEqual(await offered('2027-07-15', [winter, ['1111100', '20270609', '20270914', 10]]), [10], 'school days asked in summer');
     // Monday to Thursday and Friday apart; the Christmas break, with its two holidays on a Friday

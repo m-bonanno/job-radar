@@ -581,11 +581,17 @@ export function foldPublishers(list: Match[], open: ReadonlySet<string>, kept: R
 }
 
 /**
- * What is drawn of a long list: the first `limit` cards and, after the button for more, the ones opened in this visit
- * (`kept`) that are further down, which take the focus back
+ * What is drawn of a long list: the first `limit` cards, down to the last one already on the page (`onPage`: others arrive
+ * above it) and, after the button for more, what was asked for further down: the ones opened in this visit (`kept`), which
+ * take the focus back, and those of a publisher unfolded there (`open`)
  */
-export const firstCards = (items: ListItem[], limit: number, kept: ReadonlySet<string>): { cards: ListItem[]; far: ListItem[] } =>
-  ({ cards: items.slice(0, limit), far: items.slice(limit).filter(({ m }) => kept.has(m.jobId)) });
+export function firstCards(
+  items: ListItem[], limit: number, kept: ReadonlySet<string>, onPage: ReadonlySet<string> = new Set(), open: ReadonlySet<string> = new Set(),
+): { cards: ListItem[]; far: ListItem[] } {
+  const first = Math.max(limit, items.findLastIndex(({ m }) => onPage.has(m.jobId)) + 1);
+  const asked = ({ m }: ListItem) => kept.has(m.jobId) || (!m.employer && open.has(m.publisher?.toLowerCase() ?? ''));
+  return { cards: items.slice(0, first), far: items.slice(first).filter(asked) };
+}
 
 /**
  * A posting the source took from a site that only gathers other sites' postings (freehire's from WhatJobs): its link

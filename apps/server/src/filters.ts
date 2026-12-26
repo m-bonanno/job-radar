@@ -269,8 +269,9 @@ export function filterJob(job: FilterInput, profile: Profile): FilterResult | nu
   // In capitals: a source may write the town in small letters, and only a street called like it is left out
   const blockedHere = blocked.find((p) => mentions(loc, normalize(p)) && namesPlace(job.location!.toUpperCase(), p));
   if (blockedHere) return { kind: 'blocked-place', value: blockedHere };
-  // One typed with its province («Rho (MI)») is also the town a location starts with («Rho, Milano»)
-  const blockedTown = blocked.find((p) => townOf(job.location) === normalize(placeAlone(p)));
+  // One typed with its province («Rho (MI)») is also the town a location starts with («Rho, Milano»), unless it is accepted
+  const town = townOf(job.location);
+  const blockedTown = allowed.some((p) => normalize(p) === town) ? undefined : blocked.find((p) => town === normalize(placeAlone(p)));
   if (blockedTown) return { kind: 'blocked-place', value: blockedTown };
 
   const isRemote = REMOTE.test(loc) || REMOTE.test(normalize(job.title));

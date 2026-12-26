@@ -14,7 +14,7 @@ import { Segmented } from '../components/Segmented.tsx';
 import { StatusText } from '../components/Status.tsx';
 import { useAction } from '../hooks/useAction.ts';
 import { focusLost } from '../lib/a11y.ts';
-import { afterSave, cvChanged, madeFor, moved, newExperience, newSchool, writtenSince } from '../lib/cvForm.ts';
+import { afterSave, cvChanged, lookOf, madeFor, moved, newExperience, newSchool, writtenSince } from '../lib/cvForm.ts';
 import { useDirty } from '../lib/dirty.ts';
 import { Columns } from './Columns.tsx';
 
@@ -70,8 +70,8 @@ export function CvBuilder({ profile, photo, onDirty, onRead }: {
     if (writtenSince(latest.current, draft, profile.name)) {
       return "L'AI ha letto il CV, ma intanto hai scritto a mano: i tuoi testi restano. Per avere i suoi, «Riprendi i testi dal CV originale».";
     }
-    // Saved while the AI was reading: it is that one these fields replace
-    setDraft((d) => ({ ...doc, updatedAt: d?.updatedAt ?? doc.updatedAt }));
+    // Saved, or its look changed, while the AI was reading: it is that one these fields replace
+    setDraft((d) => (d ? { ...doc, ...lookOf(d), updatedAt: d.updatedAt } : doc));
     return "Campi compilati dal CV: rileggili, correggi quello che serve e poi «Salva il CV».";
   });
 

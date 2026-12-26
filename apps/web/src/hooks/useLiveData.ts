@@ -123,6 +123,7 @@ export function useLiveData() {
       const list = await api.profiles();
       setProfiles(list);
       const id = list.some((p) => p.id === profileRef.current) ? profileRef.current : list[0]?.id;
+      if (id !== profileRef.current) setMatches([]); // the deleted one's open posting would stay in this one's list
       profileRef.current = id;
       setProfileIdState(id);
       await fetchMatches();

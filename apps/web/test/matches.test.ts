@@ -524,6 +524,13 @@ describe('a long list', () => {
     assert.deepEqual([drawn(50), drawn(100), drawn(150)], [[50], [100], [120]]);
     assert.deepEqual([drawn(50, 'a110', 'a80', 'a3', 'elsewhere'), drawn(100, 'a110', 'a80')], [[50, 'a80', 'a110'], [100, 'a110']]);
   });
+
+  it('draws what was on the page when others arrive above it, and what «Mostra» unfolds', () => {
+    const items = Array.from({ length: 120 }, (_, i) => ({ m: match({ jobId: `a${i}`, ...(i === 90 && { employer: null, publisher: 'Atlas' }) }) }));
+    assert.equal(firstCards(items, 50, new Set(), new Set(['a20', 'a69', 'gone'])).cards.length, 70);
+    const { cards, far } = firstCards(items, 50, new Set(), new Set(['a20']), new Set(['atlas']));
+    assert.deepEqual([cards.length, far.map(({ m }) => m.jobId)], [50, ['a90']]);
+  });
 });
 
 describe('an empty «Da vedere» (#159)', () => {

@@ -50,6 +50,8 @@ describe('il tuo CV', () => {
     assert.equal(writtenSince({ ...begun, headline: 'Segretario/a' }, null, 'Alex Prova'), true);
     assert.equal(writtenSince(doc(), doc(), 'Alex Prova'), false);
     assert.equal(writtenSince(doc({ headline: 'Receptionist' }), doc(), 'Alex Prova'), true);
+    assert.equal(writtenSince(doc({ accent: 'grey', photo: true }), doc(), 'Alex Prova'), false, 'a look picked is not written');
+    assert.equal(writtenSince(doc(), { ...doc(), headline: 'Segretario/a ' }, 'Alex Prova'), false, 'nor a space a save took off');
   });
 
   it('written while a save is on its way stays, and goes on from that save', () => {

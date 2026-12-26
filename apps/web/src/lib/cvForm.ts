@@ -1,7 +1,7 @@
 // «Il tuo CV» (#264): what the form needs apart from the components (no DOM here: tested in Node). What is hidden
 // leaves the sheet but stays in the fields; new entries get an id unlike the others; entries move up and down.
 
-import { emptyCv, newId } from '../../../../shared/cv.ts';
+import { cleanCv, emptyCv, newId } from '../../../../shared/cv.ts';
 import type { CvDoc, CvExperience, CvForJob, CvSchool } from '../../../../shared/types.ts';
 
 /**
@@ -43,9 +43,13 @@ export function moved<T>(list: readonly T[], i: number, by: -1 | 1): T[] {
 export const cvChanged = (a: CvDoc | null, b: CvDoc | null): boolean =>
   JSON.stringify(a && { ...a, updatedAt: '' }) !== JSON.stringify(b && { ...b, updatedAt: '' });
 
+/** What is picked, not written: it stays as it is when the AI's fields come in */
+export const lookOf = ({ consent, template, accent, photo, lang }: CvDoc) => ({ consent, template, accent, photo, lang });
+
 /** Written in since the AI was asked to fill it, when it was as `asked` (null: not begun): the AI's answer would replace that */
 export const writtenSince = (now: CvDoc | null, asked: CvDoc | null, name: string): boolean =>
-  now !== null && cvChanged(now, asked ?? emptyCv(name));
+  // (cleaned as a save does: a stray space it took off is not something written)
+  now !== null && cvChanged(cleanCv({ ...now, ...lookOf(emptyCv()) }), cleanCv({ ...(asked ?? emptyCv(name)), ...lookOf(emptyCv()) }));
 
 /** The form once a save came back: as saved, or what was written meanwhile, to be saved after it */
 export const afterSave = (now: CvDoc | null, sent: CvDoc, saved: CvDoc): CvDoc =>

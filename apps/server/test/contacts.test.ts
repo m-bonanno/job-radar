@@ -19,6 +19,8 @@ describe('extractContacts', () => {
     assert.deepEqual(extractContacts('Fino al 30/06/2027 1200 euro, dal 09/2026 1400 euro, bando n. 312/2026 30 posti, da 300.000/350.000 euro').phones, []);
     assert.deepEqual(extractContacts('Fino al 30.06.2027 1200 euro, dal 15-09-2026 1400 euro').phones, []);
     assert.deepEqual(extractContacts('Scadenza 30/09/2026 0444/123456').phones, ['0444/123456']);
+    // Two numbers on two lines are not one
+    assert.deepEqual(extractContacts('Tel. 0444/123456\n333 1234567').phones, ['0444/123456', '333 1234567']);
     // Digits that look like a year
     assert.deepEqual(extractContacts('Cell. 347-2019 456, tel. 02-2044 1234 o 011.1950.123').phones, ['347-2019 456', '02-2044 1234', '011.1950.123']);
   });

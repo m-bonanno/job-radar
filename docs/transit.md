@@ -46,7 +46,7 @@ around Christmas); the one under way when a break puts them further off; the las
 ends with it. School days asked in summer, with no such week in the feed, are the days that run now. An interview's
 date takes only the trips running by then: when some aren't, and no way is found, the page says that day's timetable
 may be another. Some feeds may still lose their weekday buses for a week: one with a service for each date, around a
-local holiday or Easter Monday; one with Saturday's or Sunday's service on 30 or 31 December, on the days without
+local holiday or Easter Monday; one with Saturday's or Sunday's service on 30 December, on the days without
 school; one whose last usual week has a local holiday. Each line's vehicle comes from its `route_type` (bus, train,
 tram, metro, funicular, cable car, ferry) and its company from `agency.txt`: «Come arrivare» shows a train as a train,
 with whose timetable it is. A line given as «every N minutes» (`frequencies.txt`)

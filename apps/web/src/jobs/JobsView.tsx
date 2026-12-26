@@ -305,8 +305,10 @@ export function JobsView(props: {
     [list, current, unfolded, kept],
   );
   const isNew = (m: Match) => current === 'inbox' && since !== null && m.firstSeenAt > since;
-  // Every card costs a phone some milliseconds, at each visit: a long list is drawn 50 at a time
-  const { cards, far } = firstCards(items, inArchive ? items.length : step()?.cards ?? ARCHIVE_PAGE, kept);
+  // Every card costs a phone some milliseconds, at each visit: a long list is drawn 50 at a time. What is on the page stays
+  // there when others arrive above it, until the list is narrowed or sorted another way
+  const onPage = useMemo(() => new Set<string>(), [current, filters, place, sort, sentOnly, quick]);
+  const { cards, far } = firstCards(items, inArchive ? items.length : step()?.cards ?? ARCHIVE_PAGE, kept, onPage, unfolded);
   // The cards not drawn yet, or the archive's jobs not loaded yet: 50 more at a time
   const remaining = inArchive ? Math.max(archived.total - list.length, 0) : items.length - cards.length - far.length;
   const moreCards = () => {
@@ -434,6 +436,9 @@ export function JobsView(props: {
     // An address of another page: App is about to open it
     if (loading || sought !== null || pageOf(window.location.hash) !== listHash(view)) return;
     drawn.current = { bucket: current, ids, open: shownId, held: held !== null && held === shownId };
+    for (const { m } of cards) onPage.add(m.jobId);
+    // As many for «Indietro» from another page
+    if (!inArchive && cards.length > (step()?.cards ?? ARCHIVE_PAGE)) window.history.replaceState({ ...step(), cards: cards.length }, '');
     const needs = addressNeeds({ wide, chosen, shown: shownId });
     if (needs === 'follow') window.history.replaceState({ ...step(), auto: true }, '', address(shownId));
     else if (needs === 'leave' && !goingBack.current) {
@@ -463,7 +468,7 @@ export function JobsView(props: {
       return;
     }
     const f = focused.current;
-    if (!f || ids.includes(f.jobId) || !was.ids.includes(f.jobId)) return;
+    if (!f || there.includes(f.jobId) || !was.ids.includes(f.jobId)) return;
     focused.current = null;
     ((f.inPosting && wide ? title.current : null) ?? target(nextInList(was.ids, there, f.jobId)) ?? heading.current)?.focus();
   };

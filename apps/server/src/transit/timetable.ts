@@ -42,12 +42,6 @@ export function loadNetwork(): Network | null {
   return cached.network;
 }
 
-/** Writes a file whole or not at all: the loader never reads half of one */
-function writeWhole(path: string, text: string): void {
-  writeFileSync(`${path}.tmp`, text);
-  renameSync(`${path}.tmp`, path);
-}
-
 /**
  * Saves a network read from GTFS feeds: `feeds` names the Mobility Database feeds it comes from (Impostazioni), and
  * `homes` what the homes were (the stops kept are the ones near them), so the app knows when to read them again
@@ -55,11 +49,14 @@ function writeWhole(path: string, text: string): void {
 export function saveNetwork(net: GtfsNetwork, made?: { feeds: string[]; homes: string }): void {
   mkdirSync(TRANSIT_DIR, { recursive: true });
   const generatedAt = new Date().toISOString();
-  // The stops first: the timetable's new time is what tells the loader to read both again
-  writeWhole(STOPS, JSON.stringify({ generatedAt, stops: net.stops, unresolved: [] }, null, 1));
-  writeWhole(TIMETABLE, JSON.stringify({
+  // Both whole before either takes its place: with no room for one, the two in use go on together
+  writeFileSync(`${STOPS}.tmp`, JSON.stringify({ generatedAt, stops: net.stops, unresolved: [] }, null, 1));
+  writeFileSync(`${TIMETABLE}.tmp`, JSON.stringify({
     generatedAt, sources: net.sources, validFrom: net.validFrom, validTo: net.validTo, ...made, trips: net.trips,
   }));
+  // The stops first: the timetable's new time is what tells the loader to read both again
+  renameSync(`${STOPS}.tmp`, STOPS);
+  renameSync(`${TIMETABLE}.tmp`, TIMETABLE);
 }
 
 /** The `homes` a saved network was made for (undefined: none, or imported by hand) */
