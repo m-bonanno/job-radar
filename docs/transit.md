@@ -133,8 +133,8 @@ no street word. An AI on the internet is paid by the question (`readAddress`): i
 postings still to see, saved or applied, after the employers never looked up, and nothing while the map is off;
 «Come arrivare» asks it about any other. For a profile with no AI
 at all (`withoutAi`, #230), or while its AI on the internet can't answer (its key, its monthly limit), nobody is asked:
-`posting_checked_at` stays unset, and a lookup made then doesn't count as tried, so the address is read later. The
-rest is the same: the employer on the map (checked once when no score did it yet: scoring is what gives the posting
+`posting_checked_at` stays unset, and a lookup made then doesn't count as tried, so the address is read later. Nor does
+one made on an excerpt, once its whole text is there. The rest is the same: the employer on the map (checked once when no score did it yet: scoring is what gives the posting
 its `company_key` otherwise), the address on its website, the branch near the place the posting names, the town's centre. Every profile's scored
 matches come first, then those unscored postings: they can be hundreds, each looked up once, and never hold up the
 other profiles; while one waits for its lookup, or a scored one for an AI on the internet, its card has the bus time

@@ -451,7 +451,7 @@ const llmCall = new AsyncLocalStorage<LlmCall>();
 /**
  * Runs `fn` with its LLM requests sent as `call` says (the priority reaches askJson and scoreJob down the line). A
  * call made inside another keeps its profile's AI unless it names one: what is done to judge a posting for a
- * profile (its details, the workplace, the employer) goes to the AI that profile chose.
+ * profile (its details, the employer) goes to the AI that profile chose.
  */
 export function withLlm<T>(call: LlmCall, fn: () => Promise<T>): Promise<T> {
   const outer = llmCall.getStore();

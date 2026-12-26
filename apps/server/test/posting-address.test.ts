@@ -80,9 +80,10 @@ function posting(id: string, profileId: string, description = `Segretario/a in $
   db.db.prepare("UPDATE matches SET status = 'scored', score = 80 WHERE job_id = ?").run(row.id);
   return () => db.getWorkplaceRow(row.id, profileId)!;
 }
+type Row = ReturnType<typeof posting>;
 const pass = () => workplaceStep([getProfile('claude')!]);
 /** «Come arrivare», opened */
-const open = (row: ReturnType<typeof posting>, id = 'claude') => resolveWorkplace(row(), getProfile(id)!, 'user');
+const open = (row: Row, id = 'claude') => resolveWorkplace(row(), getProfile(id)!, 'user');
 const refusal = (status: number, type: string) => Anthropic.APIError.generate(status, { type: 'error', error: { type, message: type } }, type, new Headers());
 
 it('with no AI on this computer, is read by the one on the internet the profile chose: once, and with nothing of the person', async () => {
@@ -132,7 +133,6 @@ it('costs nothing when the text names no street, or the map that would place it 
 
 const ONCE: [string, number, () => void][] = [
   ['Claude refuses', 1, () => { claudeDoes = () => ({ stop_reason: 'refusal', content: [] }); }],
-  ['the request itself is refused', 1, () => { claudeDoes = () => refusal(400, 'invalid_request_error'); }],
   ['the answer is cut off, at the second try too', 2, () => { claudeDoes = () => ({ stop_reason: 'max_tokens' }); }],
   ['the address is not in the text', 1, () => {
     claudeDoes = () => ({ content: [{ type: 'text', text: ANSWER.replace('Prova 5', 'Prova 55') }] });
@@ -143,10 +143,7 @@ for (const [what, questions, happens] of ONCE) {
   it(`is not asked about again when ${what}`, async () => {
     const row = posting(what, 'claude');
     happens();
-    for (const _ of [1, 2]) {
-      assert.equal((await open(row))?.source, 'area');
-      db.setProfileAiProblem('claude', null); // as after its half hour
-    }
+    for (const _ of [1, 2]) assert.equal((await open(row))?.source, 'area');
     assert.equal(toClaude.length, questions);
     assert.equal(row().posting_address, null);
   });
@@ -178,29 +175,54 @@ it('waits for Claude to work again when it stops at the question', async () => {
   assert.equal(row().posting_address, STREET);
 });
 
+it('is left to the next start when the request is refused, which may be about the account', async () => {
+  const row = posting('refused', 'claude');
+  claudeDoes = () => refusal(400, 'invalid_request_error');
+  for (const _ of [1, 2]) {
+    await pass();
+    db.setProfileAiProblem('claude', null); // as after its half hour
+  }
+  assert.deepEqual([toClaude.length, row().posting_checked_at], [1, null]);
+});
+
+it('is read in the whole text that arrives after an excerpt without it', async () => {
+  const row = posting('completed', 'claude', 'Segretario/a a Borgonuovo, tempo pieno.');
+  await pass();
+  assert.deepEqual([toClaude.length, row().posting_checked_at !== null], [0, true]);
+  db.setFullText(row().job_id, `Segretario/a in ${STREET}.`);
+  db.db.prepare("UPDATE matches SET status = 'scored' WHERE job_id = ?").run(row().job_id);
+  await pass();
+  assert.equal(row().posting_address, STREET);
+});
+
 it('in the background, is asked for good postings still to see, saved or applied, after the employers never looked up', async () => {
-  const days = (row: ReturnType<typeof posting>, n: number) =>
+  const days = (row: Row, n: number) =>
     db.db.prepare('UPDATE jobs SET first_seen_at = ? WHERE id = ?').run(new Date(Date.now() - n * 86_400_000).toISOString(), row().job_id);
-  const [low, old, saved, recent, employer] = ['low', 'old', 'saved', 'recent', 'employer'].map((id) => posting(id, 'claude')) as [
-    ReturnType<typeof posting>, ReturnType<typeof posting>, ReturnType<typeof posting>, ReturnType<typeof posting>, ReturnType<typeof posting>];
-  const by = (row: ReturnType<typeof posting>, company: string, score: number) => {
+  const [low, old, saved, recent, employer, excerpt] = ['low', 'old', 'saved', 'recent', 'employer', 'excerpt'].map((id) => posting(id, 'claude')) as [
+    Row, Row, Row, Row, Row, Row];
+  const by = (row: Row, company: string, score: number) => {
     db.db.prepare('UPDATE jobs SET company = ? WHERE id = ?').run(company, row().job_id);
     db.db.prepare('UPDATE matches SET score = ? WHERE job_id = ?').run(score, row().job_id);
     db.setJobCompanyKey(row().job_id, `${db.normalize(company)}|borgonuovo`);
   };
   by(employer, 'Ditta Nuova', 60);
+  db.db.prepare("UPDATE jobs SET source = 'jooble' WHERE id = ?").run(excerpt().job_id);
+  db.db.prepare('UPDATE matches SET score = 55 WHERE job_id = ?').run(excerpt().job_id);
   // In the loop only for its employer, placed by an older release and no longer on the map
   by(low, 'Ditta Vecchia', 20);
   db.saveCompany({ key: 'ditta vecchia|borgonuovo', found: 1, osm_name: null, osm_type: null, address: null, lat: 45, lon: 9.1 }, 0);
   for (const row of [old, saved]) days(row, 30);
   db.setUserState(saved().job_id, 'claude', 'saved');
+  const read = () => [employer, excerpt, recent].map((row) => row().posting_checked_at !== null);
   await pass();
-  assert.deepEqual([employer, recent].map((row) => row().posting_checked_at !== null), [true, false]);
+  assert.deepEqual(read(), [true, false, false]);
   assert.ok([low, old, saved, recent].every((row) => row().distance_km === 7.9), 'the others have the distance to the town meanwhile');
+  await pass();
+  assert.deepEqual(read(), [true, true, false]);
   for (let i = 0; i < 5; i++) await pass();
   assert.equal(low().company_found, 0, 'looked up again');
   assert.deepEqual([low, old, saved, recent].map((row) => row().posting_address), [null, null, STREET, STREET]);
-  assert.equal(toClaude.length, 3);
+  assert.equal(toClaude.length, 4);
 });
 
 it('never sends half an emoji, where a long text is cut', async () => {

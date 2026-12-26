@@ -1,7 +1,7 @@
 import {
   assumedShift, DEFAULT_COMMUTE, inboxCutoff, isStaffingAgency, parseHHMM, PLACE_MIN_SCORE, showDistance,
 } from '../../../shared/rules.ts';
-import { CLOUD_REFUSED, CloudBusyError, CloudChangedError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
+import { CLOUD_REFUSED, CloudBusyError, CloudChangedError, CloudKeyError } from './aiErrors.ts';
 import { fullTextFrom } from './fulltext.ts';
 import { wakeScorer } from './pipeline.ts';
 import type { Itinerary, TransitDay, Workplace } from '../../../shared/types.ts';
@@ -135,8 +135,9 @@ const asking = new Map<string, Promise<string | null>>();
 
 /**
  * The address a posting writes, read by the profile's AI. One on the internet is paid by the question: whoever needs the
- * same posting meanwhile («Come arrivare» for another day, the loop) waits for that answer, and a posting it won't or
- * can't answer about has none. When it stops (its key, its company busy), the loop asks again once it works
+ * same posting meanwhile («Come arrivare» for another day, the loop) waits for that answer, and a posting it won't answer
+ * about, or answers badly about twice, has none. When it stops (its key, its company busy), the loop asks again once it
+ * works; after a request refused as wrong (400), which may be the account's fault, at the next start
  */
 async function readAddress(row: WorkplaceRow, profileId: string, priority: MapPriority): Promise<string | null> {
   const ask = () => withProfileLlm(profileId, { priority }, () => postingAddress(row));
@@ -146,8 +147,8 @@ async function readAddress(row: WorkplaceRow, profileId: string, priority: MapPr
   try {
     return await answer;
   } catch (err) {
-    if (err instanceof CloudKeyError || err instanceof CloudBusyError || err instanceof CloudChangedError) tried.delete(triedKey(profileId, row.job_id, true));
-    if (err instanceof CloudRequestError || err instanceof BadAnswer || (err instanceof Error && err.message === CLOUD_REFUSED)) return null;
+    if (err instanceof CloudKeyError || err instanceof CloudBusyError || err instanceof CloudChangedError) tried.delete(triedKey(profileId, row, true));
+    if (err instanceof BadAnswer || (err instanceof Error && err.message === CLOUD_REFUSED)) return null;
     throw err;
   }
 }
@@ -287,8 +288,9 @@ export async function interviewPoint(row: WorkplaceRow, profile: Profile, addres
  * The best known workplace of a match. With `lookups` false only what is already stored is used
  * (no network, no LLM); 'user' when someone waits for it («Come arrivare»: the map at 1 request/s, the AI
  * before the scorer), 'background' for the background loop. Null when not even the area can be placed. `ai` false:
- * the profile has no AI at all (#230), or its AI on the internet can't answer now, so the posting's address isn't asked
- * for (`posting_checked_at` stays unset: it is read later); the map lookups that need no AI are done all the same.
+ * the profile has no AI at all (#230), or its AI on the internet can't answer now or isn't asked about this posting
+ * (worthAsking), so its address isn't looked for (`posting_checked_at` stays unset: it is read later); the map lookups
+ * that need no AI are done all the same.
  */
 export async function resolveWorkplace(
   row: WorkplaceRow, profile: Profile, lookups: false | MapPriority, ai = true,
@@ -654,9 +656,11 @@ const BACKGROUND_MIN_SCORE = PLACE_MIN_SCORE;
 const tried = new Set<string>();
 /**
  * What was looked up, and how: without an AI the posting's address isn't read, so a lookup made then doesn't count
- * once the profile has one (a model installed, an AI on the internet chosen, or working again)
+ * once the profile has one (a model installed, an AI on the internet chosen, or working again); nor does one made on an
+ * excerpt, once the whole text is there
  */
-const triedKey = (profileId: string, jobId: string, ai: boolean) => `${profileId}|${jobId}|${ai ? 'ai' : 'no-ai'}`;
+const triedKey = (profileId: string, row: Pick<WorkplaceRow, 'job_id' | 'full_text'>, ai: boolean) =>
+  `${profileId}|${row.job_id}|${row.full_text}|${ai ? 'ai' : 'no-ai'}`;
 
 /** Placed by its employer, which has one place on the map: resolveWorkplace goes no further (a staffing agency's office is no workplace) */
 const atEmployer = (row: Pick<WorkplaceRow, 'company' | 'company_lat'>): boolean =>
@@ -715,9 +719,9 @@ export function tellChanged(profileId: string, jobIds: ReadonlySet<string>): voi
 const yieldToServer = () => new Promise<void>((done) => setImmediate(done));
 
 /**
- * The lookup a pass makes, at most one: the first row found with the least `wait`. After those never looked up (0) come
- * the texts an AI on the internet hasn't read (1), for a profile that has just chosen it has many, then the employers
- * looked up the older way or long ago (2), for an update can mark hundreds at once
+ * The lookup a pass makes, at most one: the first row found with the least `wait`. After those never looked up, and the
+ * excerpts to complete (0), come the whole texts an AI on the internet hasn't read (1), for a profile that has just chosen
+ * it has many, then the employers looked up the older way or long ago (2), for an update can mark hundreds at once
  */
 interface NextLookup {
   profile: Profile;
@@ -748,10 +752,10 @@ async function walk(profile: Profile, rows: WorkplaceRow[], ai: boolean, next: N
       // (it may have just stored the place the posting names)
       const row = getWorkplaceRow(listed.job_id, profile.id) ?? listed;
       const reads = ai && (!cloud || worthAsking(row));
-      const pending = needsLookup(row, reads) && !tried.has(triedKey(profile.id, row.job_id, reads));
+      const pending = needsLookup(row, reads) && !tried.has(triedKey(profile.id, row, reads));
       const unread = reads && row.posting_checked_at === null && !atEmployer(row);
       const again = !unread && row.company_checked_at !== null && lookupDue(row.company_checked_at, row.company_lookup_v);
-      const wait = again ? 2 : cloud && !needsLookup(row, false) ? 1 : 0;
+      const wait = again ? 2 : cloud && !isExcerpt(row) && !needsLookup(row, false) ? 1 : 0;
       if (pending && (!next || wait < next.wait)) next = { profile, row, ai: reads, wait };
       // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»). Unless it is for the AI
       // on this computer, while a lookup waits too: those can be hundreds, one every 20 s, and the card has the town's bus
@@ -791,7 +795,7 @@ export async function workplaceStep(profiles: Profile[]): Promise<void> {
   if (await lookupJobTown()) return;
   if (!next) return;
   const { profile, row, ai } = next;
-  tried.add(triedKey(profile.id, row.job_id, ai));
+  tried.add(triedKey(profile.id, row, ai));
   const work = await resolveWorkplace(row, profile, 'background', ai);
   if (!work) return;
   const fresh = getWorkplaceRow(row.job_id, profile.id) ?? row;

@@ -121,8 +121,9 @@ export function keepPostingAddress(jobId: string, address: string): void {
   db.prepare('UPDATE jobs SET posting_address = ? WHERE id = ?').run(address, jobId);
 }
 
+/** What came of reading the posting for its address; none never takes away one that another profile's AI found meanwhile */
 export function setPostingAddress(jobId: string, address: string | null, coords: { lat: number; lon: number } | null): void {
-  db.prepare('UPDATE jobs SET posting_address = ?, posting_lat = ?, posting_lon = ?, posting_checked_at = ? WHERE id = ?')
+  db.prepare(`UPDATE jobs SET posting_address = ?, posting_lat = ?, posting_lon = ?, posting_checked_at = ? WHERE id = ?${coords ? '' : ' AND posting_lat IS NULL'}`)
     .run(address, coords?.lat ?? null, coords?.lon ?? null, now(), jobId);
 }
 
