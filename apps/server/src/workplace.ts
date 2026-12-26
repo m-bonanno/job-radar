@@ -137,7 +137,7 @@ const asking = new Map<string, Promise<string | null>>();
  * The address a posting writes, read by the profile's AI. One on the internet is paid by the question: whoever needs the
  * same posting meanwhile («Come arrivare» for another day, the loop) waits for that answer, and a posting it won't answer
  * about, or answers badly about twice, has none. When it stops (its key, its company busy), the loop asks again once it
- * works; after a request refused as wrong (400), which may be the account's fault, at the next start
+ * works; after a 400, at the next start: Anthropic answers so also at the spending limit one has set there
  */
 async function readAddress(row: WorkplaceRow, profileId: string, priority: MapPriority): Promise<string | null> {
   const ask = () => withProfileLlm(profileId, { priority }, () => postingAddress(row));
@@ -719,9 +719,9 @@ export function tellChanged(profileId: string, jobIds: ReadonlySet<string>): voi
 const yieldToServer = () => new Promise<void>((done) => setImmediate(done));
 
 /**
- * The lookup a pass makes, at most one: the first row found with the least `wait`. After those never looked up, and the
- * excerpts to complete (0), come the whole texts an AI on the internet hasn't read (1), for a profile that has just chosen
- * it has many, then the employers looked up the older way or long ago (2), for an update can mark hundreds at once
+ * The lookup a pass makes, at most one: the first row found with the least `wait`. After those never looked up (0) come
+ * the texts an AI on the internet hasn't read (1), for a profile that has just chosen it has many, then the employers
+ * looked up the older way or long ago (2), for an update can mark hundreds at once
  */
 interface NextLookup {
   profile: Profile;
@@ -755,7 +755,7 @@ async function walk(profile: Profile, rows: WorkplaceRow[], ai: boolean, next: N
       const pending = needsLookup(row, reads) && !tried.has(triedKey(profile.id, row, reads));
       const unread = reads && row.posting_checked_at === null && !atEmployer(row);
       const again = !unread && row.company_checked_at !== null && lookupDue(row.company_checked_at, row.company_lookup_v);
-      const wait = again ? 2 : cloud && !isExcerpt(row) && !needsLookup(row, false) ? 1 : 0;
+      const wait = again ? 2 : cloud && !needsLookup(row, false) ? 1 : 0;
       if (pending && (!next || wait < next.wait)) next = { profile, row, ai: reads, wait };
       // Nothing to look up: distance and bus from what is stored (a lookup since, «Come arrivare»). Unless it is for the AI
       // on this computer, while a lookup waits too: those can be hundreds, one every 20 s, and the card has the town's bus

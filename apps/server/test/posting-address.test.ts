@@ -198,31 +198,25 @@ it('is read in the whole text that arrives after an excerpt without it', async (
 it('in the background, is asked for good postings still to see, saved or applied, after the employers never looked up', async () => {
   const days = (row: Row, n: number) =>
     db.db.prepare('UPDATE jobs SET first_seen_at = ? WHERE id = ?').run(new Date(Date.now() - n * 86_400_000).toISOString(), row().job_id);
-  const [low, old, saved, recent, employer, excerpt] = ['low', 'old', 'saved', 'recent', 'employer', 'excerpt'].map((id) => posting(id, 'claude')) as [
-    Row, Row, Row, Row, Row, Row];
+  const [low, old, saved, recent, employer] = ['low', 'old', 'saved', 'recent', 'employer'].map((id) => posting(id, 'claude')) as [Row, Row, Row, Row, Row];
   const by = (row: Row, company: string, score: number) => {
     db.db.prepare('UPDATE jobs SET company = ? WHERE id = ?').run(company, row().job_id);
     db.db.prepare('UPDATE matches SET score = ? WHERE job_id = ?').run(score, row().job_id);
     db.setJobCompanyKey(row().job_id, `${db.normalize(company)}|borgonuovo`);
   };
   by(employer, 'Ditta Nuova', 60);
-  db.db.prepare("UPDATE jobs SET source = 'jooble' WHERE id = ?").run(excerpt().job_id);
-  db.db.prepare('UPDATE matches SET score = 55 WHERE job_id = ?').run(excerpt().job_id);
   // In the loop only for its employer, placed by an older release and no longer on the map
   by(low, 'Ditta Vecchia', 20);
   db.saveCompany({ key: 'ditta vecchia|borgonuovo', found: 1, osm_name: null, osm_type: null, address: null, lat: 45, lon: 9.1 }, 0);
   for (const row of [old, saved]) days(row, 30);
   db.setUserState(saved().job_id, 'claude', 'saved');
-  const read = () => [employer, excerpt, recent].map((row) => row().posting_checked_at !== null);
   await pass();
-  assert.deepEqual(read(), [true, false, false]);
+  assert.deepEqual([employer, recent].map((row) => row().posting_checked_at !== null), [true, false]);
   assert.ok([low, old, saved, recent].every((row) => row().distance_km === 7.9), 'the others have the distance to the town meanwhile');
-  await pass();
-  assert.deepEqual(read(), [true, true, false]);
   for (let i = 0; i < 5; i++) await pass();
   assert.equal(low().company_found, 0, 'looked up again');
   assert.deepEqual([low, old, saved, recent].map((row) => row().posting_address), [null, null, STREET, STREET]);
-  assert.equal(toClaude.length, 4);
+  assert.equal(toClaude.length, 3);
 });
 
 it('never sends half an emoji, where a long text is cut', async () => {

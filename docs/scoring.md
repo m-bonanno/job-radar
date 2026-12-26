@@ -123,7 +123,7 @@ sends it to the profile's company.
   malformed, so the scorer asks once more, a little warmer. No reasoning pass; its cache is automatic (the
   instructions, profile and CV come first). Busy (429, 5xx, no connection) is tried twice more, after 1 and 3 s, like
   the Anthropic SDK; 401, 402 (credit finished), 403 and an unknown model are key errors, another 400 or 422 a refused
-  request, and its content filter a refusal, with the same pauses as Claude's below. The key is checked with its free
+  request, and its content filter (a 400 «Content Exists Risk» too) a refusal, with the same pauses as Claude's below. The key is checked with its free
   model list.
 - **Its own queue**, two requests at a time: it never takes the local server's slots.
 - **Failures** (`claudeError` in `claude.ts`): busy, overloaded, rate limited or offline, after the SDK's own two

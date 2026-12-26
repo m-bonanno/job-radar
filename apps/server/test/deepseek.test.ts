@@ -17,7 +17,7 @@ globalThis.fetch = (async (url: unknown) => {
 const { askDeepSeek, checkDeepSeekKey, deepseek, deepSeekBalance, deepSeekRequest, fitsSchema, RETRY_WAITS_MS } = await import('../src/deepseek.ts');
 const { balanceOf, readBalance } = await import('../src/cloudAi.ts');
 const { aiSpendProblems, balanceMessage } = await import('../src/aiSpend.ts');
-const { CloudBusyError, CloudKeyError, CloudRequestError } = await import('../src/aiErrors.ts');
+const { CLOUD_REFUSED, CloudBusyError, CloudKeyError, CloudRequestError, LlmTransientError } = await import('../src/aiErrors.ts');
 const { aiNotReady, askJson, withProfileLlm } = await import('../src/scorer.ts');
 const db = await import('../src/db.ts');
 const { open } = await import('../src/secretBox.ts');
@@ -124,6 +124,9 @@ describe('what comes back from DeepSeek', () => {
     assert.equal((await askDeepSeek(KEY, question)).truncated, true);
     fakeDeepSeek(() => completion('', 'content_filter'));
     assert.equal((await askDeepSeek(KEY, question)).refused, true);
+    // Stopped by its content review: about this text, so the profile isn't paused
+    fakeDeepSeek(() => failure(400, 'Content Exists Risk'));
+    await assert.rejects(askDeepSeek(KEY, question), (e) => e instanceof Error && !(e instanceof LlmTransientError) && e.message === CLOUD_REFUSED);
     for (const content of ['   ', null, 'Ecco la risposta: sì', '{"ok":"sì"}', '{"altro":true}']) {
       fakeDeepSeek(() => completion(content));
       const answer = await askDeepSeek(KEY, question);
