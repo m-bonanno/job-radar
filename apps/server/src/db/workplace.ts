@@ -118,7 +118,7 @@ export function setJobPlace(jobId: string, place: { name: string; lat: number; l
 
 /** The address the AI found in the posting, before the map has placed it: `posting_checked_at` is still unset */
 export function keepPostingAddress(jobId: string, address: string): void {
-  db.prepare('UPDATE jobs SET posting_address = ? WHERE id = ?').run(address, jobId);
+  db.prepare('UPDATE jobs SET posting_address = ? WHERE id = ? AND posting_lat IS NULL').run(address, jobId);
 }
 
 /** What came of reading the posting for its address; none never takes away one that another profile's AI found meanwhile */

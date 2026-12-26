@@ -113,6 +113,7 @@ describe('database', () => {
     // One already found stays, whatever text comes and whatever a slower AI answers
     db.setPostingAddress(j.id, 'Via Roma 1, Rho', { lat: 45.5, lon: 9 });
     db.setFullText(j.id, whole);
+    db.keepPostingAddress(j.id, 'Via Lontana 8, Rho');
     db.setPostingAddress(j.id, null, null);
     const { posting_address, posting_checked_at } = db.getWorkplaceRow(j.id, 'p')!;
     assert.deepEqual([posting_address, posting_checked_at !== null, generation()], ['Via Roma 1, Rho', true, before + 2]);
