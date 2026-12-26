@@ -22,7 +22,7 @@ export function estimateNote(provider: CloudProvider): string {
   const hours = provider === 'deepseek'
     ? ' DeepSeek costa la metà il pomeriggio, la sera e nel fine settimana (prezzo pieno la mattina dei giorni feriali e qualche ora di notte): la stima ne tiene conto.'
     : '';
-  return `Stima per ${POSTINGS_PER_DAY} annunci valutati al giorno; dettagli, voti e lettere costano un po' in più.${hours} `
+  return `Stima per ${POSTINGS_PER_DAY} annunci valutati al giorno; dettagli, indirizzi, voti e lettere costano un po' in più.${hours} `
     + 'Il conto vero lo vedi qui sotto e in Stato.';
 }
 

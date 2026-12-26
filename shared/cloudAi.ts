@@ -120,8 +120,8 @@ export const SCORING_TOKENS: TokenCount = { input: 1100, output: 300, cacheRead:
 export const POSTINGS_PER_DAY = 60;
 
 /**
- * A month of scoring at POSTINGS_PER_DAY, in dollars: the estimate shown before choosing (details and letters cost
- * apart). A model cheaper off-peak is counted with its postings spread over the week's hours
+ * A month of scoring at POSTINGS_PER_DAY, in dollars: the estimate shown before choosing (details, addresses and letters
+ * cost apart). A model cheaper off-peak is counted with its postings spread over the week's hours
  */
 export function monthlyEstimate(model: string): number {
   const share = cloudModel(model)?.halfOffPeak ? PEAK_SHARE + (1 - PEAK_SHARE) / 2 : 1;

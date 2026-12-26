@@ -198,10 +198,12 @@ export function setJobDescription(id: string, description: string): void {
 
 /**
  * The posting's full text, read from its own page when the source gave only an excerpt: it replaces the
- * excerpt, the details are read again and every profile's match goes back to the AI once
+ * excerpt, the details and the address (when none was found) are read again and every profile's match goes back to
+ * the AI once
  */
 export function setFullText(id: string, text: string): string[] {
-  db.prepare('UPDATE jobs SET description = ?, full_text = 1, facts = NULL, facts_at = NULL WHERE id = ?').run(text, id);
+  db.prepare(`UPDATE jobs SET description = ?, full_text = 1, facts = NULL, facts_at = NULL,
+    posting_checked_at = CASE WHEN posting_lat IS NOT NULL THEN posting_checked_at END WHERE id = ?`).run(text, id);
   const job = getJob(id);
   if (job) db.prepare('UPDATE jobs SET part_time = ? WHERE id = ?').run(isPartTime(job) ? 1 : 0, id);
   const profiles = (db.prepare(`SELECT profile_id FROM matches WHERE job_id = ? AND status IN ('scored', 'pending')`).all(id) as { profile_id: string }[])

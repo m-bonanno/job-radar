@@ -1,5 +1,5 @@
 import type { TokenCount } from '../../../shared/cloudAi.ts';
-import { CloudBusyError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
+import { CLOUD_REFUSED, CloudBusyError, CloudKeyError, CloudRequestError } from './aiErrors.ts';
 import type { CloudAnswer, CloudQuestion } from './claude.ts';
 
 // DeepSeek as the AI of a profile that chose it (#187), through its OpenAI-format API with plain fetch: no SDK.
@@ -91,6 +91,8 @@ export function deepSeekError(status: number, message: string): Error {
   if ((status === 400 || status === 404 || status === 422) && /model/i.test(message) && /not exist|not found|unknown|invalid/i.test(message)) {
     return new CloudKeyError('Questo modello non è disponibile con la tua chiave: scegline un altro');
   }
+  // Its content review stopped this one text (https://api-docs.deepseek.com/guides/safety): as an answer refused
+  if (status === 400 && /content exists risk/i.test(message)) return new Error(CLOUD_REFUSED);
   if (status === 400 || status === 422) return new CloudRequestError(`DeepSeek ha rifiutato la richiesta: ${message}`);
   if (status === 429 || status >= 500) return new CloudBusyError(`DeepSeek non risponde ora: HTTP ${status} ${message}`.trim());
   return new Error(`DeepSeek: HTTP ${status} ${message}`.trim());

@@ -102,14 +102,24 @@ describe('database', () => {
     db.createMatch(j.id, 'p', 'q', null);
     const generation = () => (db.db.prepare('SELECT generation FROM matches WHERE job_id = ?').get(j.id) as { generation: number }).generation;
     const before = generation();
+    // No address in the excerpt: the whole text is read for it
+    db.setPostingAddress(j.id, null, null);
     const whole = `${excerpt}\nSede di lavoro: Via Roma 1, Rho.`;
     const up = db.upsertJob(raw(310, { company: 'Neri', description: whole, fullText: true })).row;
     assert.equal(up.full_text, 1);
     assert.equal(up.description, whole);
+    assert.equal(db.getWorkplaceRow(j.id, 'p')!.posting_checked_at, null);
     assert.equal(generation(), before + 1);
+    // One already found stays, whatever text comes and whatever a slower AI answers
+    db.setPostingAddress(j.id, 'Via Roma 1, Rho', { lat: 45.5, lon: 9 });
+    db.setFullText(j.id, whole);
+    db.keepPostingAddress(j.id, 'Via Lontana 8, Rho');
+    db.setPostingAddress(j.id, null, null);
+    const { posting_address, posting_checked_at } = db.getWorkplaceRow(j.id, 'p')!;
+    assert.deepEqual([posting_address, posting_checked_at !== null, generation()], ['Via Roma 1, Rho', true, before + 2]);
     // Seen again: nothing changes, no second scoring
     db.upsertJob(raw(310, { company: 'Neri', description: whole, fullText: true }));
-    assert.equal(generation(), before + 1);
+    assert.equal(generation(), before + 2);
   });
 
   it("gives a duplicate's whole text to its twin that has only an excerpt, and has the twin scored again", () => {
