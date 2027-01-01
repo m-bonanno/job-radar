@@ -21,7 +21,7 @@ tauri-plugin-updater = "2.14"
 # The plugins' settings in tauri.conf.json are compiled in as JSON
 serde_json = "1"
 # The secret of each launch (#168), from the system's random numbers; already used by Tauri
-getrandom = "0.3"
+getrandom = "0.4"
 tauri-plugin-notification = "2"
 
 # Already used by Tauri on Linux: the tray's name comes from GLib's application name
